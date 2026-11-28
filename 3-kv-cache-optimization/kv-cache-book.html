@@ -115,16 +115,15 @@ pre .k{color:#8ad8c8} pre .s{color:#a5d6a7} pre .c{color:#8fa3a0;font-style:ital
 code{font-family:var(--mono);font-size:.88em;background:#e5ebe4;border-radius:5px;padding:1.5px 6px}
 pre code{background:none;padding:0;font-size:1em}
 
-.tbl-wrap{overflow-x:auto;margin:24px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.tbl-wrap{margin:24px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:13.5px;line-height:1.6}
-th{background:var(--paper-deep);text-align:left;padding:10px 13px;font-weight:700;border-bottom:2px solid var(--line);white-space:nowrap}
+th{background:var(--paper-deep);text-align:left;padding:10px 13px;font-weight:700;border-bottom:2px solid var(--line);vertical-align:bottom}
 td{padding:9px 13px;border-bottom:1px solid var(--line-soft);vertical-align:top}
 tr:last-child td{border-bottom:none}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-.tbl-note{font-family:var(--sans);font-size:12.5px;color:var(--faint);margin:-14px 4px 24px}
+.tbl-note{font-family:var(--sans);font-size:12.5px;color:var(--soft);margin:8px 4px 24px}
 
 figure.fig{margin:30px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 18px 12px}
-figure.fig svg{width:100%;height:auto;display:block}
 figcaption{font-family:var(--sans);font-size:13px;color:var(--soft);padding:12px 6px 4px;border-top:1px dashed var(--line);margin-top:14px;line-height:1.7}
 figcaption b{color:var(--ink)}
 
@@ -209,6 +208,33 @@ canvas{display:block;max-width:100%}
   main{margin:0;padding:0}
   section.chapter{page-break-before:always;padding-top:20px}
   body{font-size:12px}
+}
+/* Wide figures and tables keep readable proportions on narrow screens. */
+.fig-scroll,.tbl-wrap{overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:var(--faint) var(--card)}
+.fig-scroll:focus-visible,.tbl-wrap:focus-visible{outline:2px solid var(--target);outline-offset:2px}
+.fig-scroll svg{display:block;width:100%;height:auto}
+.tbl-wrap table:where(:has(thead th:nth-child(3))){min-width:21rem}
+.tbl-wrap table:where(:has(thead th:nth-child(4))){min-width:29rem}
+.tbl-wrap table:where(:has(thead th:nth-child(5))){min-width:36rem}
+.tbl-wrap table:where(:has(thead th:nth-child(6))){min-width:42rem}
+.tbl-wrap table:where(:has(thead th:nth-child(7))){min-width:47rem}
+.tbl-wrap th,.tbl-wrap td{overflow-wrap:anywhere}
+.tbl-wrap:has(+ .tbl-note, + .scroll-hint + .tbl-note),.tbl-wrap[data-scrollable]{margin-bottom:0}
+.scroll-hint{font:600 12px/1.5 var(--sans);color:var(--soft);margin:8px 0 0}
+.scroll-hint:has(+ .fig-scroll){margin:0 0 8px}
+.tbl-wrap + .scroll-hint{margin:8px 4px 24px}
+.tbl-wrap + .scroll-hint:has(+ .tbl-note){margin-bottom:0}
+@media(max-width:740px){
+  .fig-scroll svg{min-width:720px}
+}
+@media(max-width:600px){
+  figure.fig{padding:12px 10px 8px}
+  .tbl-wrap th,.tbl-wrap td{padding:8px 10px}
+}
+@media print{
+  .fig-scroll,.tbl-wrap{overflow:visible}
+  .fig-scroll svg,.tbl-wrap table{min-width:0!important}
+  .scroll-hint{display:none}
 }
 </style>
 </head>
@@ -302,6 +328,7 @@ canvas{display:block;max-width:100%}
   </p>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 300" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="ar0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#87909a"/></marker></defs>
     <!-- GPU memory visualization -->
@@ -333,12 +360,13 @@ canvas{display:block;max-width:100%}
     </g>
     <text x="390" y="292" text-anchor="middle" font-size="12" fill="#5d626c">이 세 가지 고통을 각각 푸는 다섯 계층의 절약 기술이 이 책의 구성입니다</text>
   </svg>
+  </div>
   <figcaption><b>그림 0-1.</b> KV 캐시의 세 가지 고통. 가중치는 고정이지만 캐시는 워크로드에 비례해 자랍니다 — 긴 컨텍스트·에이전트 시대에 추론의 지배적 비용이 된 이유입니다.</figcaption>
   </figure>
 
   <h2><span class="secno">0.2</span>절약의 다섯 계층 — 이 책의 구성</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>계층</th><th>접근</th><th>대표 기술</th><th>절약 대상</th><th>장</th></tr></thead>
+    <thead><tr><th scope="col">계층</th><th scope="col">접근</th><th scope="col">대표 기술</th><th scope="col">절약 대상</th><th scope="col">장</th></tr></thead>
     <tbody>
       <tr><td><strong>① 구조</strong></td><td>애초에 적게 저장하는 구조로 설계</td><td>MQA → GQA → <strong>MLA</strong>(latent 압축)</td><td>~93%</td><td>2장</td></tr>
       <tr><td><strong>② 관리</strong></td><td>같은 메모리도 낭비 없이 배분</td><td><strong>PagedAttention</strong> · continuous batching</td><td>활용률 20%→90%+</td><td>3장</td></tr>
@@ -376,6 +404,7 @@ canvas{display:block;max-width:100%}
     두 단계가 아끼는 자원과 고통받는 자원이 완전히 다릅니다.
   </p>
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 250" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="ar1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#87909a"/></marker></defs>
     <!-- prefill -->
@@ -407,6 +436,7 @@ canvas{display:block;max-width:100%}
     <path d="M390,106 L410,106" stroke="#87909a" fill="none" marker-end="url(#ar1)"/>
     <text x="390" y="222" text-anchor="middle" font-size="12" fill="#5d626c">프리필은 "한 번 크게 일하고", 디코드는 "매번 전체 캐시를 읽으며" 소모품을 쌓는다 — <tspan font-weight="700" fill="#92400e">이 비대칭이 모든 최적화의 출발점</tspan></text>
   </svg>
+  </div>
   <figcaption><b>그림 1-1.</b> 프리필 vs 디코드. 프리필은 컴퓨트 병목(TTFT), 디코드는 메모리 병목(ITL) — KV 캐시 최적화는 대부분 <b>디코드 쪽</b>의 이야기이지만, prefix caching(4장)은 <b>프리필 쪽</b>을 공략합니다.</figcaption>
   </figure>
 
@@ -439,7 +469,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">1.3</span>크기 시나리오 — 숫자로 체감하기</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>모델</th><th>구성</th><th class="num">KiB/토큰</th><th class="num">32K 컨텍스트</th><th class="num">128K 컨텍스트</th><th>비고</th></tr></thead>
+    <thead><tr><th scope="col">모델</th><th scope="col">구성</th><th scope="col" class="num">KiB/토큰</th><th scope="col" class="num">32K 컨텍스트</th><th scope="col" class="num">128K 컨텍스트</th><th scope="col">비고</th></tr></thead>
     <tbody>
       <tr><td>Llama 3.1 8B (GQA)</td><td>32층 · KV 8 · BF16</td><td class="num">128</td><td class="num">4 GiB</td><td class="num">16 GiB</td><td>가중치와 비슷한 규모</td></tr>
       <tr><td>Llama 3.1 70B (GQA)</td><td>80층 · KV 8 · BF16</td><td class="num">320</td><td class="num">10 GiB</td><td class="num">40 GiB</td><td>가중치 약 140 GB</td></tr>
@@ -563,7 +593,7 @@ canvas{display:block;max-width:100%}
     K·V를 공유합니다.
   </p>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>구성 (32 Q헤드 기준)</th><th class="num">KV 헤드</th><th class="num">KV/토큰*</th><th>품질</th></tr></thead>
+    <thead><tr><th scope="col">구성 (32 Q헤드 기준)</th><th scope="col" class="num">KV 헤드</th><th scope="col" class="num">KV/토큰*</th><th scope="col">품질</th></tr></thead>
     <tbody>
       <tr><td>MHA</td><td class="num">32</td><td class="num">512 KiB</td><td>기준</td></tr>
       <tr><td><strong>GQA (8그룹 — Llama 2 70B/3)</strong></td><td class="num">8</td><td class="num">128 KiB</td><td>MHA에 근접 — 실전 표준</td></tr>
@@ -592,6 +622,7 @@ canvas{display:block;max-width:100%}
     <span class="note">DeepSeek-V3의 BF16 가정에서 576×61×2바이트 = 68.63 KiB/토큰. DeepSeek-V2는 별도의 DeepSeek 67B 기준선과 비교해 캐시 93.3% 감소를 보고했습니다.</span>
   </div>
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 240" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#87909a"/></marker></defs>
     <text x="24" y="26" font-size="13.5" font-weight="800" fill="#26262a">MLA — 압축해 저장하고, 쓸 때 복원한다</text>
@@ -618,12 +649,13 @@ canvas{display:block;max-width:100%}
     <text x="390" y="174" text-anchor="middle" font-size="12" fill="#991b1b"><tspan font-weight="800">decoupled RoPE가 필요한 이유:</tspan> RoPE 회전은 "헤드·위치별 인덱스"가 필요한데 압축 latent에 직접 적용할 수 없음</text>
     <text x="390" y="196" text-anchor="middle" font-size="11" fill="#b91c1c">→ 회전용 소형 키(64차원)를 캐시에 <tspan font-weight="700">별도 분리</tspan>해 함께 저장 — 품질 손실 없이 압축과 위치 인코딩을 공존</text>
   </svg>
+  </div>
   <figcaption><b>그림 2-1.</b> MLA의 압축-복원 구조. 캐시에는 잠재 벡터(+RoPE용 소형 키)만 남고, 헤드 구조는 복원 시점에 재구성됩니다 — "캐시 크기"와 "모델 표현력"의 결합을 끊는 것이 핵심입니다.</figcaption>
   </figure>
 
   <h2><span class="secno">2.3</span>GQA vs MLA — 무엇이 다르고 언제 무엇을</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th></th><th>GQA</th><th>MLA</th></tr></thead>
+    <thead><tr><th scope="col">항목</th><th scope="col">GQA</th><th scope="col">MLA</th></tr></thead>
     <tbody>
       <tr><td>절약 방식</td><td><strong>정보를 버리는</strong> 절약(KV 헤드 감소)</td><td><strong>압축해 보관하는</strong> 절약(latent)</td></tr>
       <tr><td>절감 배율</td><td>Q헤드÷KV헤드 (보통 4~8×)</td><td>설계 변수(수십~백배 가능)</td></tr>
@@ -697,7 +729,8 @@ canvas{display:block;max-width:100%}
     블록 → 물리 블록 매핑)이 관리합니다. 커널은 테이블을 따라가며 흩어진 블록에서 어텐션을 계산합니다.
   </p>
   <figure class="fig">
-  <svg viewBox="0 0 780 280" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
+  <div class="fig-scroll">
+  <svg viewBox="0 0 780 330" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="ar3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#87909a"/></marker></defs>
     <!-- before -->
     <text x="24" y="28" font-size="13" font-weight="800" fill="#991b1b">이전: 요청마다 최대 길이만큼 연속 확보</text>
@@ -714,28 +747,39 @@ canvas{display:block;max-width:100%}
     <text x="274" y="111" text-anchor="middle" font-size="10.5" fill="#991b1b">외부 단편화 — 흩어진 빈 조각들(연속이 아니어서 못 씀)</text>
     <!-- after -->
     <text x="24" y="150" font-size="13" font-weight="800" fill="#115e59">PagedAttention: 16토큰 블록 단위 페이징 + 블록 테이블</text>
-    <text x="24" y="172" font-size="11.5" fill="#5d626c">논리 블록(연속으로 보임): [B0][B1][B2][B3] …</text>
-    <g font-size="10.5" text-anchor="middle">
-      <rect x="24" y="182" width="80" height="24" rx="5" fill="#fffdf6" stroke="#0d9488"/><text x="64" y="198" fill="#115e59">B0</text>
-      <rect x="108" y="182" width="80" height="24" rx="5" fill="#fffdf6" stroke="#0d9488"/><text x="148" y="198" fill="#115e59">B1</text>
-      <rect x="192" y="182" width="80" height="24" rx="5" fill="#fffdf6" stroke="#0d9488"/><text x="232" y="198" fill="#115e59">B2</text>
-      <rect x="276" y="182" width="80" height="24" rx="5" fill="#fffdf6" stroke="#0d9488"/><text x="316" y="198" fill="#115e59">B3</text>
-      <path d="M104,194 L520,174" stroke="#87909a" fill="none" marker-end="url(#ar3)"/>
-      <path d="M188,194 L560,210" stroke="#87909a" fill="none" marker-end="url(#ar3)"/>
-      <path d="M272,194 L640,178" stroke="#87909a" fill="none" marker-end="url(#ar3)"/>
-      <path d="M356,194 L690,204" stroke="#87909a" fill="none" marker-end="url(#ar3)"/>
-      <text x="420" y="164" font-size="10.5" fill="#115e59" font-weight="700">블록 테이블: 논리 → 물리 매핑</text>
+    <text x="24" y="190" font-size="11.5" fill="#5d626c">논리 블록 (토큰 순서)</text>
+    <text x="24" y="248" font-size="11.5" fill="#115e59">매핑된 물리 블록 (주소)</text>
+    <g font-size="11" text-anchor="middle">
+      <g fill="#fffdf6" stroke="#0d9488">
+        <rect x="200" y="170" width="110" height="32" rx="6"/>
+        <rect x="338" y="170" width="110" height="32" rx="6"/>
+        <rect x="476" y="170" width="110" height="32" rx="6"/>
+        <rect x="614" y="170" width="110" height="32" rx="6"/>
+      </g>
+      <g fill="#115e59">
+        <text x="255" y="190">B0</text><text x="393" y="190">B1</text>
+        <text x="531" y="190">B2</text><text x="669" y="190">B3</text>
+      </g>
+      <g stroke="#87909a" fill="none" marker-end="url(#ar3)">
+        <path d="M255,203 V226"/><path d="M393,203 V226"/>
+        <path d="M531,203 V226"/><path d="M669,203 V226"/>
+      </g>
+      <g fill="#0d9488">
+        <rect x="200" y="230" width="110" height="30" rx="6"/>
+        <rect x="338" y="230" width="110" height="30" rx="6"/>
+        <rect x="476" y="230" width="110" height="30" rx="6"/>
+        <rect x="614" y="230" width="110" height="30" rx="6"/>
+      </g>
+      <g fill="#fff">
+        <text x="255" y="249">물리 #7</text><text x="393" y="249">물리 #2</text>
+        <text x="531" y="249">물리 #11</text><text x="669" y="249">물리 #5</text>
+      </g>
     </g>
-    <g font-size="10.5" text-anchor="middle">
-      <rect x="520" y="166" width="70" height="22" rx="5" fill="#0d9488"/><text x="555" y="181" fill="#fff">물리#7</text>
-      <rect x="560" y="200" width="70" height="22" rx="5" fill="#0d9488"/><text x="595" y="215" fill="#fff">물리#2</text>
-      <rect x="640" y="170" width="70" height="22" rx="5" fill="#0d9488"/><text x="675" y="185" fill="#fff">물리#11</text>
-      <rect x="690" y="200" width="70" height="22" rx="5" fill="#0d9488"/><text x="725" y="215" fill="#fff">물리#5</text>
-    </g>
-    <text x="390" y="248" text-anchor="middle" font-size="12" fill="#5d626c">흩어져 저장해도 어텐션 커널이 테이블을 따라 읽기만 하면 됨 → <tspan font-weight="700" fill="#115e59">낭비 ≈ 0, 활용률 90%+</tspan></text>
-    <text x="390" y="270" text-anchor="middle" font-size="11.5" fill="#87909a">부수 효과: 같은 접두어 블록을 <tspan fill="#0d9488" font-weight="700">여러 요청이 공유</tspan>(copy-on-write) — prefix caching(4장)과 자연 연결</text>
+    <text x="390" y="287" text-anchor="middle" font-size="12" fill="#5d626c">물리 주소가 흩어져 있어도 커널은 블록 테이블을 따라 토큰 순서대로 읽습니다.</text>
+    <text x="390" y="309" text-anchor="middle" font-size="11.5" fill="#5d626c">같은 접두어 블록은 <tspan fill="#115e59" font-weight="700">여러 요청이 공유</tspan>할 수 있습니다(copy-on-write · 4장).</text>
   </svg>
-  <figcaption><b>그림 3-1.</b> 연속 할당 vs 페이징. "예약 낭비·내부 단편화·외부 단편화" 세 낭비를 한 번에 제거하고, 공유 접두어 블록의 copy-on-write 공유까지 공짜로 얻습니다.</figcaption>
+  </div>
+  <figcaption><b>그림 3-1.</b> 연속 할당과 페이징. 필요한 블록만 배정하면 최대 길이를 미리 예약할 필요가 줄고, 흩어진 빈 블록도 쓸 수 있습니다. 마지막 블록에 남는 빈 칸은 3.2절에서 계산합니다.</figcaption>
   </figure>
 
     <div class="widget">
@@ -814,6 +858,7 @@ canvas{display:block;max-width:100%}
     어텐션할 수 있으므로, 생략한 토큰 비율과 TTFT 단축률은 서로 다를 수 있습니다.
   </p>
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 240" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="ar4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#87909a"/></marker></defs>
     <!-- shared prefix -->
@@ -835,6 +880,7 @@ canvas{display:block;max-width:100%}
     <rect x="24" y="188" width="732" height="40" rx="10" fill="#f2f1ea" stroke="#e4ddcb"/>
     <text x="390" y="213" text-anchor="middle" font-size="12" fill="#5d626c">접두어 8,000 / 전체 10,000 = <tspan font-weight="700" fill="#115e59">캐시 적중 시 입력 토큰 80% 재계산 생략</tspan></text>
   </svg>
+  </div>
   <figcaption><b>그림 4-1.</b> Prefix caching의 절감 구조. 히트율은 워크로드가 결정합니다 — 시스템 프롬프트가 고정된 챗봇·few-shot·에이전트(툴 출력 반복)에서 특히 높습니다.</figcaption>
   </figure>
 
@@ -921,7 +967,7 @@ canvas{display:block;max-width:100%}
     <em>긴 컨텍스트·정밀 회상</em>에서 오차가 누적될 수 있어 측정이 필수입니다.
   </p>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>정밀도</th><th class="num">절감(bf16 대비)</th><th>지원</th><th>품질 위험</th><th>권장 용도</th></tr></thead>
+    <thead><tr><th scope="col">정밀도</th><th scope="col" class="num">절감(bf16 대비)</th><th scope="col">지원</th><th scope="col">품질 위험</th><th scope="col">권장 용도</th></tr></thead>
     <tbody>
       <tr><td><strong>FP8 (e4m3/e5m2)</strong></td><td class="num">2×</td><td>vLLM·TensorRT-LLM·SGLang</td><td>작음 — 단, 예외 사례 있음(5.3절)</td><td><strong>첫 단계 표준 선택</strong></td></tr>
       <tr><td>INT8</td><td class="num">2×</td><td>엔진별</td><td>FP8과 유사 수준</td><td>FP8 미지원 HW</td></tr>
@@ -1024,7 +1070,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">6.2</span>무엇을 남길 것인가 — 선택 기준의 스펙트럼</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>방법</th><th>남길 토큰 결정 기준</th><th>장점</th><th>약점</th></tr></thead>
+    <thead><tr><th scope="col">방법</th><th scope="col">남길 토큰 결정 기준</th><th scope="col">장점</th><th scope="col">약점</th></tr></thead>
     <tbody>
       <tr><td><strong>StreamingLLM</strong> <a class="cite" href="#ref-7">[7]</a></td><td>초기 sink 토큰 + 최근 윈도우</td><td>구조 단순 · 무한 스트리밍</td><td>윈도우 밖 과거 정보는 복원 불가</td></tr>
       <tr><td><strong>H2O</strong> <a class="cite" href="#ref-8">[8]</a></td><td>누적 어텐션 점수(heavy hitter) + 최근 윈도우</td><td>동적 중요도 추적 · 그리디가 최적의 (1−1/e) 보장</td><td>누적 점수가 미래 중요도를 보장하지 않음</td></tr>
@@ -1199,7 +1245,7 @@ vllm serve meta-llama/Llama-3.1-8B-Instruct \
 
   <h2><span class="secno">8.2</span>켜야 할 스위치들 — 절약 계층별 매핑</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>계층</th><th>기술</th><th>vLLM 설정</th><th>SGLang 설정</th><th>효과</th></tr></thead>
+    <thead><tr><th scope="col">계층</th><th scope="col">기술</th><th scope="col">vLLM 설정</th><th scope="col">SGLang 설정</th><th scope="col">효과</th></tr></thead>
     <tbody>
       <tr><td>② 관리</td><td>페이징</td><td>기본 내장(PagedAttention)</td><td>기본 내장</td><td>단편화 제거(3장)</td></tr>
       <tr><td>② 관리</td><td>스케줄링</td><td>continuous batching 기본</td><td>continuous batching 기본</td><td>토큰 드롭 없는 배치</td></tr>
@@ -1267,7 +1313,7 @@ vllm serve meta-llama/Llama-3.1-8B-Instruct \
 
   <h2><span class="secno">9.1</span>한 장 요약 — 절약의 다섯 계층</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>계층</th><th>한 문장 요약</th><th>절감 배율(대표)</th><th>품질 위험</th><th>적용 시점</th></tr></thead>
+    <thead><tr><th scope="col">계층</th><th scope="col">한 문장 요약</th><th class="num" scope="col">절감 배율(대표)</th><th scope="col">품질 위험</th><th scope="col">적용 시점</th></tr></thead>
     <tbody>
       <tr><td>① 구조</td><td>애초에 적게 저장하는 모델을 고른다</td><td class="num">GQA 4~8× · MLA 수십×</td><td>거의 없음</td><td>모델 선택 시</td></tr>
       <tr><td>② 관리</td><td>페이징으로 낭비를 제거한다</td><td class="num">활용률 20%→90%+</td><td>없음</td><td>서빙 기본값</td></tr>
@@ -1671,6 +1717,38 @@ navLinks.forEach(function(a){ a.addEventListener("click", function(){
   document.getElementById("sidebar").classList.remove("open");
 });});
 })();
+
+/* Expose scroll areas to keyboard users only while they overflow. */
+document.querySelectorAll('.fig-scroll,.tbl-wrap').forEach((area) => {
+  const isTable = area.classList.contains('tbl-wrap');
+  const label = isTable ? '표' : '그림';
+  const hint = document.createElement('p');
+  hint.className = 'scroll-hint';
+  hint.setAttribute('aria-hidden', 'true');
+  hint.textContent = '← 좌우로 스크롤해 전체 ' + label + ' 보기 →';
+  if (isTable) area.after(hint);
+  else area.before(hint);
+
+  function updateScrollArea() {
+    const overflows = area.scrollWidth > area.clientWidth + 1;
+    hint.hidden = !overflows;
+    area.toggleAttribute('data-scrollable', overflows);
+    if (overflows) {
+      area.tabIndex = 0;
+      area.setAttribute('role', 'group');
+      area.setAttribute('aria-label', '가로로 스크롤할 수 있는 ' + label);
+    } else {
+      area.removeAttribute('tabindex');
+      area.removeAttribute('role');
+      area.removeAttribute('aria-label');
+    }
+  }
+
+  updateScrollArea();
+  const observer = new ResizeObserver(updateScrollArea);
+  observer.observe(area);
+  observer.observe(area.firstElementChild);
+});
 </script>
 </body>
 </html>

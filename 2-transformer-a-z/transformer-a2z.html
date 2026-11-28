@@ -116,16 +116,15 @@ pre .k{color:#8ab4f8} pre .s{color:#a5d6a7} pre .c{color:#9aa0a6;font-style:ital
 code{font-family:var(--mono);font-size:.88em;background:#efe9d9;border-radius:5px;padding:1.5px 6px}
 pre code{background:none;padding:0;font-size:1em}
 
-.tbl-wrap{overflow-x:auto;margin:24px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.tbl-wrap{margin:24px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:13.5px;line-height:1.6}
-th{background:var(--paper-deep);text-align:left;padding:10px 13px;font-weight:700;border-bottom:2px solid var(--line);white-space:nowrap}
+th{background:var(--paper-deep);text-align:left;padding:10px 13px;font-weight:700;border-bottom:2px solid var(--line);vertical-align:bottom}
 td{padding:9px 13px;border-bottom:1px solid var(--line-soft);vertical-align:top}
 tr:last-child td{border-bottom:none}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-.tbl-note{font-family:var(--sans);font-size:12.5px;color:var(--faint);margin:-14px 4px 24px}
+.tbl-note{font-family:var(--sans);font-size:12.5px;color:var(--soft);margin:8px 4px 24px}
 
 figure.fig{margin:30px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 18px 12px}
-figure.fig svg{width:100%;height:auto;display:block}
 figcaption{font-family:var(--sans);font-size:13px;color:var(--soft);padding:12px 6px 4px;border-top:1px dashed var(--line);margin-top:14px;line-height:1.7}
 figcaption b{color:var(--ink)}
 
@@ -211,6 +210,33 @@ canvas{display:block;max-width:100%}
   main{margin:0;padding:0}
   section.chapter{page-break-before:always;padding-top:20px}
   body{font-size:12px}
+}
+/* Wide figures and tables keep readable proportions on narrow screens. */
+.fig-scroll,.tbl-wrap{overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:var(--faint) var(--card)}
+.fig-scroll:focus-visible,.tbl-wrap:focus-visible{outline:2px solid var(--target);outline-offset:2px}
+.fig-scroll svg{display:block;width:100%;height:auto}
+.tbl-wrap table:where(:has(thead th:nth-child(3))){min-width:21rem}
+.tbl-wrap table:where(:has(thead th:nth-child(4))){min-width:29rem}
+.tbl-wrap table:where(:has(thead th:nth-child(5))){min-width:36rem}
+.tbl-wrap table:where(:has(thead th:nth-child(6))){min-width:42rem}
+.tbl-wrap table:where(:has(thead th:nth-child(7))){min-width:47rem}
+.tbl-wrap th,.tbl-wrap td{overflow-wrap:anywhere}
+.tbl-wrap:has(+ .tbl-note, + .scroll-hint + .tbl-note),.tbl-wrap[data-scrollable]{margin-bottom:0}
+.scroll-hint{font:600 12px/1.5 var(--sans);color:var(--soft);margin:8px 0 0}
+.scroll-hint:has(+ .fig-scroll){margin:0 0 8px}
+.tbl-wrap + .scroll-hint{margin:8px 4px 24px}
+.tbl-wrap + .scroll-hint:has(+ .tbl-note){margin-bottom:0}
+@media(max-width:740px){
+  .fig-scroll svg{min-width:720px}
+}
+@media(max-width:600px){
+  figure.fig{padding:12px 10px 8px}
+  .tbl-wrap th,.tbl-wrap td{padding:8px 10px}
+}
+@media print{
+  .fig-scroll,.tbl-wrap{overflow:visible}
+  .fig-scroll svg,.tbl-wrap table{min-width:0!important}
+  .scroll-hint{display:none}
 }
 </style>
 </head>
@@ -302,6 +328,7 @@ canvas{display:block;max-width:100%}
   </p>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 360" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="ar0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a8e98"/></marker></defs>
     <!-- center block -->
@@ -326,7 +353,7 @@ canvas{display:block;max-width:100%}
       <text x="390" y="124" fill="#92400e" font-weight="800">축③ FFN·MoE</text>
       <text x="390" y="140" fill="#92400e" font-size="10">ReLU→SwiGLU</text>
       <text x="390" y="155" fill="#5d626c" font-size="10">전문가 라우팅 (5장·8장)</text>
-      <rect x="486" y="102" width="112" height="66" rx="10" fill="#f3ecfe" stroke="#dcc8f6"/>
+      <rect x="474" y="102" width="136" height="66" rx="10" fill="#f3ecfe" stroke="#dcc8f6"/>
       <text x="542" y="124" fill="#5b21b6" font-weight="800">축④ 정규화·안정화</text>
       <text x="542" y="140" fill="#5b21b6" font-size="10">Post-LN→Pre-LN</text>
       <text x="542" y="155" fill="#5d626c" font-size="10">RMSNorm·QK-norm (6장)</text>
@@ -351,6 +378,7 @@ canvas{display:block;max-width:100%}
       <rect x="604" y="284" width="162" height="44" rx="9" fill="#fdeaea" stroke="#f3caca"/><text x="685" y="302" fill="#991b1b" font-weight="700">2026</text><text x="685" y="318" fill="#991b1b">루프·희소·내장화</text>
     </g>
   </svg>
+  </div>
   <figcaption><b>그림 0-1.</b> 이 책의 지도. 6개 축(①~⑥)은 각각 독립된 장(4·3·5·6·9·시리즈 1권)에서 다루고, 아래 타임라인은 전체 흐름입니다. 7장은 모델들이 이 축들을 "어떻게 조합했는가"의 계보, 10장은 선택 지도입니다.</figcaption>
   </figure>
 
@@ -460,6 +488,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">1.4</span>2017년 원문의 전체 구조 — 정확한 구성</h2>
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 350" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="ar1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a8e98"/></marker></defs>
     <!-- encoder -->
@@ -490,6 +519,7 @@ canvas{display:block;max-width:100%}
     <text x="393" y="316" text-anchor="middle" font-size="11.5" fill="#5d626c">원문 하이퍼파라미터: d_model 512 · heads 8 · d_k 64 · d_ff 2048 · N=6 · dropout 0.1 · label smoothing 0.1 · Adam warmup 4,000스텝</text>
     <text x="393" y="332" text-anchor="middle" font-size="11.5" fill="#5d626c">WMT14 번역: En→De 27.3/28.4 BLEU(base/big) · En→Fr 38.1/41.8 · 파라미터 65M(base)/213M(big) · 학습 8×P100 12시간(base)/3.5일(big)</text>
   </svg>
+  </div>
   <figcaption><b>그림 1-1.</b> 2017년 원문 구조(Vaswani et al. <a class="cite" href="#ref-1">[1]</a>). 인코더-디코더 + Cross-Attention의 번역기 출신 흔적이 보입니다 — 이 중 <b>디코더의 Masked Self-Attention + FFN</b> 부분만 남긴 것이 훗날의 LLM(2장)입니다.</figcaption>
   </figure>
 
@@ -498,7 +528,7 @@ canvas{display:block;max-width:100%}
     2017년 논문의 표 1은 세 구조의 계산 복잡도를 비교합니다. 이 표가 트랜스포머가 이긴 이유의 전부입니다.
   </p>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>구조</th><th>층당 복잡도</th><th>직렬 연산</th><th>최대 경로 길이</th><th>의미</th></tr></thead>
+    <thead><tr><th scope="col">구조</th><th class="num" scope="col">층당 복잡도</th><th class="num" scope="col">직렬 연산</th><th class="num" scope="col">최대 경로 길이</th><th scope="col">의미</th></tr></thead>
     <tbody>
       <tr><td><strong>Self-Attention</strong></td><td class="num">O(n²·d)</td><td class="num">O(1)</td><td class="num">O(1)</td><td>병렬화 가능 · 모든 토큰이 한 번에 연결</td></tr>
       <tr><td>Recurrent (RNN)</td><td class="num">O(n·d²)</td><td class="num">O(n)</td><td class="num">O(n)</td><td>직렬 — GPU가 놀고, 장기 의존 희석</td></tr>
@@ -531,6 +561,7 @@ canvas{display:block;max-width:100%}
   </ul>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 210" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="ar7" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a8e98"/></marker></defs>
     <g font-size="11.5" text-anchor="middle">
@@ -558,64 +589,77 @@ canvas{display:block;max-width:100%}
     <text x="40" y="160" font-size="11.5" fill="#5d626c">Llama 3 8B 기준: 32층 · d_model 4,096 · Q 32헤드 / K·V 8헤드(GQA) · 헤드 차원 128 · 어휘 128,256 · 컨텍스트 8K(3.1에서 128K)</text>
     <text x="40" y="182" font-size="11.5" fill="#5d626c">즉 "토큰 하나 = 4,096차원 벡터"가 32개 블록을 통과할 때마다 다듬어지고, 마지막에 128,256개 어휘에 대한 확률이 나옵니다</text>
   </svg>
+  </div>
   <figcaption><b>그림 1-2.</b> 토큰에서 확률까지의 전체 파이프라인. 파이프라인의 심장은 "디코더 블록 × N"이며, 그 내부 배선이 그림 1-3입니다.</figcaption>
   </figure>
 
   <figure class="fig">
-  <svg viewBox="0 0 780 380" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
-    <defs><marker id="ar8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a8e98"/></marker>
-    <marker id="ar9" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#059669"/></marker></defs>
-    <!-- attention sublayer -->
-    <text x="24" y="26" font-size="13" font-weight="800" fill="#26282e">서브층 ① — 어텐션 (문맥을 섞는다)</text>
-    <rect x="24" y="36" width="120" height="40" rx="9" fill="#f2efe6" stroke="#e4ddcb"/>
-    <text x="84" y="61" text-anchor="middle" font-size="12" fill="#3730a3" font-weight="700">x (4,096)</text>
-    <rect x="180" y="36" width="120" height="40" rx="9" fill="#fdeaea" stroke="#f3caca"/>
-    <text x="240" y="61" text-anchor="middle" font-size="12" fill="#991b1b" font-weight="700">RMSNorm</text>
-    <rect x="340" y="36" width="190" height="40" rx="9" fill="#eceefc" stroke="#4f46e5"/>
-    <text x="435" y="56" text-anchor="middle" font-size="11.5" fill="#3730a3" font-weight="700">Q·K·V 투영</text>
-    <text x="435" y="72" text-anchor="middle" font-size="10" fill="#5d626c">Q 32×128 · K,V 8×128 (GQA)</text>
-    <rect x="570" y="36" width="186" height="40" rx="9" fill="#eceefc" stroke="#4f46e5"/>
-    <text x="663" y="56" text-anchor="middle" font-size="11.5" fill="#3730a3" font-weight="700">RoPE → 내적 → softmax</text>
-    <text x="663" y="72" text-anchor="middle" font-size="10" fill="#5d626c">인과 마스크로 미래 차단</text>
-    <g stroke="#8a8e98" fill="none" marker-end="url(#ar8)">
-      <path d="M144,56 L176,56"/><path d="M300,56 L336,56"/><path d="M530,56 L566,56"/>
+  <div class="fig-scroll">
+  <svg viewBox="0 0 780 456" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif" role="img" aria-label="Llama 3 8B 디코더 블록. 어텐션과 FFN 서브층은 각각 입력을 정규화해 처리한 뒤 원래 입력을 더합니다.">
+    <defs>
+      <marker id="ar8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a8e98"/></marker>
+      <marker id="ar9" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#059669"/></marker>
+    </defs>
+    <text x="24" y="24" font-size="13" font-weight="800" fill="#26282e">서브층 ① — 어텐션 (문맥을 섞는다)</text>
+    <g text-anchor="middle">
+      <rect x="24" y="36" width="116" height="46" rx="9" fill="#f2efe6" stroke="#e4ddcb"/>
+      <text x="82" y="64" font-size="12" fill="#3730a3" font-weight="700">x (4,096)</text>
+      <rect x="172" y="36" width="122" height="46" rx="9" fill="#fdeaea" stroke="#f3caca"/>
+      <text x="233" y="64" font-size="12" fill="#991b1b" font-weight="700">RMSNorm</text>
+      <rect x="326" y="36" width="190" height="46" rx="9" fill="#eceefc" stroke="#4f46e5"/>
+      <text x="421" y="55" font-size="12" fill="#3730a3" font-weight="700">Q·K·V 투영</text>
+      <text x="421" y="72" font-size="10.5" fill="#5d626c">Q 32×128 · K,V 각 8×128 (GQA)</text>
+      <rect x="548" y="36" width="208" height="46" rx="9" fill="#eceefc" stroke="#4f46e5"/>
+      <text x="652" y="55" font-size="12" fill="#3730a3" font-weight="700">RoPE → 내적 → 마스크 → softmax</text>
+      <text x="652" y="72" font-size="10.5" fill="#5d626c">미래 토큰의 어텐션 가중치는 0</text>
+      <rect x="548" y="104" width="208" height="36" rx="9" fill="#e0f2ef" stroke="#b8ddd7"/>
+      <text x="652" y="126" font-size="12" fill="#115e59" font-weight="700">V의 가중 합 → Wᴼ (4,096차원)</text>
     </g>
-    <rect x="24" y="96" width="220" height="40" rx="9" fill="#e0f2ef" stroke="#b8ddd7"/>
-    <text x="134" y="121" text-anchor="middle" font-size="12" fill="#115e59" font-weight="700">가중 합 → Wᴼ (4,096로 복원)</text>
-    <path d="M663,76 C663,96 350,96 248,116" stroke="#8a8e98" fill="none" marker-end="url(#ar8)"/>
-    <!-- residual 1 -->
-    <path d="M84,76 L84,136 L200,136" stroke="#059669" stroke-width="1.8" fill="none" marker-end="url(#ar9)"/>
-    <circle cx="238" cy="136" r="14" fill="#e6f4ee" stroke="#059669"/>
-    <text x="238" y="141" text-anchor="middle" font-size="13" fill="#065f46" font-weight="800">⊕</text>
-    <text x="270" y="141" font-size="11.5" fill="#065f46">← 잔차 연결: 서브층은 "수정량"만 학습 + 기울기 직통 경로</text>
-    <!-- ffn sublayer -->
-    <text x="24" y="172" font-size="13" font-weight="800" fill="#26282e">서브층 ② — FFN (지식을 꺼낸다, 5장)</text>
-    <rect x="24" y="182" width="120" height="40" rx="9" fill="#f2efe6" stroke="#e4ddcb"/>
-    <text x="84" y="207" text-anchor="middle" font-size="12" fill="#3730a3" font-weight="700">x′ (4,096)</text>
-    <rect x="180" y="182" width="120" height="40" rx="9" fill="#fdeaea" stroke="#f3caca"/>
-    <text x="240" y="207" text-anchor="middle" font-size="12" fill="#991b1b" font-weight="700">RMSNorm</text>
-    <rect x="340" y="182" width="230" height="40" rx="9" fill="#fdf3e0" stroke="#d97706"/>
-    <text x="455" y="202" text-anchor="middle" font-size="11.5" fill="#92400e" font-weight="700">SwiGLU: W_gate ⊙ W_up → W_down</text>
-    <text x="455" y="218" text-anchor="middle" font-size="10" fill="#b45309">4,096 → 11,008(8/3×) → 4,096</text>
-    <path d="M144,202 L176,202"/><path d="M300,202 L336,202"/>
-    <path d="M84,222 L84,258 L200,258" stroke="#059669" stroke-width="1.8" fill="none" marker-end="url(#ar9)"/>
-    <circle cx="238" cy="258" r="14" fill="#e6f4ee" stroke="#059669"/>
-    <text x="238" y="263" text-anchor="middle" font-size="13" fill="#065f46" font-weight="800">⊕</text>
-    <text x="270" y="263" font-size="11.5" fill="#065f46">← 두 번째 잔차 → 이 블록의 출력 (다음 층의 입력)</text>
-    <!-- causal mask inset -->
-    <rect x="540" y="96" width="216" height="150" rx="12" fill="#fffdf6" stroke="#e4ddcb"/>
-    <text x="648" y="120" text-anchor="middle" font-size="11.5" font-weight="800" fill="#26282e">인과 마스크 (삼각형)</text>
-    <g transform="translate(578,132)">
-      <rect x="0" y="0" width="15" height="15" fill="#4f46e5"/><rect x="15" y="0" width="15" height="15" fill="#fdeaea"/><rect x="30" y="0" width="15" height="15" fill="#fdeaea"/><rect x="45" y="0" width="15" height="15" fill="#fdeaea"/>
-      <rect x="0" y="15" width="15" height="15" fill="#4f46e5"/><rect x="15" y="15" width="15" height="15" fill="#4f46e5"/><rect x="30" y="15" width="15" height="15" fill="#fdeaea"/><rect x="45" y="15" width="15" height="15" fill="#fdeaea"/>
-      <rect x="0" y="30" width="15" height="15" fill="#4f46e5"/><rect x="15" y="30" width="15" height="15" fill="#4f46e5"/><rect x="30" y="30" width="15" height="15" fill="#4f46e5"/><rect x="45" y="30" width="15" height="15" fill="#fdeaea"/>
-      <rect x="0" y="45" width="15" height="15" fill="#4f46e5"/><rect x="15" y="45" width="15" height="15" fill="#4f46e5"/><rect x="30" y="45" width="15" height="15" fill="#4f46e5"/><rect x="45" y="45" width="15" height="15" fill="#4f46e5"/>
+    <g stroke="#8a8e98" stroke-width="1.5" fill="none" marker-end="url(#ar8)">
+      <path d="M140,59 H168"/><path d="M294,59 H322"/><path d="M516,59 H544"/>
+      <path d="M652,82 V100"/><path d="M652,140 V149"/>
     </g>
-    <text x="648" y="212" text-anchor="middle" font-size="10" fill="#5d626c">인디고 = 볼 수 있음(과거+자신)</text>
-    <text x="648" y="228" text-anchor="middle" font-size="10" fill="#991b1b">빨강 = -∞ 마스크(미래)</text>
-    <text x="648" y="244" text-anchor="middle" font-size="10" fill="#8a8e98">→ 학습 시 모든 위치를 병렬 예측</text>
+    <path d="M82,82 V166 H635" stroke="#059669" stroke-width="1.6" fill="none" marker-end="url(#ar9)"/>
+    <circle cx="652" cy="166" r="13" fill="#e6f4ee" stroke="#059669"/>
+    <text x="652" y="171" text-anchor="middle" font-size="14" fill="#065f46" font-weight="800">+</text>
+    <text x="674" y="170" font-size="11.5" fill="#065f46" font-weight="700">x′ (4,096)</text>
+    <text x="82" y="188" font-size="11" fill="#065f46">잔차 연결은 입력 x를 그대로 더합니다. 서브층은 수정량을 학습하고, 기울기는 잔차 경로를 따라 흐를 수 있습니다.</text>
+
+    <text x="24" y="220" font-size="13" font-weight="800" fill="#26282e">서브층 ② — FFN (지식을 꺼낸다, 5장)</text>
+    <g text-anchor="middle">
+      <rect x="24" y="232" width="116" height="46" rx="9" fill="#f2efe6" stroke="#e4ddcb"/>
+      <text x="82" y="260" font-size="12" fill="#3730a3" font-weight="700">x′ (4,096)</text>
+      <rect x="172" y="232" width="122" height="46" rx="9" fill="#fdeaea" stroke="#f3caca"/>
+      <text x="233" y="260" font-size="12" fill="#991b1b" font-weight="700">RMSNorm</text>
+      <rect x="326" y="232" width="190" height="46" rx="9" fill="#fdf3e0" stroke="#d97706"/>
+      <text x="421" y="251" font-size="12" fill="#92400e" font-weight="700">SwiGLU (4,096 → 11,008)</text>
+      <text x="421" y="268" font-size="10.5" fill="#92400e">SiLU(W_gate·h) ⊙ (W_up·h)</text>
+      <rect x="548" y="232" width="208" height="46" rx="9" fill="#fdf3e0" stroke="#d97706"/>
+      <text x="652" y="251" font-size="12" fill="#92400e" font-weight="700">W_down 투영</text>
+      <text x="652" y="268" font-size="10.5" fill="#92400e">11,008 → 4,096</text>
+    </g>
+    <g stroke="#8a8e98" stroke-width="1.5" fill="none" marker-end="url(#ar8)">
+      <path d="M140,255 H168"/><path d="M294,255 H322"/><path d="M516,255 H544"/><path d="M652,278 V294"/>
+    </g>
+    <path d="M82,278 V311 H635" stroke="#059669" stroke-width="1.6" fill="none" marker-end="url(#ar9)"/>
+    <circle cx="652" cy="311" r="13" fill="#e6f4ee" stroke="#059669"/>
+    <text x="652" y="316" text-anchor="middle" font-size="14" fill="#065f46" font-weight="800">+</text>
+    <text x="674" y="315" font-size="11.5" fill="#065f46" font-weight="700">블록 출력</text>
+    <text x="82" y="333" font-size="11" fill="#065f46">두 번째 잔차에서는 x′을 더합니다. 이 합이 다음 블록의 입력입니다.</text>
+
+    <rect x="24" y="352" width="732" height="90" rx="12" fill="#fffdf6" stroke="#e4ddcb"/>
+    <g transform="translate(42,365)">
+      <rect width="64" height="64" fill="#fdeaea"/>
+      <path d="M0,0 H16 V16 H32 V32 H48 V48 H64 V64 H0 Z" fill="#4f46e5"/>
+      <path d="M16,0 V64 M32,0 V64 M48,0 V64 M0,16 H64 M0,32 H64 M0,48 H64" stroke="#fffdf6" stroke-opacity=".45" fill="none"/>
+    </g>
+    <text x="126" y="373" font-size="12" font-weight="800" fill="#26282e">인과 마스크 (삼각형)</text>
+    <text x="126" y="391" font-size="10.5" fill="#3730a3">보라색은 참조할 수 있는 위치(과거와 현재)</text>
+    <text x="126" y="407" font-size="10.5" fill="#991b1b">연분홍은 softmax 전에 −∞를 더하는 위치(미래)</text>
+    <text x="126" y="423" font-size="10.5" fill="#5d626c">학습할 때 이 마스크를 사용해 모든 위치의 다음 토큰을 병렬로 예측합니다.</text>
   </svg>
-  <figcaption><b>그림 1-3.</b> 현대 디코더 블록 한 개의 배선 (Llama 3 8B 기준). 초록 ⊕ = 잔차 연결 두 곳, 주황 = GQA 어텐션, 빨강 = 정규화 두 곳. 이 블록이 32번 반복됩니다(그림 1-2).</figcaption>
+  </div>
+  <figcaption><b>그림 1-3.</b> 현대 디코더 블록 한 개의 배선 (Llama 3 8B 기준). 초록은 잔차 연결, 보라색은 GQA 어텐션, 주황은 FFN, 빨강은 정규화입니다. 이 블록이 32번 반복됩니다(그림 1-2).</figcaption>
   </figure>
 
   <div class="co intuition">
@@ -661,7 +705,7 @@ canvas{display:block;max-width:100%}
     승자가 갈렸습니다.
   </p>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>패밀리</th><th>대표 모델</th><th>사전학습 목적</th><th>잘하는 것</th><th>현재</th></tr></thead>
+    <thead><tr><th scope="col">패밀리</th><th scope="col">대표 모델</th><th scope="col">사전학습 목적</th><th scope="col">잘하는 것</th><th scope="col">현재</th></tr></thead>
     <tbody>
       <tr><td><strong>Encoder-only</strong></td><td>BERT (2018-10)</td><td>마스크드 언어 모델링(빈칸 채우기)</td><td>이해·분류·검색(임베딩)</td><td>분류·임베딩용으로 생존</td></tr>
       <tr><td><strong>Encoder-Decoder</strong></td><td>T5 (2019-10)</td><td>span 복원(text-to-text)</td><td>번역·요약 등 입력→축약 출력</td><td>번역·요약 전문으로 존속</td></tr>
@@ -681,6 +725,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">2.2</span>GPT 계보 — 세 번의 도약</h2>
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 230" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a8e98"/></marker></defs>
     <g font-size="12" text-anchor="middle">
@@ -708,6 +753,7 @@ canvas{display:block;max-width:100%}
     </g>
     <text x="390" y="200" text-anchor="middle" font-size="12.5" fill="#5d626c">GPT-2 → GPT-3의 진짜 의미: 크기만 키웠는데 <tspan font-weight="700" fill="#92400e">태스크 학습 방법 자체가</tspan> 파인튜닝 → 프롬프팅으로 바뀌었다</text>
   </svg>
+  </div>
   <figcaption><b>그림 2-1.</b> GPT 계보 (GPT-1: Radford 2018 <a class="cite" href="#ref-10">[10]</a> · GPT-2: <a class="cite" href="#ref-3">[3]</a> · GPT-3: <a class="cite" href="#ref-4">[4]</a>). 참고로 GPT-3는 사전학습 토큰이 약 300B로, 뒤에 나올 Chinchilla 기준으로는 심하게 "적게 훈련된" 모델이었습니다 — 2.3절의 복선.</figcaption>
   </figure>
 
@@ -752,35 +798,49 @@ canvas{display:block;max-width:100%}
     훈련이 발산</strong>하지만, Pre-LN은 잔차 경로가 출력까지 <em>직통</em>으로 연결되어 기울기가 안정적입니다.
   </p>
   <figure class="fig">
-  <svg viewBox="0 0 780 220" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
-    <!-- Post-LN -->
-    <rect x="24" y="30" width="360" height="150" rx="12" fill="#f2efe6" stroke="#e4ddcb"/>
-    <text x="204" y="56" text-anchor="middle" font-size="13" font-weight="800" fill="#6b5d2f">Post-LN (2017 원문)</text>
-    <g font-size="11.5" text-anchor="middle">
-      <rect x="52" y="70" width="130" height="34" rx="8" fill="#fffdf6" stroke="#4f46e5"/><text x="117" y="92" fill="#3730a3">Attention</text>
-      <rect x="52" y="126" width="130" height="34" rx="8" fill="#fffdf6" stroke="#d97706"/><text x="117" y="148" fill="#92400e">FFN</text>
-      <rect x="220" y="70" width="130" height="34" rx="8" fill="#fdeaea" stroke="#f3caca"/><text x="285" y="92" fill="#991b1b">Add → LayerNorm</text>
-      <rect x="220" y="126" width="130" height="34" rx="8" fill="#fdeaea" stroke="#f3caca"/><text x="285" y="148" fill="#991b1b">Add → LayerNorm</text>
+  <div class="fig-scroll">
+  <svg viewBox="0 0 780 200" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
+    <defs>
+      <marker id="ln-flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a8e98"/></marker>
+      <marker id="ln-skip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#059669"/></marker>
+    </defs>
+    <rect x="24" y="18" width="356" height="136" rx="12" fill="#f2efe6" stroke="#e4ddcb"/>
+    <rect x="400" y="18" width="356" height="136" rx="12" fill="#e6f4ee" stroke="#bfe4d4"/>
+    <g text-anchor="middle" font-size="13" font-weight="800">
+      <text x="202" y="43" fill="#6b5d2f">Post-LN (2017 원문)</text>
+      <text x="578" y="43" fill="#065f46">Pre-LN (GPT-2 이후 표준)</text>
     </g>
-    <path d="M182,87 L216,87" stroke="#8a8e98" fill="none" marker-end="url(#ar2)"/>
-    <path d="M182,143 L216,143" stroke="#8a8e98" fill="none" marker-end="url(#ar2)"/>
-    <path d="M117,104 L117,122" stroke="#8a8e98" fill="none" marker-end="url(#ar2)"/>
-    <text x="204" y="198" text-anchor="middle" font-size="10.5" fill="#991b1b">잔차 경로에 LN이 끼어듦 → 깊을수록 불안정 → warmup 필수</text>
-    <!-- Pre-LN -->
-    <rect x="404" y="30" width="352" height="150" rx="12" fill="#e6f4ee" stroke="#bfe4d4"/>
-    <text x="580" y="56" text-anchor="middle" font-size="13" font-weight="800" fill="#065f46">Pre-LN (GPT-2 이후 표준)</text>
-    <g font-size="11.5" text-anchor="middle">
-      <rect x="432" y="70" width="120" height="34" rx="8" fill="#fdeaea" stroke="#f3caca"/><text x="492" y="92" fill="#991b1b">LayerNorm</text>
-      <rect x="432" y="126" width="120" height="34" rx="8" fill="#fdeaea" stroke="#f3caca"/><text x="492" y="148" fill="#991b1b">LayerNorm</text>
-      <rect x="566" y="70" width="120" height="34" rx="8" fill="#fffdf6" stroke="#4f46e5"/><text x="626" y="92" fill="#3730a3">Attention</text>
-      <rect x="566" y="126" width="120" height="34" rx="8" fill="#fffdf6" stroke="#d97706"/><text x="626" y="148" fill="#92400e">FFN</text>
+    <g text-anchor="middle" font-size="11.5">
+      <text x="43" y="87" fill="#26282e">x</text>
+      <rect x="74" y="66" width="104" height="32" rx="8" fill="#fffdf6" stroke="#4f46e5"/>
+      <text x="126" y="86" fill="#3730a3">Attention / FFN</text>
+      <circle cx="207" cy="82" r="11" fill="#fffdf6" stroke="#059669"/>
+      <text x="207" y="86" fill="#065f46" font-weight="800">+</text>
+      <rect x="236" y="66" width="86" height="32" rx="8" fill="#fdeaea" stroke="#f3caca"/>
+      <text x="279" y="86" fill="#991b1b">LayerNorm</text>
+      <text x="356" y="87" fill="#26282e">출력</text>
+      <text x="202" y="142" fill="#991b1b">잔차를 더한 뒤 정규화</text>
+
+      <text x="419" y="87" fill="#26282e">x</text>
+      <rect x="450" y="66" width="86" height="32" rx="8" fill="#fdeaea" stroke="#f3caca"/>
+      <text x="493" y="86" fill="#991b1b">LayerNorm</text>
+      <rect x="560" y="66" width="104" height="32" rx="8" fill="#fffdf6" stroke="#4f46e5"/>
+      <text x="612" y="86" fill="#3730a3">Attention / FFN</text>
+      <circle cx="694" cy="82" r="11" fill="#fffdf6" stroke="#059669"/>
+      <text x="694" y="86" fill="#065f46" font-weight="800">+</text>
+      <text x="734" y="87" fill="#26282e">출력</text>
+      <text x="578" y="142" fill="#065f46">서브층 앞에서 정규화 · 잔차는 그대로 더함</text>
     </g>
-    <path d="M552,87 L562,87" stroke="#8a8e98" fill="none" marker-end="url(#ar2)"/>
-    <path d="M552,143 L562,143" stroke="#8a8e98" fill="none" marker-end="url(#ar2)"/>
-    <path d="M492,104 L492,122" stroke="#8a8e98" fill="none" marker-end="url(#ar2)"/>
-    <path d="M686,87 C700,87 700,60 690,44 L470,44 C430,44 430,180 470,180" stroke="#059669" stroke-width="1.6" fill="none" stroke-dasharray="6 4"/>
-    <text x="580" y="198" text-anchor="middle" font-size="10.5" fill="#065f46">잔차 경로가 LN을 우회해 직통(녹색 점선) → 깊은 모델 가능</text>
+    <g stroke="#8a8e98" stroke-width="1.5" fill="none" marker-end="url(#ln-flow)">
+      <path d="M50,82 H70"/><path d="M178,82 H192"/><path d="M218,82 H232"/><path d="M322,82 H340"/>
+      <path d="M426,82 H446"/><path d="M536,82 H556"/><path d="M664,82 H679"/><path d="M705,82 H718"/>
+    </g>
+    <g stroke="#059669" stroke-width="1.5" fill="none" stroke-dasharray="5 3" marker-end="url(#ln-skip)">
+      <path d="M58,82 V115 H207 V97"/><path d="M434,82 V115 H694 V97"/>
+    </g>
+    <text x="390" y="177" text-anchor="middle" font-size="11.5" fill="#5d626c">어텐션과 FFN에서 각각 같은 배선을 씁니다. 녹색 점선은 정규화 전 입력이 지나가는 잔차 경로입니다.</text>
   </svg>
+  </div>
   <figcaption><b>그림 2-2.</b> Post-LN vs Pre-LN (Xiong et al. <a class="cite" href="#ref-9">[9]</a>). 이후 RMSNorm으로의 전환(6장)과 QK-norm(6장)은 모두 "더 깊이, 더 안정적으로"라는 같은 목표의 연속입니다.</figcaption>
   </figure>
 
@@ -862,7 +922,7 @@ canvas{display:block;max-width:100%}
     <li><strong>NoPE:</strong> decoder-only + 인과 마스크 구조는 사실 마스크 자체가 순서 정보를 제공합니다("미래를 못 보는 것"이 위치를 암시) — PE 없이도 학습된다는 연구 2건(인과 마스크 근사 <a class="cite" href="#ref-13">[13]</a>, 길이 일반화에서 NoPE 우수)이 있으며, <strong>2024-25년 실무 채택도 시작</strong>됐습니다: Llama 4(NoPE 블록 인터리브), SmolLM3(4층마다 NoPE), Kimi Linear(MLA 층 NoPE).</li>
   </ul>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>세대</th><th>방식</th><th>위치 정보 주입 위치</th><th>장점</th><th>약점</th></tr></thead>
+    <thead><tr><th scope="col">세대</th><th scope="col">방식</th><th scope="col">위치 정보 주입 위치</th><th scope="col">장점</th><th scope="col">약점</th></tr></thead>
     <tbody>
       <tr><td>1세대</td><td>Sinusoidal / Learned absolute</td><td>토큰 임베딩에 <strong>더함</strong></td><td>단순</td><td>컨텍스트 길이 고정 · 상대 거리 미보장</td></tr>
       <tr><td>2세대</td><td><strong>RoPE</strong></td><td>Q·K를 <strong>회전</strong></td><td>상대 거리 내장 · V 오염 없음 · 확장 기법과 결합 가능</td><td>훈련 길이 밖 외삽은 성능 저하</td></tr>
@@ -922,6 +982,7 @@ canvas{display:block;max-width:100%}
     <li><strong>GQA (Grouped-Query, Ainslie et al. 2023)</strong><a class="cite" href="#ref-17">[17]</a>: Q 헤드들을 <strong>그룹으로 묶어 그룹별 K·V 공유</strong> — MQA의 절감과 MHA의 품질 사이. <strong>Llama 2 70B가 최초 대형 채택</strong>이후 Llama 3·Mistral·Qwen 등 전 모델 표준이 됐습니다. 또한 GQA 논문의 실용 기술 — <strong>원 학습 컴퓨트의 ~5%만으로 MHA 체크포인트를 GQA로 uptrain</strong> — 이 기존 모델 전환을 쉽게 만들었습니다.</li>
   </ul>
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 250" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <text x="24" y="28" font-size="13.5" font-weight="800" fill="#26282e">KV 헤드 구조 비교 — 캐시에 저장되는 것은 K·V뿐이다</text>
     <!-- MHA -->
@@ -958,6 +1019,7 @@ canvas{display:block;max-width:100%}
     <text x="640" y="198" text-anchor="middle" font-size="10" fill="#991b1b">품질 저하로 대중화 실패 → GQA로 계승</text>
     <text x="390" y="238" text-anchor="middle" font-size="12" fill="#5d626c">KV 캐시 절감 배수 = Q 헤드 수 ÷ KV 헤드 수 — Llama 3은 모든 크기에 GQA 채택</text>
   </svg>
+  </div>
   <figcaption><b>그림 4-1.</b> MHA·GQA·MQA 구조 비교. GQA는 "그룹 내 Q들이 하나의 K·V를 공유"하는 절충안으로, MQA의 절감 효과를 거의 유지하며 품질을 회복해 2023년 이후 LLM의 표준이 됐습니다.</figcaption>
   </figure>
 
@@ -1038,6 +1100,7 @@ canvas{display:block;max-width:100%}
     "671B 모델인데 토큰당 37B만 계산"이 가능한 이유입니다.
   </p>
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 260" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="ar5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a8e98"/></marker></defs>
     <text x="24" y="28" font-size="13.5" font-weight="800" fill="#26282e">MoE 레이어 — 라우터가 토큰마다 전문가를 선택한다 (top-k)</text>
@@ -1071,12 +1134,13 @@ canvas{display:block;max-width:100%}
     <path d="M500,158 L556,138" stroke="#8a8e98" fill="none" marker-end="url(#ar5)"/>
     <text x="390" y="242" text-anchor="middle" font-size="12" fill="#5d626c">총 파라미터(지식 용량)는 N배로 커지지만, 토큰당 FLOPs는 k개 전문가만큼 — <tspan font-weight="700" fill="#92400e">"용량과 계산의 분리"</tspan></text>
   </svg>
+  </div>
   <figcaption><b>그림 5-1.</b> MoE 레이어. FFN을 전문가로 분리하고 라우터가 top-k를 선택합니다. 보통 1층 중 어텐션은 모든 토큰이 공유하고 FFN만 MoE로 교체합니다.</figcaption>
   </figure>
 
   <h2><span class="secno">5.4</span>MoE 계보 — 7년의 정리</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>연도</th><th>모델·논문</th><th>핵심 아이디어</th><th>규모</th></tr></thead>
+    <thead><tr><th scope="col">연도</th><th scope="col">모델·논문</th><th scope="col">핵심 아이디어</th><th scope="col">규모</th></tr></thead>
     <tbody>
       <tr><td>2017</td><td>Sparsely-Gated MoE (Shazeer) <a class="cite" href="#ref-23">[23]</a></td><td>LSTM 사이에 조건부 계산 도입</td><td>137B (LSTM 기반)</td></tr>
       <tr><td>2021</td><td>GShard · <strong>Switch Transformer</strong> <a class="cite" href="#ref-24">[24]</a></td><td>트랜스포머 FFN을 MoE로 · <strong>top-1</strong> 라우팅으로 단순화</td><td>최대 1.6T · T5 계열 대비 최대 7배 사전학습 가속</td></tr>
@@ -1141,7 +1205,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">6.1</span>안정화 장치 타임라인</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>장치</th><th>도입 시기</th><th>하는 일</th><th>채택</th></tr></thead>
+    <thead><tr><th scope="col">장치</th><th scope="col">도입 시기</th><th scope="col">하는 일</th><th scope="col">채택</th></tr></thead>
     <tbody>
       <tr><td>Warmup (LR 예열)</td><td>2017 원문 · Adam 최적화</td><td>초기 큰 기울기에 의한 발산 방지 — Post-LN에는 필수</td><td>전 모델</td></tr>
       <tr><td>Pre-LN</td><td>GPT-2 (2019) · 이론: Xiong 2020 <a class="cite" href="#ref-9">[9]</a></td><td>잔차 경로 직통화(2장 2.4절) — 깊은 스택 가능</td><td>전 모델</td></tr>
@@ -1235,7 +1299,7 @@ canvas{display:block;max-width:100%}
     <strong>행이 곧 "이 모델은 어떤 축을 선택했나"</strong>입니다.
   </p>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>모델</th><th>연도</th><th>정규화</th><th>위치</th><th>어텐션</th><th>FFN</th><th>특기사항</th></tr></thead>
+    <thead><tr><th scope="col">모델</th><th scope="col">연도</th><th scope="col">정규화</th><th scope="col">위치</th><th scope="col">어텐션</th><th scope="col">FFN</th><th scope="col">특기사항</th></tr></thead>
     <tbody>
       <tr><td>GPT-2</td><td>2019</td><td>LayerNorm (Pre)</td><td>학습형 절대</td><td>MHA</td><td>GELU MLP</td><td>tied embedding · 1K 컨텍스트</td></tr>
       <tr><td>GPT-3</td><td>2020</td><td>LayerNorm (Pre)</td><td>학습형 절대</td><td>MHA</td><td>GELU MLP</td><td>175B · 2K 컨텍스트</td></tr>
@@ -1250,7 +1314,7 @@ canvas{display:block;max-width:100%}
       <tr><td><strong>DeepSeek-V2 / V3</strong></td><td>2024-05 / 2024-12</td><td>RMSNorm</td><td>RoPE (MLA 분리 설계)</td><td><strong>MLA</strong></td><td><strong>MoE (세분화+공유, 256+1)</strong></td><td><strong>MTP 내장</strong> · KV 캐시 ~93% 절감 · 671B/37B</td></tr>
       <tr><td>Kimi K2 <a class="cite" href="#ref-63">[63]</a></td><td>2025-07</td><td>RMSNorm</td><td>RoPE</td><td><strong>MLA</strong></td><td><strong>MoE (384개 중 8개 + 공유 1개)</strong></td><td>1T/32B · 128K 컨텍스트</td></tr>
       <tr><td><strong>Qwen3-Next</strong> <a class="cite" href="#ref-36">[36]</a></td><td>2025-09</td><td>RMSNorm</td><td>RoPE</td><td><strong>선형(Gated DeltaNet) : Gated Attention = 3:1</strong></td><td><strong>MoE (512/10+1)</strong></td><td><strong>MTP 내장</strong> · 80B-A3B · 하이브리드 전환점</td></tr>
-      <tr><td>Llama 4</td><td>2025-04</td><td>RMSNorm</td><td><strong>iRoPE</strong>(interleaved)</td><td>GQA</td><td><strong>MoE 전 전환</strong></td><td>모델 전체 MoE · 초장기 컨텍스트 지향</td></tr>
+      <tr><td>Llama 4</td><td>2025-04</td><td>RMSNorm</td><td><strong>iRoPE</strong> (interleaved)</td><td>GQA</td><td><strong>MoE 전 전환</strong></td><td>모델 전체 MoE · 초장기 컨텍스트 지향</td></tr>
       <tr><td><strong>Kimi Linear</strong></td><td>2025-10</td><td>RMSNorm</td><td>RoPE</td><td><strong>KDA(델타넷) : MLA = 3:1</strong></td><td>MoE (48B-A3B)</td><td>KV 캐시 대폭 절감 · 1M 지향</td></tr>
       <tr><td>MiniMax-M2 <a class="cite" href="#ref-64">[64]</a></td><td>2025-10</td><td>RMSNorm + QK-norm</td><td>RoPE (부분)</td><td><strong>풀 GQA</strong></td><td>MoE (230B/10B)</td><td><strong>MTP 없음 — 예외 사례</strong></td></tr>
       <tr><td><strong>GLM-5</strong> <a class="cite" href="#ref-65">[65]</a></td><td>2026-02</td><td>RMSNorm</td><td>RoPE</td><td><strong>MLA + DSA(네이티브 스파스)</strong></td><td>MoE (256/8)</td><td>744B/40B · 설정상 최대 202,752토큰</td></tr>
@@ -1333,7 +1397,7 @@ canvas{display:block;max-width:100%}
     </div>
   </div>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>모델</th><th>연도</th><th>구성</th><th>특기사항</th></tr></thead>
+    <thead><tr><th scope="col">모델</th><th scope="col">연도</th><th scope="col">구성</th><th scope="col">특기사항</th></tr></thead>
     <tbody>
       <tr><td>Mamba / Mamba-2</td><td>2023-12 / 2024-06</td><td>selective SSM 순수 계열</td><td>선형 시간 · 상수 상태 · 언어 모델 스케일 입증</td></tr>
       <tr><td>Jamba (AI21) <a class="cite" href="#ref-35">[35]</a></td><td>2024-03</td><td>Mamba : Attention = <strong>7:1</strong> 하이브리드 + MoE (52B/12B)</td><td>MoE를 결합한 하이브리드 · 256K 컨텍스트</td></tr>
@@ -1369,7 +1433,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">8.4</span>롱컨텍스트 — 1K에서 4M까지</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>시기</th><th>대표 모델</th><th>컨텍스트</th><th>가능하게 한 기술</th></tr></thead>
+    <thead><tr><th scope="col">시기</th><th scope="col">대표 모델</th><th class="num" scope="col">컨텍스트</th><th scope="col">가능하게 한 기술</th></tr></thead>
     <tbody>
       <tr><td>2019</td><td>GPT-2</td><td class="num">1K</td><td>학습형 절대 위치 (고정)</td></tr>
       <tr><td>2023</td><td>Llama 2</td><td class="num">4K</td><td>RoPE · 모델의 학습 문맥 길이</td></tr>
@@ -1451,6 +1515,7 @@ canvas{display:block;max-width:100%}
   </p>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 320" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="ar6" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a8e98"/></marker></defs>
     <text x="24" y="28" font-size="13.5" font-weight="800" fill="#26282e">Inkling-2-Mini — 토큰 하나가 거치는 경로 (총 48번의 층 적용)</text>
@@ -1460,25 +1525,25 @@ canvas{display:block;max-width:100%}
     <text x="84" y="100" text-anchor="middle" font-size="10.5" fill="#5d626c">6층 · 1회</text>
     <text x="84" y="114" text-anchor="middle" font-size="10" fill="#8a8e98">표현 공간으로 사상</text>
     <!-- recurrent loop -->
-    <rect x="196" y="40" width="330" height="86" rx="12" fill="#fdf3e0" stroke="#d97706" stroke-width="2"/>
-    <text x="361" y="66" text-anchor="middle" font-size="12.5" font-weight="800" fill="#92400e">Recurrent 블록 (12층) × 3 루프</text>
+    <rect x="190" y="40" width="400" height="114" rx="12" fill="#fdf3e0" stroke="#d97706" stroke-width="2"/>
+    <text x="390" y="61" text-anchor="middle" font-size="12.5" font-weight="800" fill="#92400e">Recurrent 블록 (12층) × 3 루프</text>
     <g font-size="11" text-anchor="middle">
-      <rect x="216" y="78" width="90" height="40" rx="8" fill="#fffdf6" stroke="#d97706"/><text x="261" y="102" fill="#92400e">블록 A (6층)</text>
-      <rect x="316" y="78" width="90" height="40" rx="8" fill="#fffdf6" stroke="#d97706"/><text x="361" y="102" fill="#92400e">블록 B (6층)</text>
+      <rect x="212" y="72" width="144" height="32" rx="8" fill="#fffdf6" stroke="#d97706"/><text x="284" y="92" fill="#92400e">블록 A (6층)</text>
+      <rect x="424" y="72" width="144" height="32" rx="8" fill="#fffdf6" stroke="#d97706"/><text x="496" y="92" fill="#92400e">블록 B (6층)</text>
     </g>
-    <path d="M306,98 L312,98" stroke="#8a8e98" fill="none"/>
-    <path d="M406,98 L426,98 L426,130 L361,130 L361,122" stroke="#d97706" stroke-width="1.6" fill="none" marker-end="url(#ar6)"/>
-    <text x="361" y="146" text-anchor="middle" font-size="10" fill="#b45309">↺ 루프 3회 — 가중치는 그대로, 깊이만 늘어남</text>
+    <path d="M356,88 H420" stroke="#8a8e98" fill="none" marker-end="url(#ar6)"/>
+    <path d="M496,104 V123 H284 V108" stroke="#d97706" stroke-width="1.6" fill="none" marker-end="url(#ar6)"/>
+    <text x="390" y="143" text-anchor="middle" font-size="10.5" fill="#92400e">루프 3회 · 같은 가중치를 반복 적용해 계산 깊이를 늘림</text>
     <!-- gate -->
-    <rect x="196" y="158" width="330" height="36" rx="10" fill="#fdeaea" stroke="#f3caca"/>
-    <text x="361" y="181" text-anchor="middle" font-size="11" fill="#991b1b">게이트 재주입: 루프마다 Prelude 출력을 다시 먹이고 + 이전 루프 출력을 게이트 비율로 혼합</text>
+    <rect x="146" y="164" width="488" height="30" rx="10" fill="#fdeaea" stroke="#f3caca"/>
+    <text x="390" y="183" text-anchor="middle" font-size="11" fill="#991b1b">게이트 재주입: 루프마다 Prelude 출력과 이전 루프 출력을 게이트 비율에 따라 섞음</text>
     <!-- coda -->
-    <rect x="576" y="52" width="120" height="70" rx="10" fill="#eceefc" stroke="#4f46e5"/>
-    <text x="636" y="82" text-anchor="middle" font-size="12" font-weight="800" fill="#3730a3">Coda</text>
-    <text x="636" y="100" text-anchor="middle" font-size="10.5" fill="#5d626c">6층 · 1회</text>
-    <text x="636" y="114" text-anchor="middle" font-size="10" fill="#8a8e98">출력 헤드로 정리</text>
-    <path d="M154,87 L192,87" stroke="#8a8e98" fill="none" marker-end="url(#ar6)"/>
-    <path d="M526,87 L572,87" stroke="#8a8e98" fill="none" marker-end="url(#ar6)"/>
+    <rect x="636" y="52" width="120" height="70" rx="10" fill="#eceefc" stroke="#4f46e5"/>
+    <text x="696" y="82" text-anchor="middle" font-size="12" font-weight="800" fill="#3730a3">Coda</text>
+    <text x="696" y="100" text-anchor="middle" font-size="10.5" fill="#5d626c">6층 · 1회</text>
+    <text x="696" y="114" text-anchor="middle" font-size="10" fill="#8a8e98">출력 헤드로 정리</text>
+    <path d="M144,88 H208" stroke="#8a8e98" fill="none" marker-end="url(#ar6)"/>
+    <path d="M568,88 H632" stroke="#8a8e98" fill="none" marker-end="url(#ar6)"/>
     <!-- facts strip -->
     <rect x="24" y="204" width="732" height="112" rx="12" fill="#f2efe6" stroke="#e4ddcb"/>
     <g font-size="11.5" fill="#5d626c">
@@ -1488,6 +1553,7 @@ canvas{display:block;max-width:100%}
       <text x="44" y="294">· 공개 Mini는 3패스 · 별도 연구용 모델은 1~5패스로 학습 · <tspan font-weight="700" fill="#4f46e5">DSpark 3층 드래프터 내장</tspan> (시리즈 1권 6.3절)</text>
     </g>
   </svg>
+  </div>
   <figcaption><b>그림 9-1.</b> Inkling-2-Mini는 가중치 24층을 저장하고 중간 12층을 세 번 실행해 토큰당 48번의 층 연산을 합니다. <a class="cite" href="#ref-33">[33]</a></figcaption>
   </figure>
 
@@ -1558,7 +1624,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">9.5</span>세 흐름의 수렴 — "컴퓨트를 어디에 쓸 것인가"</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>흐름</th><th>아이디어</th><th>대표</th><th>1권 연결</th></tr></thead>
+    <thead><tr><th scope="col">흐름</th><th scope="col">아이디어</th><th scope="col">대표</th><th scope="col">1권 연결</th></tr></thead>
     <tbody>
       <tr><td><strong>내장화</strong></td><td>토큰 예측·드래프터를 모델에 내장</td><td>MTP 내장 표준화(DeepSeek→Qwen→Gemma 4) · DFly2</td><td>6.2·6.3절</td></tr>
       <tr><td><strong>희소화</strong></td><td>어텐션을 구조적으로 덜 보기</td><td>NSA·MoBA → 네이티브 스파스 체크포인트</td><td>8.3절</td></tr>
@@ -1595,7 +1661,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">10.1</span>세 시대의 구성 비교 — 같은 블록이 어떻게 바뀌었나</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>축</th><th>2017 · 원문</th><th>2023 · Llama 표준</th><th>2026 · 프론티어</th></tr></thead>
+    <thead><tr><th scope="col">축</th><th scope="col">2017 · 원문</th><th scope="col">2023 · Llama 표준</th><th scope="col">2026 · 프론티어</th></tr></thead>
     <tbody>
       <tr><td>어텐션 (축①)</td><td>MHA</td><td>GQA (70B급)</td><td>GQA · <strong>MLA</strong> · 네이티브 스파스 · 선형 혼합</td></tr>
       <tr><td>위치 (축②)</td><td>Sinusoidal</td><td><strong>RoPE</strong> (확장: YaRN)</td><td>RoPE(MLA 분리) · iRoPE · ALiBi/NoPE 변종</td></tr>
@@ -2018,6 +2084,38 @@ navLinks.forEach(function(a){ a.addEventListener("click", function(){
   document.getElementById("sidebar").classList.remove("open");
 });});
 })();
+
+/* Expose scroll areas to keyboard users only while they overflow. */
+document.querySelectorAll('.fig-scroll,.tbl-wrap').forEach((area) => {
+  const isTable = area.classList.contains('tbl-wrap');
+  const label = isTable ? '표' : '그림';
+  const hint = document.createElement('p');
+  hint.className = 'scroll-hint';
+  hint.setAttribute('aria-hidden', 'true');
+  hint.textContent = '← 좌우로 스크롤해 전체 ' + label + ' 보기 →';
+  if (isTable) area.after(hint);
+  else area.before(hint);
+
+  function updateScrollArea() {
+    const overflows = area.scrollWidth > area.clientWidth + 1;
+    hint.hidden = !overflows;
+    area.toggleAttribute('data-scrollable', overflows);
+    if (overflows) {
+      area.tabIndex = 0;
+      area.setAttribute('role', 'group');
+      area.setAttribute('aria-label', '가로로 스크롤할 수 있는 ' + label);
+    } else {
+      area.removeAttribute('tabindex');
+      area.removeAttribute('role');
+      area.removeAttribute('aria-label');
+    }
+  }
+
+  updateScrollArea();
+  const observer = new ResizeObserver(updateScrollArea);
+  observer.observe(area);
+  observer.observe(area.firstElementChild);
+});
 </script>
 </body>
 </html>

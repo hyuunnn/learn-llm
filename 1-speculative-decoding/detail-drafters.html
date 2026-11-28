@@ -66,13 +66,13 @@ pre .c{color:#9aa0a6;font-style:italic} pre .k{color:#8ab4f8}
 sub,sup{font-size:.72em}
 
 figure.fig{margin:28px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 18px 12px}
-figure.fig svg{width:100%;height:auto;display:block}
 figcaption{font-family:var(--sans);font-size:13px;color:var(--soft);padding:12px 6px 4px;border-top:1px dashed var(--line);margin-top:14px;line-height:1.7}
 figcaption b{color:var(--ink)}
 
 .widget{margin:30px 0;background:linear-gradient(180deg,#fdfbf4,#faf6ea);border:1.5px solid #d8cfae;border-radius:16px;overflow:hidden;box-shadow:0 2px 14px rgba(120,100,40,.07)}
 .w-head{font-family:var(--sans);font-weight:800;font-size:15px;padding:14px 22px;background:#f3ecd9;border-bottom:1px solid #e2d9bd}
 .w-body{padding:18px 22px 22px}
+.fig-scroll[data-scrollable] + .w-controls{margin-top:12px}
 .w-controls{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;font-family:var(--sans)}
 .w-btn{font-family:var(--sans);font-weight:700;font-size:13.5px;border:none;border-radius:9px;padding:9px 16px;cursor:pointer;background:var(--target);color:#fff;margin-right:6px}
 .w-btn:hover{background:var(--target-deep)}
@@ -84,9 +84,9 @@ figcaption b{color:var(--ink)}
 .w-readout .kpi .l{font-size:11.5px;color:var(--faint)}
 .w-note{font-family:var(--sans);font-size:13px;color:var(--soft);background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 16px;margin-top:12px;line-height:1.75}
 
-.tbl-wrap{overflow-x:auto;margin:22px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.tbl-wrap{margin:22px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:13.5px;line-height:1.6}
-th{background:#efe9db;text-align:left;padding:10px 13px;font-weight:700;border-bottom:2px solid var(--line);white-space:nowrap}
+th{background:#efe9db;text-align:left;padding:10px 13px;font-weight:700;border-bottom:2px solid var(--line);vertical-align:bottom}
 td{padding:9px 13px;border-bottom:1px solid var(--line-soft);vertical-align:top}
 tr:last-child td{border-bottom:none}
 .badge{font-family:var(--sans);font-size:11px;font-weight:700;border-radius:99px;padding:2px 10px;white-space:nowrap}
@@ -101,6 +101,33 @@ a{color:var(--target)}
 .stepbox .stage{transition:opacity .25s}
 svg .dim{opacity:.22;transition:opacity .3s}
 svg .lit{transition:opacity .3s}
+/* Wide figures and tables keep readable proportions on narrow screens. */
+.fig-scroll,.tbl-wrap{overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:var(--faint) var(--card)}
+.fig-scroll:focus-visible,.tbl-wrap:focus-visible{outline:2px solid var(--target);outline-offset:2px}
+.fig-scroll svg{display:block;width:100%;height:auto}
+.tbl-wrap table:where(:has(thead th:nth-child(3))){min-width:21rem}
+.tbl-wrap table:where(:has(thead th:nth-child(4))){min-width:29rem}
+.tbl-wrap table:where(:has(thead th:nth-child(5))){min-width:36rem}
+.tbl-wrap table:where(:has(thead th:nth-child(6))){min-width:42rem}
+.tbl-wrap table:where(:has(thead th:nth-child(7))){min-width:47rem}
+.tbl-wrap th,.tbl-wrap td{overflow-wrap:anywhere}
+.tbl-wrap:has(+ .tbl-note, + .scroll-hint + .tbl-note),.tbl-wrap[data-scrollable]{margin-bottom:0}
+.scroll-hint{font:600 12px/1.5 var(--sans);color:var(--soft);margin:8px 0 0}
+.scroll-hint:has(+ .fig-scroll){margin:0 0 8px}
+.tbl-wrap + .scroll-hint{margin:8px 4px 24px}
+.tbl-wrap + .scroll-hint:has(+ .tbl-note){margin-bottom:0}
+@media(max-width:740px){
+  .fig-scroll svg{min-width:720px}
+}
+@media(max-width:600px){
+  figure.fig{padding:12px 10px 8px}
+  .tbl-wrap th,.tbl-wrap td{padding:8px 10px}
+}
+@media print{
+  .fig-scroll,.tbl-wrap{overflow:visible}
+  .fig-scroll svg,.tbl-wrap table{min-width:0!important}
+  .scroll-hint{display:none}
+}
 </style>
 </head>
 <body>
@@ -142,6 +169,7 @@ svg .lit{transition:opacity .3s}
   </p>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 330" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="ar0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker></defs>
     <!-- 4 lanes -->
@@ -187,6 +215,7 @@ svg .lit{transition:opacity .3s}
     </g>
     <text x="390" y="302" text-anchor="middle" font-size="12.5" fill="#5d626c">공통 목표: <tspan font-weight="700" fill="#4f46e5">검증 1회 forward</tspan>로 최대한 많은 토큰을 확정 — 네 방법은 그 가설의 <tspan font-weight="700">출처와 모양</tspan>만 다르다</text>
   </svg>
+  </div>
   <figcaption><b>그림 0-1.</b> 네 방법의 드래프트 로직이 사는 곳. MTP는 모델 <b>안</b>(체크포인트), DFlash2·DSpark은 모델 <b>위</b>(학습한 드래프터), DFly2는 체크포인트 <b>자체</b>(스파스 자원 재활용).</figcaption>
   </figure>
 
@@ -214,6 +243,7 @@ svg .lit{transition:opacity .3s}
   </p>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 280" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="ar1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker>
     <marker id="ar1o" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs>
@@ -244,6 +274,7 @@ svg .lit{transition:opacity .3s}
     <text x="580" y="214" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">그래서 수용률이 85~90%로 매우 높다</text>
     <text x="390" y="256" text-anchor="middle" font-size="12.5" fill="#5d626c">MTP는 양보합니다: "멀리까지 예측하는 대신, <tspan font-weight="700" fill="#3730a3">거의 틀리지 않는 한 토큰</tspan>을 매 스텝 얻겠다"</text>
   </svg>
+  </div>
   <figcaption><b>그림 1-1.</b> 분기 vs 사슬. Medusa가 여러 미래를 동시에 찔러보는 방식이라면, MTP는 확정 토큰을 조건으로 한 토큰만 예측하는 사슬 — 이것이 85~90% 수용률의 근원입니다.</figcaption>
   </figure>
 
@@ -260,6 +291,7 @@ svg .lit{transition:opacity .3s}
   <div class="widget">
     <div class="w-head">🎬 데모 ① · MTP 드래프트 사이클 플레이어</div>
     <div class="w-body">
+      <div class="fig-scroll">
       <svg id="mtp-svg" viewBox="0 0 780 320" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
         <defs><marker id="ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker></defs>
         <!-- tokens row -->
@@ -293,6 +325,7 @@ svg .lit{transition:opacity .3s}
         <text id="mt-vt2" x="390" y="272" text-anchor="middle" font-size="12" fill="#5d626c" class="stage" data-stage="verdict" visibility="hidden"> </text>
         <text x="390" y="226" text-anchor="middle" font-size="11" fill="#8b8f99">— 사이클 결과 —</text>
       </svg>
+      </div>
       <div class="w-controls">
         <button class="w-btn sub" id="mtp-prev">◀ 이전</button>
         <button class="w-btn" id="mtp-next">▶ 다음 단계</button>
@@ -329,6 +362,7 @@ svg .lit{transition:opacity .3s}
   </p>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 250" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="ar3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker></defs>
     <text x="24" y="28" font-size="13.5" font-weight="800" fill="#26282e">DFlash의 블록 채우기 — 앵커 1개 + 마스크 슬롯 3개를 forward 1회로</text>
@@ -357,6 +391,7 @@ svg .lit{transition:opacity .3s}
     <text x="766" y="212" text-anchor="end" font-size="10.5" fill="#8b8f99">원인: 블록 내 4~5층 어텐션이</text>
     <text x="766" y="228" text-anchor="end" font-size="10.5" fill="#8b8f99">전체의 9.4%만 사용(인코 블로그)</text>
   </svg>
+  </div>
   <figcaption><b>그림 2-1.</b> DFlash의 구조와 약점. forward 1회로 블록 전체를 채우는 대신, 뒤쪽 슬롯일수록 "이웃 토큰의 정보"가 부족해 정확도가 떨어집니다 — DFlash2가 고치는 지점.</figcaption>
   </figure>
 
@@ -444,6 +479,7 @@ svg .lit{transition:opacity .3s}
   </ol>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 250" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="ar4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker></defs>
     <text x="24" y="28" font-size="13.5" font-weight="800" fill="#26282e">준자기회귀(semi-autoregressive) — 병렬 백본 + 경량 순차 모듈</text>
@@ -469,6 +505,7 @@ svg .lit{transition:opacity .3s}
     <text x="395" y="208" text-anchor="middle" font-size="11.5" fill="#5d626c">DFlash2 = 합성곱+선택기(보정 2.0M) · DSpark = 순차 모듈+검증 스케줄(보정 +77.8M, +9.6%)</text>
     <text x="395" y="228" text-anchor="middle" font-size="11.5" fill="#5d626c">DSpark는 정확도 투자가 큰 대신, <tspan font-weight="700">검증 단계까지 제어</tspan>하는 시스템 통합이 강점</text>
   </svg>
+  </div>
   <figcaption><b>그림 3-1.</b> DSpark의 구성. 병렬 백본(빠름) 위에 가벼운 순차 모듈(정확)을 얹어 후미 감쇠를 완화하고, confidence 헤드로 검증 스케줄링까지 지원합니다.</figcaption>
   </figure>
 
@@ -480,6 +517,7 @@ svg .lit{transition:opacity .3s}
   </p>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 240" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <text x="24" y="28" font-size="13.5" font-weight="800" fill="#26282e">같은 배치에서 요청별 검증 길이가 달라진다</text>
     <!-- request A -->
@@ -507,6 +545,7 @@ svg .lit{transition:opacity .3s}
     <text x="300" y="212" font-size="11" fill="#8b8f99">← 초록 = 검증 확정, 주황 = 조기 중단(이후 슬롯은 드래프트 폐기)</text>
     <text x="300" y="230" font-size="11" fill="#8b8f99">confidence 헤드의 생존 확률 추정 + 엔진 스루풋 프로파일로 배정</text>
   </svg>
+  </div>
   <figcaption><b>그림 3-2.</b> 요청별 검증 길이 배정. "어디까지 검증할지"가 요청마다 달라지므로, 거절 위험 토큰에 배치 용량을 허비하지 않습니다 — 논문의 표현대로 서빙 시스템의 파레토 경계를 이동시킵니다.</figcaption>
   </figure>
 
@@ -536,6 +575,7 @@ svg .lit{transition:opacity .3s}
   </p>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 260" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <text x="24" y="28" font-size="13.5" font-weight="800" fill="#26282e">메모리 구조 — 드래프트 전용 KV가 '없다'</text>
     <!-- traditional -->
@@ -554,6 +594,7 @@ svg .lit{transition:opacity .3s}
     <text x="580" y="170" text-anchor="middle" font-size="10.5" fill="#047857">분리형 서빙(prefill/decode 분리)에서 전송된 KV만으로 드래프트 가능</text>
     <text x="580" y="196" text-anchor="middle" font-size="10.5" fill="#065f46">+ 타깃·드래프트 KV dtype 일치 필요(BF16 또는 fp8_ds_mla)</text>
   </svg>
+  </div>
   <figcaption><b>그림 4-1.</b> KV 캐시 구조 비교. DFly2는 드래프트 층이 타깃의 KV를 공유하므로 별도 캐시·롤백이 없습니다 — "드래프트 길이에 따라 메모리가 늘어나는" 기존 방법의 한계를 구조적으로 제거합니다.</figcaption>
   </figure>
 
@@ -564,6 +605,7 @@ svg .lit{transition:opacity .3s}
   </p>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 250" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="ar5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker></defs>
     <g font-size="12" text-anchor="middle">
@@ -585,6 +627,7 @@ svg .lit{transition:opacity .3s}
       <text x="390" y="222" text-anchor="middle" font-size="12" fill="#5d626c">제안 → 타깃이 표준 검증(무손실) · 드래프트 적중 후 마지막 128 토큰 재계산으로 슬라이딩 윈도우 복구</text>
     </g>
   </svg>
+  </div>
   <figcaption><b>그림 4-2.</b> DFly2의 재료. 희소 모델의 부산물(희소 인덱스·공유 KV)을 드래프터가 그대로 빌려 쓰기 때문에, "드래프트 비용(c)"이 거의 상수로 유지됩니다.</figcaption>
   </figure>
 
@@ -610,7 +653,7 @@ svg .lit{transition:opacity .3s}
   </p>
 
   <div class="tbl-wrap"><table>
-    <thead><tr><th>계열</th><th>방법</th><th>적용 상황</th><th>확인할 점</th></tr></thead>
+    <thead><tr><th scope="col">계열</th><th scope="col">방법</th><th scope="col">적용 상황</th><th scope="col">확인할 점</th></tr></thead>
     <tbody>
       <tr><td rowspan="4"><strong>범용 주력</strong></td><td><strong>MTP</strong> (내장)</td><td>모델에 MTP가 내장돼 있다면(DeepSeek V3/R1, Qwen3-Next/3.5, Gemma 4) — 호환되는 내장 드래프터를 사용할 수 있음</td><td>타깃 체크포인트와 엔진 지원 확인</td></tr>
       <tr><td><strong>EAGLE-3</strong></td><td><strong>MTP가 없는 모델</strong>(Llama·gpt-oss·Gemma 등)에서 호환 드래프터가 있을 때</td><td>메모리 사용량과 동시성별 지연 비교</td></tr>
@@ -816,6 +859,38 @@ svg .lit{transition:opacity .3s}
     chips.forEach(function(a, i){ a.classList.toggle("active", i === best); });
   }, { passive:true });
 })();
+
+/* Expose scroll areas to keyboard users only while they overflow. */
+document.querySelectorAll('.fig-scroll,.tbl-wrap').forEach((area) => {
+  const isTable = area.classList.contains('tbl-wrap');
+  const label = isTable ? '표' : '그림';
+  const hint = document.createElement('p');
+  hint.className = 'scroll-hint';
+  hint.setAttribute('aria-hidden', 'true');
+  hint.textContent = '← 좌우로 스크롤해 전체 ' + label + ' 보기 →';
+  if (isTable) area.after(hint);
+  else area.before(hint);
+
+  function updateScrollArea() {
+    const overflows = area.scrollWidth > area.clientWidth + 1;
+    hint.hidden = !overflows;
+    area.toggleAttribute('data-scrollable', overflows);
+    if (overflows) {
+      area.tabIndex = 0;
+      area.setAttribute('role', 'group');
+      area.setAttribute('aria-label', '가로로 스크롤할 수 있는 ' + label);
+    } else {
+      area.removeAttribute('tabindex');
+      area.removeAttribute('role');
+      area.removeAttribute('aria-label');
+    }
+  }
+
+  updateScrollArea();
+  const observer = new ResizeObserver(updateScrollArea);
+  observer.observe(area);
+  observer.observe(area.firstElementChild);
+});
 </script>
 </body>
 </html>

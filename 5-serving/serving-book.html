@@ -108,16 +108,15 @@ pre .k{color:#8ad8c8} pre .s{color:#a5d6a7} pre .c{color:#8fa3a0;font-style:ital
 code{font-family:var(--mono);font-size:.88em;background:#e5ebe4;border-radius:5px;padding:1.5px 6px}
 pre code{background:none;padding:0;font-size:1em}
 
-.tbl-wrap{overflow-x:auto;margin:24px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.tbl-wrap{margin:24px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:13.5px;line-height:1.6}
-th{background:var(--paper-deep);text-align:left;padding:10px 13px;font-weight:700;border-bottom:2px solid var(--line);white-space:nowrap}
+th{background:var(--paper-deep);text-align:left;padding:10px 13px;font-weight:700;border-bottom:2px solid var(--line);vertical-align:bottom}
 td{padding:9px 13px;border-bottom:1px solid var(--line-soft);vertical-align:top}
 tr:last-child td{border-bottom:none}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-.tbl-note{font-family:var(--sans);font-size:12.5px;color:var(--faint);margin:-14px 4px 24px}
+.tbl-note{font-family:var(--sans);font-size:12.5px;color:var(--soft);margin:8px 4px 24px}
 
 figure.fig{margin:30px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 18px 12px}
-figure.fig svg{width:100%;height:auto;display:block}
 figcaption{font-family:var(--sans);font-size:13px;color:var(--soft);padding:12px 6px 4px;border-top:1px dashed var(--line);margin-top:14px;line-height:1.7}
 figcaption b{color:var(--ink)}
 
@@ -180,6 +179,7 @@ canvas{display:block;max-width:100%}
 .refs{font-family:var(--sans);font-size:14px}
 .refs .ref{display:flex;gap:14px;padding:13px 4px;border-bottom:1px solid var(--line-soft);line-height:1.7}
 .refs .ref .rid{flex:none;font-weight:800;color:var(--target);min-width:44px}
+.refs .ref > span:last-child{min-width:0;overflow-wrap:anywhere}
 .refs .ref .t{font-weight:700}
 .refs .ref .a{color:var(--soft);font-size:13px}
 .refs .ref .u{color:var(--target);font-size:12.5px;word-break:break-all}
@@ -207,6 +207,33 @@ canvas{display:block;max-width:100%}
   main{margin:0;padding:0}
   section.chapter{page-break-before:always;padding-top:20px}
   body{font-size:12px}
+}
+/* Wide figures and tables keep readable proportions on narrow screens. */
+.fig-scroll,.tbl-wrap{overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:var(--faint) var(--card)}
+.fig-scroll:focus-visible,.tbl-wrap:focus-visible{outline:2px solid var(--target);outline-offset:2px}
+.fig-scroll svg{display:block;width:100%;height:auto}
+.tbl-wrap table:where(:has(thead th:nth-child(3))){min-width:21rem}
+.tbl-wrap table:where(:has(thead th:nth-child(4))){min-width:29rem}
+.tbl-wrap table:where(:has(thead th:nth-child(5))){min-width:36rem}
+.tbl-wrap table:where(:has(thead th:nth-child(6))){min-width:42rem}
+.tbl-wrap table:where(:has(thead th:nth-child(7))){min-width:47rem}
+.tbl-wrap th,.tbl-wrap td{overflow-wrap:anywhere}
+.tbl-wrap:has(+ .tbl-note, + .scroll-hint + .tbl-note),.tbl-wrap[data-scrollable]{margin-bottom:0}
+.scroll-hint{font:600 12px/1.5 var(--sans);color:var(--soft);margin:8px 0 0}
+.scroll-hint:has(+ .fig-scroll){margin:0 0 8px}
+.tbl-wrap + .scroll-hint{margin:8px 4px 24px}
+.tbl-wrap + .scroll-hint:has(+ .tbl-note){margin-bottom:0}
+@media(max-width:740px){
+  .fig-scroll svg{min-width:720px}
+}
+@media(max-width:600px){
+  figure.fig{padding:12px 10px 8px}
+  .tbl-wrap th,.tbl-wrap td{padding:8px 10px}
+}
+@media print{
+  .fig-scroll,.tbl-wrap{overflow:visible}
+  .fig-scroll svg,.tbl-wrap table{min-width:0!important}
+  .scroll-hint{display:none}
 }
 </style>
 </head>
@@ -295,7 +322,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">0.2</span>시리즈에서 이 책의 위치</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>영역</th><th>책</th><th>이 책의 위치</th></tr></thead>
+    <thead><tr><th scope="col">영역</th><th scope="col">책</th><th scope="col">이 책의 위치</th></tr></thead>
     <tbody>
       <tr><td>KV 캐시 절약·PagedAttention·prefix caching·양자화</td><td>3권·4권</td><td><em>전제</em> — 스케줄러가 다룰 자원을 만든다</td></tr>
       <tr><td>P/D 분리·KV 스토어의 개념·Mooncake</td><td>3권 7장</td><td><em>4장에서 클러스터 스케줄링으로 확장</em></td></tr>
@@ -304,6 +331,7 @@ canvas{display:block;max-width:100%}
     </tbody>
   </table></div>
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 240" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="s5ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5d626c"/></marker></defs>
     <rect x="0" y="0" width="780" height="240" fill="#fafbfd"/>
@@ -330,7 +358,8 @@ canvas{display:block;max-width:100%}
     <text x="620" y="140" font-size="10.5" fill="#5d626c">(자원을 나눈다)</text>
     <text x="16" y="222" font-size="11" fill="#5d626c">두 축은 곱해진다 — 페이징·양자화가 만든 여유를 스케줄러가 시간으로 잘 나눠야 실제 goodput이 오른다.</text>
   </svg>
-  <figcaption>그림 0-1. 추론 최적화의 두 축. 시리즈 3·4권이 "자원을 줄이는" 축이라면, 이 책은 남은 자원을 요청에 배정하는 "시간" 축을 다룬다.</figcaption>
+  </div>
+  <figcaption><b>그림 0-1.</b> 추론 최적화의 두 축. 시리즈 3·4권이 "자원을 줄이는" 축이라면, 이 책은 남은 자원을 요청에 배정하는 "시간" 축을 다룬다.</figcaption>
   </figure>
 
 
@@ -437,6 +466,7 @@ canvas{display:block;max-width:100%}
     디코드가 그만큼 기다려야 해서 <strong>토큰 간 지연(ITL)의 꼬리</strong>가 길어질 수 있습니다.
   </p>
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 220" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <rect x="0" y="0" width="780" height="220" fill="#fafbfd"/>
     <text x="16" y="24" font-size="13" font-weight="700" fill="#26262a">프리필 폭발 — 32K 프롬프트 하나가 디코드를 막는 구조</text>
@@ -459,7 +489,8 @@ canvas{display:block;max-width:100%}
     <text x="16" y="182" font-size="11" fill="#5d626c">주황 = 프리필 청크(디코드 스텝 사이에 끼워 넣음) · 파랑 = 디코드 스텝 · 초록 = 새 요청 디코드 시작</text>
     <text x="16" y="200" font-size="11" fill="#5d626c">청크를 작게 잡으면 디코드 기회가 늘고, 프리필 완료까지 거치는 스텝 수도 늘어난다.</text>
   </svg>
-  <figcaption>그림 2-1. 긴 프리필을 여러 스텝으로 나누면 진행 중인 디코드가 한꺼번에 오래 기다리는 구간을 줄일 수 있습니다.</figcaption>
+  </div>
+  <figcaption><b>그림 2-1.</b> 긴 프리필을 여러 스텝으로 나누면 진행 중인 디코드가 한꺼번에 오래 기다리는 구간을 줄일 수 있습니다.</figcaption>
   </figure>
 
 
@@ -591,6 +622,7 @@ canvas{display:block;max-width:100%}
     <li><strong>라우팅.</strong> 프리필은 재사용 가능한 접두어와 대기 중인 입력 토큰을, 디코드는 진행 중인 요청 수와 KV 여유를 기준으로 삼을 수 있습니다.</li>
   </ul>
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 250" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="s5ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5d626c"/></marker></defs>
     <rect x="0" y="0" width="780" height="250" fill="#fafbfd"/>
@@ -621,7 +653,8 @@ canvas{display:block;max-width:100%}
     <text x="16" y="222" font-size="11" fill="#5d626c">프리필 풀에서는 캐시와 대기량을, 디코드 풀에서는 실행 중인 요청과 KV 여유를 살핀다.</text>
     <text x="16" y="238" font-size="11" fill="#5d626c">요청을 보낼 인스턴스는 미리 고를 수 있고, 실제 디코드는 KV가 준비된 뒤 시작한다.</text>
   </svg>
-  <figcaption>그림 4-1. P/D 분리 클러스터의 2단 스케줄링. 3권 7장의 개념(P/D 분리·KV 전송)에 라우팅·인스턴스 비율이라는 운영 문제가 더해진다.</figcaption>
+  </div>
+  <figcaption><b>그림 4-1.</b> P/D 분리 클러스터의 2단 스케줄링. 3권 7장의 개념(P/D 분리·KV 전송)에 라우팅·인스턴스 비율이라는 운영 문제가 더해진다.</figcaption>
   </figure>
 
 
@@ -689,7 +722,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">5.2</span>프레임워크 지형 — 한 줄 지도</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>프로젝트</th><th>계층</th><th>스케줄링 기능과 공개 사례</th></tr></thead>
+    <thead><tr><th scope="col">프로젝트</th><th scope="col">계층</th><th scope="col">스케줄링 기능과 공개 사례</th></tr></thead>
     <tbody>
       <tr><td><strong>vLLM</strong></td><td>추론 엔진</td><td>V1 토큰 예산·chunked prefill·KV 전송 커넥터 <a class="cite" href="#ref-4">[4]</a><a class="cite" href="#ref-9">[9]</a></td></tr>
       <tr><td><strong>SGLang</strong></td><td>추론 엔진</td><td>RadixAttention·접두어 인식 스케줄링·P/D 분리 <a class="cite" href="#ref-5">[5]</a></td></tr>
@@ -724,7 +757,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">6.1</span>설정 체크리스트 — 워크로드 판정 → 플래그</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>판정 질문</th><th>패턴</th><th>설정 방향</th></tr></thead>
+    <thead><tr><th scope="col">판정 질문</th><th scope="col">패턴</th><th scope="col">설정 방향</th></tr></thead>
     <tbody>
       <tr><td>출력 길이가 요청마다 크게 다른가?</td><td>완료 슬롯 대기</td><td>연속 배치를 사용하고 대기 시간과 완료율을 확인</td></tr>
       <tr><td>긴 프롬프트와 디코드가 섞이나?</td><td>꼬리 ITL 상승</td><td>chunked prefill의 스텝 예산을 바꿔 TTFT·ITL 함께 측정</td></tr>
@@ -786,7 +819,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">7.1</span>한 장 요약 — 스케줄링의 네 결정</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>결정</th><th>기법</th><th>절충</th><th>책</th></tr></thead>
+    <thead><tr><th scope="col">결정</th><th scope="col">기법</th><th scope="col">절충</th><th scope="col">책</th></tr></thead>
     <tbody>
       <tr><td>배치를 어떻게 유지할까</td><td>continuous batching</td><td>슬롯 재사용 · 대기열과 메모리 관리</td><td>1장</td></tr>
       <tr><td>프리필과 디코드를 어떻게 섞을까</td><td>chunked prefill</td><td>TTFT ↔ ITL(청크 크기)</td><td>2장</td></tr>
@@ -1113,6 +1146,38 @@ function updateReadingPosition() {
 window.addEventListener("scroll", updateReadingPosition, {passive: true});
 window.addEventListener("resize", updateReadingPosition);
 updateReadingPosition();
+
+/* Expose scroll areas to keyboard users only while they overflow. */
+document.querySelectorAll('.fig-scroll,.tbl-wrap').forEach((area) => {
+  const isTable = area.classList.contains('tbl-wrap');
+  const label = isTable ? '표' : '그림';
+  const hint = document.createElement('p');
+  hint.className = 'scroll-hint';
+  hint.setAttribute('aria-hidden', 'true');
+  hint.textContent = '← 좌우로 스크롤해 전체 ' + label + ' 보기 →';
+  if (isTable) area.after(hint);
+  else area.before(hint);
+
+  function updateScrollArea() {
+    const overflows = area.scrollWidth > area.clientWidth + 1;
+    hint.hidden = !overflows;
+    area.toggleAttribute('data-scrollable', overflows);
+    if (overflows) {
+      area.tabIndex = 0;
+      area.setAttribute('role', 'group');
+      area.setAttribute('aria-label', '가로로 스크롤할 수 있는 ' + label);
+    } else {
+      area.removeAttribute('tabindex');
+      area.removeAttribute('role');
+      area.removeAttribute('aria-label');
+    }
+  }
+
+  updateScrollArea();
+  const observer = new ResizeObserver(updateScrollArea);
+  observer.observe(area);
+  observer.observe(area.firstElementChild);
+});
 </script>
 </body>
 </html>

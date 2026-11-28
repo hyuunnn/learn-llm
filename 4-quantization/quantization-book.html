@@ -115,16 +115,15 @@ pre .k{color:#8ad8c8} pre .s{color:#a5d6a7} pre .c{color:#8fa3a0;font-style:ital
 code{font-family:var(--mono);font-size:.88em;background:#e5ebe4;border-radius:5px;padding:1.5px 6px}
 pre code{background:none;padding:0;font-size:1em}
 
-.tbl-wrap{overflow-x:auto;margin:24px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.tbl-wrap{margin:24px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:13.5px;line-height:1.6}
-th{background:var(--paper-deep);text-align:left;padding:10px 13px;font-weight:700;border-bottom:2px solid var(--line);white-space:nowrap}
+th{background:var(--paper-deep);text-align:left;padding:10px 13px;font-weight:700;border-bottom:2px solid var(--line);vertical-align:bottom}
 td{padding:9px 13px;border-bottom:1px solid var(--line-soft);vertical-align:top}
 tr:last-child td{border-bottom:none}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-.tbl-note{font-family:var(--sans);font-size:12.5px;color:var(--faint);margin:-14px 4px 24px}
+.tbl-note{font-family:var(--sans);font-size:12.5px;color:var(--soft);margin:8px 4px 24px}
 
 figure.fig{margin:30px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 18px 12px}
-figure.fig svg{width:100%;height:auto;display:block}
 figcaption{font-family:var(--sans);font-size:13px;color:var(--soft);padding:12px 6px 4px;border-top:1px dashed var(--line);margin-top:14px;line-height:1.7}
 figcaption b{color:var(--ink)}
 
@@ -183,6 +182,7 @@ canvas{display:block;max-width:100%}
 .refs{font-family:var(--sans);font-size:14px}
 .refs .ref{display:flex;gap:14px;padding:13px 4px;border-bottom:1px solid var(--line-soft);line-height:1.7}
 .refs .ref .rid{flex:none;font-weight:800;color:var(--target);min-width:44px}
+.refs .ref > span:last-child{min-width:0;overflow-wrap:anywhere}
 .refs .ref .t{font-weight:700}
 .refs .ref .a{color:var(--soft);font-size:13px}
 .refs .ref .u{color:var(--target);font-size:12.5px;word-break:break-all}
@@ -207,6 +207,33 @@ canvas{display:block;max-width:100%}
   main{margin:0;padding:0}
   section.chapter{page-break-before:always;padding-top:20px}
   body{font-size:12px}
+}
+/* Wide figures and tables keep readable proportions on narrow screens. */
+.fig-scroll,.tbl-wrap{overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:var(--faint) var(--card)}
+.fig-scroll:focus-visible,.tbl-wrap:focus-visible{outline:2px solid var(--target);outline-offset:2px}
+.fig-scroll svg{display:block;width:100%;height:auto}
+.tbl-wrap table:where(:has(thead th:nth-child(3))){min-width:21rem}
+.tbl-wrap table:where(:has(thead th:nth-child(4))){min-width:29rem}
+.tbl-wrap table:where(:has(thead th:nth-child(5))){min-width:36rem}
+.tbl-wrap table:where(:has(thead th:nth-child(6))){min-width:42rem}
+.tbl-wrap table:where(:has(thead th:nth-child(7))){min-width:47rem}
+.tbl-wrap th,.tbl-wrap td{overflow-wrap:anywhere}
+.tbl-wrap:has(+ .tbl-note, + .scroll-hint + .tbl-note),.tbl-wrap[data-scrollable]{margin-bottom:0}
+.scroll-hint{font:600 12px/1.5 var(--sans);color:var(--soft);margin:8px 0 0}
+.scroll-hint:has(+ .fig-scroll){margin:0 0 8px}
+.tbl-wrap + .scroll-hint{margin:8px 4px 24px}
+.tbl-wrap + .scroll-hint:has(+ .tbl-note){margin-bottom:0}
+@media(max-width:740px){
+  .fig-scroll svg{min-width:720px}
+}
+@media(max-width:600px){
+  figure.fig{padding:12px 10px 8px}
+  .tbl-wrap th,.tbl-wrap td{padding:8px 10px}
+}
+@media print{
+  .fig-scroll,.tbl-wrap{overflow:visible}
+  .fig-scroll svg,.tbl-wrap table{min-width:0!important}
+  .scroll-hint{display:none}
 }
 </style>
 </head>
@@ -278,7 +305,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">0.1</span>무엇을 양자화하나 — 세 가지 대상</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>대상</th><th>특성</th><th>핵심 과제</th><th>대표 기술</th><th>책</th></tr></thead>
+    <thead><tr><th scope="col">대상</th><th scope="col">특성</th><th scope="col">핵심 과제</th><th scope="col">대표 기술</th><th scope="col">책</th></tr></thead>
     <tbody>
       <tr><td><strong>가중치 (weights)</strong></td><td>정적 — 훈련 끝나면 고정</td><td>품질 보존하면서 포맷 전환</td><td><strong>GPTQ·AWQ·FP8/MXFP4·QAT</strong></td><td><em>이 책 (시리즈 4권)</em></td></tr>
       <tr><td>KV 캐시</td><td>동적 — 매 토큰 생성·길이 무한</td><td>런타임 오차 누적·회상</td><td>FP8·KIVI(비대칭 축)</td><td><a href="../3-kv-cache-optimization/kv-cache-book.html#ch5">시리즈 3권 5장</a></td></tr>
@@ -354,7 +381,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">0.4</span>이 책의 구성</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>장</th><th>내용</th><th>핵심 질문</th></tr></thead>
+    <thead><tr><th scope="col">장</th><th scope="col">내용</th><th scope="col">핵심 질문</th></tr></thead>
     <tbody>
       <tr><td>1</td><td>수치 표현의 원리</td><td>비트·스케일·격자는 무엇인가</td></tr>
       <tr><td>2</td><td>RTN과 그 한계</td><td>그냥 반올림하면 왜 깨지나</td></tr>
@@ -389,7 +416,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">1.1</span>부동소수점 형식의 지도</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>형식</th><th>비트 (부호/지수/가수)</th><th>바이트</th><th>최대값</th><th>용도</th></tr></thead>
+    <thead><tr><th scope="col">형식</th><th scope="col">비트 (부호/지수/가수)</th><th scope="col">바이트</th><th scope="col">최대값</th><th scope="col">용도</th></tr></thead>
     <tbody>
       <tr><td>FP32</td><td>1/8/23</td><td>4</td><td>~3.4×10<sup>38</sup></td><td>훈련 마스터 가중치·누적</td></tr>
       <tr><td>FP16</td><td>1/5/10</td><td>2</td><td>65,504</td><td>전통적인 추론 정밀도(범위 좁음)</td></tr>
@@ -402,6 +429,7 @@ canvas{display:block;max-width:100%}
   </table></div>
   <p class="tbl-note">표 1-1. 수치 형식 지도. 부동소수점은 "지수(범위)+가수(정밀도)"를 분리 배분하고, 정수는 균등 격자다.</p>
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 250" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <rect x="0" y="0" width="780" height="250" fill="#fafbfd"/>
     <text x="16" y="24" font-size="13" font-weight="700" fill="#26262a">비트 필드의 배분 — 지수(범위) vs 가수(정밀도)</text>
@@ -427,7 +455,8 @@ canvas{display:block;max-width:100%}
     <rect x="254" y="222" width="12" height="12" fill="#bfdbfe"/><text x="272" y="232" font-size="10" fill="#5a626e">가수</text>
     <rect x="338" y="222" width="12" height="12" fill="#059669"/><text x="356" y="232" font-size="10" fill="#5a626e">정수</text>
   </svg>
-  <figcaption>그림 1-1. 수치 형식의 비트 필드. 부동소수점은 지수(범위)와 가수(정밀도)를 분리 배분하고 정수는 균등 격자 — FP16의 좁은 범위가 문제가 되어 BF16이 표준이 됐다.</figcaption>
+  </div>
+  <figcaption><b>그림 1-1.</b> 수치 형식의 비트 필드. 부동소수점은 지수(범위)와 가수(정밀도)를 분리 배분하고 정수는 균등 격자 — FP16의 좁은 범위가 문제가 되어 BF16이 표준이 됐다.</figcaption>
   </figure>
 
   <div class="co intuition">
@@ -494,7 +523,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">1.3</span>어디까지 함께 양자화하나 — 그룹화의 계층</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>단위</th><th>스케일 개수</th><th>오버헤드</th><th>특성</th></tr></thead>
+    <thead><tr><th scope="col">단위</th><th scope="col">스케일 개수</th><th scope="col">오버헤드</th><th scope="col">특성</th></tr></thead>
     <tbody>
       <tr><td>per-tensor</td><td>1개/텐서</td><td>~0%</td><td>가장 저렴·가장 무딤 — 활성·FP8 표준</td></tr>
       <tr><td>per-channel</td><td>1개/출력 채널</td><td>미미(수천 개)</td><td>채널별 분포 차이 흡수 — 가중치 표준</td></tr>
@@ -513,6 +542,7 @@ canvas{display:block;max-width:100%}
     대체로 고정밀 누적을 씁니다. FP8/FP4 텐서코어는 이 경계를 한 단계 안으로 당겨온 것입니다.
   </p>
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 230" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="qar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5a626e"/></marker></defs>
     <rect x="0" y="0" width="780" height="230" fill="#fafbfd"/>
@@ -540,7 +570,8 @@ canvas{display:block;max-width:100%}
     <text x="16" y="200" font-size="11" fill="#5a626e">→ 디코드(메모리 병목)에서 가중치 읽기가 1/4이 되는 이득이 그대로 속도가 된다(8.3절).</text>
     <text x="16" y="218" font-size="11" fill="#5a626e">→ 프리필(컴퓨트 병목)에서는 dequant 비용이 병목이 될 수 있다 — FP8·네이티브 FP4 텐서코어가 이 경계를 안으로 당겨온 것.</text>
   </svg>
-  <figcaption>그림 1-2. dequant-on-the-fly. 양자화는 "저장·이동"의 기술이고 계산은 고정밀 누적 — Marlin 커널(8.1절)이 이 패턴의 대표 구현이다.</figcaption>
+  </div>
+  <figcaption><b>그림 1-2.</b> dequant-on-the-fly. 양자화는 "저장·이동"의 기술이고 계산은 고정밀 누적 — Marlin 커널(8.1절)이 이 패턴의 대표 구현이다.</figcaption>
   </figure>
 
 
@@ -742,7 +773,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">4.3</span>AWQ vs GPTQ — 무엇이 다른가</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th></th><th>GPTQ</th><th>AWQ</th></tr></thead>
+    <thead><tr><th scope="col">항목</th><th scope="col">GPTQ</th><th scope="col">AWQ</th></tr></thead>
     <tbody>
       <tr><td>핵심 아이디어</td><td>헤시안 기반 오차 보상</td><td>활성 인식 per-channel 스케일링</td></tr>
       <tr><td>필요한 것</td><td>캘리브레이션 샘플(헤시안 추정)</td><td>캘리브레이션 샘플(활성 분포)</td></tr>
@@ -861,6 +892,7 @@ canvas{display:block;max-width:100%}
 
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 260" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="qar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5a626e"/></marker></defs>
     <rect x="0" y="0" width="780" height="260" fill="#fafbfd"/>
@@ -876,24 +908,24 @@ canvas{display:block;max-width:100%}
     <text x="390" y="68" font-size="12" font-weight="700" fill="#059669" text-anchor="middle">② 이주 — SmoothQuant</text>
     <rect x="292" y="84" width="90" height="30" rx="6" fill="#fee2e2"/><text x="337" y="103" font-size="10" fill="#991b1b" text-anchor="middle">활성 (큼)</text>
     <rect x="398" y="84" width="90" height="30" rx="6" fill="#e5e7eb"/><text x="443" y="103" font-size="10" fill="#4b5563" text-anchor="middle">가중치 (작음)</text>
-    <path d="M 360 128 L 420 128" stroke="#5a626e" stroke-width="1.6" marker-end="url(#qar2)"/>
-    <text x="390" y="122" font-size="10" fill="#047857" text-anchor="middle">s로 균형 재배분</text>
+    <path d="M330,118 V135" stroke="#5a626e" stroke-width="1.6" marker-end="url(#qar2)"/>
+    <text x="345" y="130" font-size="10" fill="#047857">s로 균형 재배분</text>
     <rect x="292" y="140" width="90" height="30" rx="6" fill="#e5e7eb"/><text x="337" y="159" font-size="10" fill="#4b5563" text-anchor="middle">활성 (균형)</text>
     <rect x="398" y="140" width="90" height="30" rx="6" fill="#e5e7eb"/><text x="443" y="159" font-size="10" fill="#4b5563" text-anchor="middle">가중치 (균형)</text>
     <text x="390" y="184" font-size="10" fill="#5a626e" text-anchor="middle">W8A8 실용화 — α로 강도 조절</text>
     <!-- panel 3: rotate -->
     <rect x="524" y="44" width="236" height="150" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
     <text x="642" y="68" font-size="12" font-weight="700" fill="#2563eb" text-anchor="middle">③ 회전 — QuaRot 계열</text>
-    <circle cx="642" cy="128" r="44" fill="none" stroke="#bfdbfe" stroke-width="2"/>
-    <circle cx="672" cy="112" r="5" fill="#dc2626"/><circle cx="614" cy="144" r="5" fill="#dc2626"/>
-    <line x1="642" y1="128" x2="642" y2="128" stroke="none"/>
-    <path d="M 672 112 A 44 44 0 0 1 614 144" fill="none" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="4 3"/>
-    <circle cx="642" cy="84" r="4" fill="#2563eb"/><circle cx="642" cy="172" r="4" fill="#2563eb"/>
-    <text x="642" y="206" font-size="10" fill="#1d4ed8" text-anchor="middle">좌표계를 돌려 아웃라이어를 모든 차원에 분산</text>
+    <circle cx="642" cy="124" r="38" fill="none" stroke="#bfdbfe" stroke-width="2"/>
+    <circle cx="667" cy="110" r="5" fill="#dc2626"/><circle cx="618" cy="138" r="5" fill="#dc2626"/>
+    <path d="M667,110 A38,38 0 0 1 618,138" fill="none" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="4 3"/>
+    <circle cx="642" cy="86" r="4" fill="#2563eb"/><circle cx="642" cy="162" r="4" fill="#2563eb"/>
+    <text x="642" y="184" font-size="10" fill="#1d4ed8" text-anchor="middle">좌표계를 돌려 아웃라이어를 여러 차원에 분산</text>
     <text x="16" y="226" font-size="11" fill="#5a626e">회전은 출력을 유지하는 직교 변환(계산 불변성) — W4A4(활성까지 4비트)를 연 구현은 NVFP4 서빙에도 등장(8.2절).</text>
     <text x="16" y="244" font-size="11" fill="#5a626e">분리는 "제외", 이주는 "재분배", 회전은 "재배치" — 같은 문제의 세 방향.</text>
   </svg>
-  <figcaption>그림 5-1. 아웃라이어 대응의 3계열. LLM.int8(분리)·SmoothQuant(이주)·QuaRot 계열(회전)은 모두 "출력은 그대로, 분포만 다루기 쉽게"라는 같은 원리의 다른 방향이다.</figcaption>
+  </div>
+  <figcaption><b>그림 5-1.</b> 아웃라이어 대응의 3계열. LLM.int8(분리)·SmoothQuant(이주)·QuaRot 계열(회전)은 모두 "출력은 그대로, 분포만 다루기 쉽게"라는 같은 원리의 다른 방향이다.</figcaption>
   </figure>
 
   <h2><span class="secno">5.5</span>5장 요약</h2>
@@ -941,7 +973,7 @@ canvas{display:block;max-width:100%}
     두 표준의 차이는 스케일의 표현:
   </p>
   <div class="tbl-wrap"><table>
-    <thead><tr><th></th><th>MXFP4 (Microscaling)</th><th>NVFP4</th></tr></thead>
+    <thead><tr><th scope="col">항목</th><th scope="col">MXFP4 (Microscaling)</th><th scope="col">NVFP4</th></tr></thead>
     <tbody>
       <tr><td>블록 크기</td><td>32 값</td><td>16 값</td></tr>
       <tr><td>스케일</td><td>2의 거듭제곱(E8M0 — 곱셈만)</td><td>FP8(E4M3) + FP32 텐서 스케일</td></tr>
@@ -1045,7 +1077,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">7.4</span>PTQ vs QAT — 선택 기준</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th></th><th>PTQ (GPTQ·AWQ·FP8)</th><th>QAT</th></tr></thead>
+    <thead><tr><th scope="col">항목</th><th scope="col">PTQ (GPTQ·AWQ·FP8)</th><th scope="col">QAT</th></tr></thead>
     <tbody>
       <tr><td>비용</td><td>분~시간(변환)·캘리브레이션 샘플</td><td>재훈련(데이터·컴퓨트·시간)</td></tr>
       <tr><td>적용 비트</td><td>8비트·4비트 표준</td><td>4비트 이하·2비트·ternary</td></tr>
@@ -1082,7 +1114,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">8.1</span>커널 생태계 — 형식마다 독자적 실행 경로</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>라이브러리·커널</th><th>형식</th><th>특성</th></tr></thead>
+    <thead><tr><th scope="col">라이브러리·커널</th><th scope="col">형식</th><th scope="col">특성</th></tr></thead>
     <tbody>
       <tr><td><strong>Marlin</strong> <a class="cite" href="#ref-15">[15]</a><a class="cite" href="#ref-11">[11]</a></td><td>INT4(GPTQ/AWQ 변형)·FP8·FP4</td><td>혼합입력(FP16 활성×INT4 가중치) 커널 — 이론 최대 <strong>3.87×</strong>(스케일 오버헤드로 4× 아님), 이전 커널의 배치 1~2 한계를 <strong>배치 16~32까지</strong> 유지, vLLM 통합 최대 2.8×. Hopper는 미최적화 → 후속 Machete</td></tr>
       <tr><td>ExLlamaV2→V3</td><td>EXL2(가변 2~8bpw)→EXL3(QTIP 계열)</td><td>로컬 추론 커뮤니티 표준 — 중요 열에 비트를 더 배분해 임의 평균 비트레이트. V2는 아카이브·개발은 V3로 이동</td></tr>
@@ -1099,7 +1131,7 @@ canvas{display:block;max-width:100%}
     실무에서는 체크포인트 형식과 실제 커널의 지원을 함께 확인합니다. SGLang도 버전별 지원 정보를 제공합니다. <a class="cite" href="#ref-9">[9]</a>
   </p>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>형식</th><th>하드웨어 요건</th><th>특징</th></tr></thead>
+    <thead><tr><th scope="col">형식</th><th scope="col">하드웨어 요건</th><th scope="col">특징</th></tr></thead>
     <tbody>
       <tr><td><strong>FP8 (LLM Compressor W8A8)</strong></td><td>공식 지원 표의 Ada·Hopper 경로</td><td>기타 백엔드는 개별 지원 표 확인</td></tr>
       <tr><td>INT4 W4A16 (GPTQ·AWQ)</td><td>체크포인트 형식과 커널에 따라 다름</td><td>W4A16에서 활성은 16비트. W4A8은 별도 경로</td></tr>
@@ -1179,7 +1211,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">8.5</span>선택 체크리스트 — 내 상황에서 무엇을 고를까</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>상황</th><th>추천</th><th>이유</th></tr></thead>
+    <thead><tr><th scope="col">상황</th><th scope="col">추천</th><th scope="col">이유</th></tr></thead>
     <tbody>
       <tr><td>고품질 서빙·컴퓨트 여유</td><td><strong>FP8(BF16 체크포인트 → 온라인)</strong></td><td>캘리브레이션 부담 최소·텐서코어 지원</td></tr>
       <tr><td>메모리 절감 우선·품질 유지</td><td><strong>GPTQ/AWQ 4비트(Marlin)</strong></td><td>4비트 PTQ 표준·체크포인트 풍부</td></tr>
@@ -1217,7 +1249,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">9.1</span>한 장 요약 — 방법론·포맷의 계층</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>계층</th><th>방법</th><th>비트</th><th>핵심 아이디어</th><th>품질 위험</th></tr></thead>
+    <thead><tr><th scope="col">계층</th><th scope="col">방법</th><th scope="col">비트</th><th scope="col">핵심 아이디어</th><th scope="col">품질 위험</th></tr></thead>
     <tbody>
       <tr><td>포맷 표준</td><td>FP8 / MXFP4 / NVFP4</td><td>8 / 4</td><td>부동소수점 격자·블록 스케일</td><td>작음(8비트)·보통(4비트)</td></tr>
       <tr><td>PTQ 보상</td><td>GPTQ</td><td>4~3</td><td>헤시안 가중 오차 보상</td><td>캘리브레이션 의존</td></tr>
@@ -1660,7 +1692,38 @@ onScroll();
 navLinks.forEach(function(a){ a.addEventListener("click", function(){
   document.getElementById("sidebar").classList.remove("open");
 });});
-</script>
+
+/* Expose scroll areas to keyboard users only while they overflow. */
+document.querySelectorAll('.fig-scroll,.tbl-wrap').forEach((area) => {
+  const isTable = area.classList.contains('tbl-wrap');
+  const label = isTable ? '표' : '그림';
+  const hint = document.createElement('p');
+  hint.className = 'scroll-hint';
+  hint.setAttribute('aria-hidden', 'true');
+  hint.textContent = '← 좌우로 스크롤해 전체 ' + label + ' 보기 →';
+  if (isTable) area.after(hint);
+  else area.before(hint);
+
+  function updateScrollArea() {
+    const overflows = area.scrollWidth > area.clientWidth + 1;
+    hint.hidden = !overflows;
+    area.toggleAttribute('data-scrollable', overflows);
+    if (overflows) {
+      area.tabIndex = 0;
+      area.setAttribute('role', 'group');
+      area.setAttribute('aria-label', '가로로 스크롤할 수 있는 ' + label);
+    } else {
+      area.removeAttribute('tabindex');
+      area.removeAttribute('role');
+      area.removeAttribute('aria-label');
+    }
+  }
+
+  updateScrollArea();
+  const observer = new ResizeObserver(updateScrollArea);
+  observer.observe(area);
+  observer.observe(area.firstElementChild);
+});
 </script>
 </body>
 </html>

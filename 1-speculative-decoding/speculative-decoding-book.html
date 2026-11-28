@@ -130,17 +130,16 @@ code{font-family:var(--mono);font-size:.88em;background:#efe9d9;border-radius:5p
 pre code{background:none;padding:0;font-size:1em}
 
 /* ---------- 표 ---------- */
-.tbl-wrap{overflow-x:auto;margin:24px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.tbl-wrap{margin:24px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:14px;line-height:1.6}
-th{background:var(--paper-deep);text-align:left;padding:11px 14px;font-weight:700;border-bottom:2px solid var(--line);white-space:nowrap}
+th{background:var(--paper-deep);text-align:left;padding:11px 14px;font-weight:700;border-bottom:2px solid var(--line);vertical-align:bottom}
 td{padding:10px 14px;border-bottom:1px solid var(--line-soft);vertical-align:top}
 tr:last-child td{border-bottom:none}
 td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
-.tbl-note{font-family:var(--sans);font-size:12.5px;color:var(--faint);margin:-14px 4px 24px}
+.tbl-note{font-family:var(--sans);font-size:12.5px;color:var(--soft);margin:8px 4px 24px}
 
 /* ---------- 그림 ---------- */
 figure.fig{margin:30px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 18px 12px}
-figure.fig svg{width:100%;height:auto;display:block}
 figcaption{font-family:var(--sans);font-size:13px;color:var(--soft);padding:12px 6px 4px;border-top:1px dashed var(--line);margin-top:14px;line-height:1.7}
 figcaption b{color:var(--ink)}
 
@@ -234,6 +233,33 @@ canvas{display:block;max-width:100%}
   main{margin:0;padding:0}
   section.chapter{page-break-before:always;padding-top:20px}
   body{font-size:12px}
+}
+/* Wide figures and tables keep readable proportions on narrow screens. */
+.fig-scroll,.tbl-wrap{overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:var(--faint) var(--card)}
+.fig-scroll:focus-visible,.tbl-wrap:focus-visible{outline:2px solid var(--target);outline-offset:2px}
+.fig-scroll svg{display:block;width:100%;height:auto}
+.tbl-wrap table:where(:has(thead th:nth-child(3))){min-width:21rem}
+.tbl-wrap table:where(:has(thead th:nth-child(4))){min-width:29rem}
+.tbl-wrap table:where(:has(thead th:nth-child(5))){min-width:36rem}
+.tbl-wrap table:where(:has(thead th:nth-child(6))){min-width:42rem}
+.tbl-wrap table:where(:has(thead th:nth-child(7))){min-width:47rem}
+.tbl-wrap th,.tbl-wrap td{overflow-wrap:anywhere}
+.tbl-wrap:has(+ .tbl-note, + .scroll-hint + .tbl-note),.tbl-wrap[data-scrollable]{margin-bottom:0}
+.scroll-hint{font:600 12px/1.5 var(--sans);color:var(--soft);margin:8px 0 0}
+.scroll-hint:has(+ .fig-scroll){margin:0 0 8px}
+.tbl-wrap + .scroll-hint{margin:8px 4px 24px}
+.tbl-wrap + .scroll-hint:has(+ .tbl-note){margin-bottom:0}
+@media(max-width:740px){
+  .fig-scroll svg{min-width:720px}
+}
+@media(max-width:600px){
+  figure.fig{padding:12px 10px 8px}
+  .tbl-wrap th,.tbl-wrap td{padding:8px 10px}
+}
+@media print{
+  .fig-scroll,.tbl-wrap{overflow:visible}
+  .fig-scroll svg,.tbl-wrap table{min-width:0!important}
+  .scroll-hint{display:none}
 }
 </style>
 </head>
@@ -348,6 +374,7 @@ canvas{display:block;max-width:100%}
   </p>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 470" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs>
       <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker>
@@ -398,7 +425,7 @@ canvas{display:block;max-width:100%}
     <g font-size="12">
       <rect x="478" y="150" width="134" height="26" rx="8" fill="#fffdf6" stroke="#e4ddcb"/><text x="545" y="167" text-anchor="middle" fill="#26282e">Medusa (멀티헤드)</text>
       <rect x="478" y="182" width="134" height="26" rx="8" fill="#fffdf6" stroke="#e4ddcb"/><text x="545" y="199" text-anchor="middle" fill="#26282e">DeepSeek MTP</text>
-      <rect x="478" y="214" width="134" height="26" rx="8" fill="#fffdf6" stroke="#e4ddcb"/><text x="545" y="231" text-anchor="middle" fill="#26282e">DFlash2 · DSpark (신세대)</text>
+      <rect x="478" y="214" width="134" height="26" rx="8" fill="#fffdf6" stroke="#e4ddcb"/><text x="545" y="231" text-anchor="middle" font-size="10.5" fill="#26282e">DFlash2 · DSpark (신세대)</text>
       <rect x="478" y="246" width="134" height="26" rx="8" fill="#fffdf6" stroke="#e4ddcb"/><text x="545" y="263" text-anchor="middle" fill="#26282e">DFly2 (체크포인트 내장)</text>
     </g>
     <!-- col 5 -->
@@ -419,12 +446,13 @@ canvas{display:block;max-width:100%}
       <text x="391" y="426" text-anchor="middle" fill="#8b8f99" font-size="12">같은 가설을 5가지 방식으로 얻어 "한 번의 큰 forward"로 여러 토큰을 검증하는 것이 전부입니다</text>
     </g>
   </svg>
+  </div>
   <figcaption><b>그림 0-1.</b> 투기적 디코딩 방법론 지도. "드래프트를 어디서 얻는가"로 5개 계열로 나뉘고, 그 아래 공통 기반이 깔립니다. 각 박스는 본문 장 번호와 연결됩니다.</figcaption>
   </figure>
 
   <h2><span class="secno">0.4</span>기호 약속</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>기호</th><th>의미</th><th>비고</th></tr></thead>
+    <thead><tr><th scope="col">기호</th><th scope="col">의미</th><th scope="col">비고</th></tr></thead>
     <tbody>
       <tr><td class="m">p(x)</td><td><strong>타깃 모델</strong>(큰 모델)의 토큰 분포</td><td>Leviathan 표기 <a class="cite" href="#ref-1">[1]</a>. 단, Chen et al. <a class="cite" href="#ref-2">[2]</a>는 반대(p=드래프트, q=타깃)라서 논문을 직접 읽을 때 주의.</td></tr>
       <tr><td class="m">q(x)</td><td><strong>드래프트 모델</strong>(작은 모델)의 토큰 분포</td><td>이 책 전체에서 이 표기를 따름</td></tr>
@@ -469,6 +497,7 @@ canvas{display:block;max-width:100%}
   </p>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 240" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#4f46e5"/></marker></defs>
     <!-- prompt -->
@@ -500,6 +529,7 @@ canvas{display:block;max-width:100%}
     <text x="390" y="172" text-anchor="middle" font-size="13" fill="#5d626c">1000 토큰 답변 = 1000번의 직렬 forward ≈ 40초 — GPU는 숫자 하나만 바꾸기 위해 매번 <tspan font-weight="700">모든 가중치를 다시 읽는다</tspan></text>
     <text x="390" y="204" text-anchor="middle" font-size="12" fill="#8b8f99">(H100 기준 70B 모델 배치 1 가정. 근거는 1.4절)</text>
   </svg>
+  </div>
   <figcaption><b>그림 1-1.</b> 자기회귀 디코딩 루프. 토큰 하나가 나와야 다음 forward를 시작할 수 있습니다. 시간은 토큰 수 × 토큰당 시간으로 정확히 선형으로 늘어납니다.</figcaption>
   </figure>
 
@@ -530,6 +560,7 @@ canvas{display:block;max-width:100%}
   </p>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 346" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker>
     <marker id="a3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs>
@@ -559,6 +590,7 @@ canvas{display:block;max-width:100%}
     <text x="330" y="228" font-size="11.5" fill="#b45309">새 K/V 쓰기</text>
     <text x="390" y="336" text-anchor="middle" font-size="12.5" fill="#5d626c">어텐션은 "이번 토큰의 질문(Q) × 과거 토큰의 열쇠(K)"로 과거를 찾아 "내용(V)"을 가져온다</text>
   </svg>
+  </div>
   <figcaption><b>그림 1-2.</b> 디코딩 스텝 한 번의 구조. 매 스텝 모든 블록을 통과하며, KV 캐시에 새 K/V를 쓰고 과거 K/V를 읽습니다. 어텐션 계산량은 문맥 길이에 비례해 늘어납니다.</figcaption>
   </figure>
 
@@ -597,6 +629,7 @@ canvas{display:block;max-width:100%}
   </ul>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 150" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="a4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker></defs>
     <g font-size="12.5" font-weight="600" text-anchor="middle">
@@ -611,6 +644,7 @@ canvas{display:block;max-width:100%}
     </g>
     <text x="390" y="128" text-anchor="middle" font-size="12" fill="#5d626c">이 파이프라인의 최종 분포가 곧 "타깃 모델의 분포"다 — 투기적 디코딩은 이 분포를 <tspan font-weight="700" fill="#4f46e5">정확히</tspan> 보존하는 게 목표</text>
   </svg>
+  </div>
   <figcaption><b>그림 1-3.</b> 샘플링 파이프라인. "무손실"이란 이 파이프라인이 최종적으로 내놓는 분포가 투기적 디코딩 적용 전과 정확히 같다는 뜻입니다(3장).</figcaption>
   </figure>
 
@@ -642,6 +676,7 @@ canvas{display:block;max-width:100%}
   </div>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 210" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <text x="24" y="34" font-size="13.5" font-weight="700" fill="#26282e">토큰 1개 생성에 필요한 자원 (70B, BF16, 배치 1, H100)</text>
     <!-- weight read bar -->
@@ -658,6 +693,7 @@ canvas{display:block;max-width:100%}
     <text x="256" y="154" font-size="12.5" fill="#065f46" font-weight="700">Llama 70B BF16 KV · 문맥 8,192토큰에서 2.5 GiB</text>
     <text x="390" y="192" text-anchor="middle" font-size="12.5" fill="#5d626c">⟹ 디코딩 시간 ≈ <tspan font-weight="700">"가중치를 몇 번 읽었나"</tspan>로 결정된다</text>
   </svg>
+  </div>
   <figcaption><b>그림 1-4.</b> 배치 1의 가중치 읽기와 연산 비용 모형. 막대는 개략적인 비교이며, 통신·커널·실효 대역폭에 따라 실제 시간은 달라집니다. KV 용량 계산은 <a href="../3-kv-cache-optimization/kv-cache-book.html#ch1">3권 1장</a>에서 이어집니다.</figcaption>
   </figure>
 
@@ -743,6 +779,7 @@ canvas{display:block;max-width:100%}
   </p>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 300" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <!-- CPU panel -->
     <rect x="14" y="14" width="366" height="238" rx="14" fill="#f2efe6" stroke="#e4ddcb"/>
@@ -776,11 +813,12 @@ canvas{display:block;max-width:100%}
     </g>
     <text x="390" y="278" text-anchor="middle" font-size="13" fill="#5d626c">구조가 완전히 동일하다: <tspan fill="#d97706" font-weight="700">예측기 = 드래프트 모델</tspan>, <tspan fill="#dc2626" font-weight="700">flush = 거절 후 교체</tspan>, <tspan fill="#4f46e5" font-weight="700">검증 유닛 = 타깃 모델</tspan></text>
   </svg>
+  </div>
   <figcaption><b>그림 2-1.</b> CPU의 투기적 실행과 LLM 투기적 디코딩의 대응 관계. 다른 점은 딱 하나 — CPU는 예측이 틀리면 <b>다시 계산</b>하지만, LLM은 거절 자리에서 타깃 모델이 계산해둔 정답으로 <b>즉시 교체</b>하므로 재계산이 필요 없습니다(3장).</figcaption>
   </figure>
 
   <div class="tbl-wrap"><table>
-    <thead><tr><th>개념</th><th>CPU 투기적 실행</th><th>LLM 투기적 디코딩</th></tr></thead>
+    <thead><tr><th scope="col">개념</th><th scope="col">CPU 투기적 실행</th><th scope="col">LLM 투기적 디코딩</th></tr></thead>
     <tbody>
       <tr><td><strong>예측기</strong></td><td>분기 예측기(하드웨어 테이블)</td><td>드래프트 모델 / n-gram / 추가 헤드</td></tr>
       <tr><td><strong>예측 단위</strong></td><td>분기 방향 1개</td><td>토큰 <span class="m">γ</span>개 (연쇄)</td></tr>
@@ -845,6 +883,7 @@ canvas{display:block;max-width:100%}
   </ol>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 350" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="a5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker></defs>
     <!-- context -->
@@ -890,6 +929,7 @@ canvas{display:block;max-width:100%}
     <path d="M691,274 L691,306 L93,306 L93,90" stroke="#c9c2ad" stroke-width="1.3" fill="none" stroke-dasharray="6 4" marker-end="url(#a5)"/>
     <text x="390" y="330" text-anchor="middle" font-size="12" fill="#8b8f99">↺ 새 문맥으로 다음 사이클 반복</text>
   </svg>
+  </div>
   <figcaption><b>그림 2-2.</b> Draft-then-Verify 한 사이클. 이 사이클 하나로 최소 1개(최악), 최대 <b>γ+1개(최선)</b>의 토큰이 확정됩니다. 모든 방법론(4~7장)은 이 그림의 "① 드래프트"를 무엇으로 대체할지에 대한 논문들입니다.</figcaption>
   </figure>
 
@@ -899,6 +939,7 @@ canvas{display:block;max-width:100%}
   </p>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 280" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <!-- baseline -->
     <text x="20" y="30" font-size="13.5" font-weight="800" fill="#26282e">기존 자기회귀 디코딩</text>
@@ -938,6 +979,7 @@ canvas{display:block;max-width:100%}
     <text x="222" y="235" font-size="11.5" fill="#5d626c">← 사이클 2 진행 중… (모두 맞으면 사이클당 5토큰/48ms, 전부 틀려도 1토큰/48ms — 40ms보다 20% 느림)</text>
     <text x="390" y="266" text-anchor="middle" font-size="13" fill="#5d626c">이 예에서 α≈1 가정 시 <tspan font-weight="700" fill="#4f46e5">≈4.2×</tspan>(9.6ms/토큰), α=0.7이면 평균 2.77토큰/사이클로 <tspan font-weight="700" fill="#4f46e5">≈2.3×</tspan>(17.3ms/토큰) — 실제 논문 수치는 3장 표 3-1</text>
   </svg>
+  </div>
   <figcaption><b>그림 2-3.</b> 같은 5토큰을 만드는 시간선 비교. 드래프트 4회(각 2ms) + 타깃 검증 1회(40ms)가 한 사이클입니다. <b>타깃 forward 횟수</b>가 5번 → 1~2번으로 줄어드는 것이 가속의 본질입니다.</figcaption>
   </figure>
 
@@ -1041,6 +1083,7 @@ canvas{display:block;max-width:100%}
   </div>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 380" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs>
       <pattern id="hatch" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)">
@@ -1114,6 +1157,7 @@ canvas{display:block;max-width:100%}
     <text x="672" y="234" font-size="10.5" fill="#065f46">드래프트 토큰 확정</text>
     <text x="390" y="366" text-anchor="middle" font-size="12.5" fill="#5d626c">이 사이클 전체의 출력 분포 = 정확히 p (다음 절에서 3줄로 증명)</text>
   </svg>
+  </div>
   <figcaption><b>그림 3-1.</b> 수정된 거절 샘플링의 직관. 드래프트가 과장한 확률은 거절 판정으로 깎이고, 부족한 확률(잔량)은 거절 시 정확히 그 자리에서 재충전됩니다.</figcaption>
   </figure>
 
@@ -1188,7 +1232,7 @@ canvas{display:block;max-width:100%}
     <span class="note">유도: 1 + α + α² + … + α<sup>γ</sup>. 첫 항의 1은 "아무것도 안 맞혀도 타깃 토큰 1개는 무조건 나온다"를 뜻함</span>
   </div>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>수용률 α</th><th class="num">γ=3</th><th class="num">γ=5</th><th class="num">γ=7</th><th class="num">γ=10</th><th>해석</th></tr></thead>
+    <thead><tr><th scope="col">수용률 α</th><th scope="col" class="num">γ=3</th><th scope="col" class="num">γ=5</th><th scope="col" class="num">γ=7</th><th scope="col" class="num">γ=10</th><th scope="col">해석</th></tr></thead>
     <tbody>
       <tr><td class="m">0.3</td><td class="num">1.42</td><td class="num">1.43</td><td class="num">1.43</td><td class="num">1.43</td><td>거의 도움 안 됨 (≈1.4 토큰 한계)</td></tr>
       <tr><td class="m">0.5</td><td class="num">1.88</td><td class="num">1.97</td><td class="num">1.99</td><td class="num">2.00</td><td>2배 한계에 수렴</td></tr>
@@ -1226,7 +1270,7 @@ canvas{display:block;max-width:100%}
     <span class="m">γ=8</span>에서 약 0.57배입니다. 실제 서버에서는 검증할 후보 수에 따라 타깃 실행 시간도 달라집니다.
   </p>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>시스템 (논문)</th><th>타깃 / 드래프트</th><th class="num">수용률 α (그리디/샘플링)</th><th class="num">가속</th><th>하드웨어</th></tr></thead>
+    <thead><tr><th scope="col">시스템 (논문)</th><th scope="col">타깃 / 드래프트</th><th scope="col" class="num">수용률 α (그리디/샘플링)</th><th scope="col" class="num">가속</th><th scope="col">하드웨어</th></tr></thead>
     <tbody>
       <tr><td>Leviathan et al. <a class="cite" href="#ref-1">[1]</a></td><td>T5-XXL 11B / T5-small 77M</td><td class="num">0.75 / 0.62</td><td class="num">3.4× (번역)</td><td>TPU v4, 배치 1</td></tr>
       <tr><td>Leviathan et al. <a class="cite" href="#ref-1">[1]</a></td><td>LaMDA 137B / LaMDA 2B</td><td class="num">0.71 / 0.71</td><td class="num">≈2× (대화)</td><td>TPU v4, 배치 1</td></tr>
@@ -1358,7 +1402,7 @@ canvas{display:block;max-width:100%}
     이 트레이드오프 안에서 실전에 쓰인 네 가지 길이 있습니다.
   </p>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>길</th><th>방법</th><th>장점</th><th>단점</th><th>대표 사례</th></tr></thead>
+    <thead><tr><th scope="col">길</th><th scope="col">방법</th><th scope="col">장점</th><th scope="col">단점</th><th scope="col">대표 사례</th></tr></thead>
     <tbody>
       <tr><td><strong>동일 계열 소형 모델</strong></td><td>같은 계열·같은 토크나이저의 공식 소형 모델 사용</td><td>즉시 사용 가능, 어휘 호환</td><td>α가 보통 0.6~0.75로 제한</td><td>T5-small→T5-XXL <a class="cite" href="#ref-1">[1]</a>, Llama-70B↔Llama-7B <a class="cite" href="#ref-6">[6]</a></td></tr>
       <tr><td><strong>전용 설계·학습</strong></td><td>타깃 분포를 모방하도록 새로 학습(구조까지 최적화)</td><td>c·α 동시 최적화 가능</td><td>학습 비용, 데이터 필요</td><td>DeepMind 4B wide-shallow <a class="cite" href="#ref-2">[2]</a></td></tr>
@@ -1448,6 +1492,7 @@ canvas{display:block;max-width:100%}
   </ul>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 330" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <text x="30" y="28" font-size="14" font-weight="800" fill="#26282e">토큰 트리 검증 (tree attention) — SpecInfer · Medusa · EAGLE의 공통 기반</text>
     <!-- tree -->
@@ -1523,6 +1568,7 @@ canvas{display:block;max-width:100%}
     <text x="680" y="308" font-size="10.5" fill="#8a8fe0">시퀀스 검증 대비</text>
     <text x="680" y="324" font-size="10.5" fill="#8a8fe0">최대 1.8× 빠름</text>
   </svg>
+  </div>
   <figcaption><b>그림 4-1.</b> 토큰 트리 검증. 트리를 일렬로 펼친 뒤 "조상만 보는" 어텐션 마스크를 얹어 한 번의 forward로 모든 경로를 동시에 검증합니다. 인디고=허용(조상), 회색=차단(형제·미래). 이 마스크 하나가 SpecInfer/Medusa/EAGLE 모두의 핵심 부품입니다.</figcaption>
   </figure>
 
@@ -1598,6 +1644,7 @@ canvas{display:block;max-width:100%}
   </div>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 300" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="a6" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker></defs>
     <text x="24" y="30" font-size="14" font-weight="800" fill="#26282e">PLD 동작 — "직전 n-gram을 프롬프트에서 검색"</text>
@@ -1634,6 +1681,7 @@ canvas{display:block;max-width:100%}
     <path d="M614,196 C614,230 480,240 430,252" stroke="#d97706" stroke-width="1.5" fill="none" stroke-dasharray="5 4" marker-end="url(#a6)"/>
     <text x="500" y="286" text-anchor="middle" font-size="12" fill="#5d626c">타깃 모델이 이 복사본을 한 forward로 검증 → 맞는 접두사만 채택 (그리디 디코딩이면 출력 100% 동일)</text>
   </svg>
+  </div>
   <figcaption><b>그림 5-1.</b> PLD의 복사 기반 드래프트. 드래프트 "모델"이 없습니다 — 프롬프트가 곧 드래프터입니다. 요약·견적 답변·코드 리팩터링처럼 입력-출력 겹침이 큰 태스크에서 강력합니다.</figcaption>
   </figure>
 
@@ -1768,7 +1816,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">5.5</span>비교와 정리</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>방법</th><th>드래프트 출처</th><th>준비 비용</th><th>적합 워크로드</th><th class="num">대표 가속</th></tr></thead>
+    <thead><tr><th scope="col">방법</th><th scope="col">드래프트 출처</th><th scope="col">준비 비용</th><th scope="col">적합 워크로드</th><th scope="col" class="num">대표 가속</th></tr></thead>
     <tbody>
       <tr><td><strong>PLD / vLLM ngram</strong> <a class="cite" href="#ref-9">[9]</a></td><td>프롬프트 n-gram 복사</td><td>없음</td><td>요약·RAG·멀티턴·편집</td><td class="num">1.6~3.3×</td></tr>
       <tr><td><strong>REST</strong> <a class="cite" href="#ref-10">[10]</a></td><td>외부 데이터스토어(접미사 배열)</td><td>색인 구축(GB급)</td><td>코드·도메인 고정 응답</td><td class="num">1.6~2.4×</td></tr>
@@ -1819,6 +1867,7 @@ canvas{display:block;max-width:100%}
   </div>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 300" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <text x="24" y="30" font-size="14" font-weight="800" fill="#26282e">Medusa의 구조 — 몸통 1회 forward → 헤드 5개가 다음 5토큰 분포를 동시 예측</text>
     <!-- body -->
@@ -1849,6 +1898,7 @@ canvas{display:block;max-width:100%}
     </g>
     <text x="390" y="278" text-anchor="middle" font-size="12" fill="#5d626c">학습 2가지: <tspan fill="#065f46" font-weight="700">Medusa-1</tspan> 몸통 동결(QLoRA, A100 1장에서 ~5시간) · <tspan fill="#92400e" font-weight="700">Medusa-2</tspan> 몸통 공동 학습(자기 증류+3가지 안정화)</text>
   </svg>
+  </div>
   <figcaption><b>그림 6-1.</b> Medusa 아키텍처. 몸통을 한 번만 통과해도 여러 미래 위치의 분포가 나오므로, 드래프트에 필요한 "타깃과 같은 어휘·같은 표현 공간"이 자동 보장됩니다.</figcaption>
   </figure>
 
@@ -1881,6 +1931,7 @@ canvas{display:block;max-width:100%}
   </p>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 280" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <text x="24" y="30" font-size="14" font-weight="800" fill="#26282e">DeepSeek-V3 MTP 모듈 (depth D=1)</text>
     <!-- main -->
@@ -1906,6 +1957,7 @@ canvas{display:block;max-width:100%}
     <text x="390" y="230" text-anchor="middle" font-size="12.5" fill="#5d626c">추론 시: MTP가 다음 토큰을 제안 → 본체가 병렬 검증. 공식 보고 <tspan font-weight="700" fill="#4f46e5">토큰/초 1.8×</tspan>, <tspan font-weight="700" fill="#4f46e5">수용률 85~90%</tspan></text>
     <text x="390" y="256" text-anchor="middle" font-size="11.5" fill="#8b8f99">Gloeckle 등의 독립 병렬 헤드와 달리 depth 간 완전 인과 연쇄를 유지 ("EAGLE과 유사한 정신")</text>
   </svg>
+  </div>
   <figcaption><b>그림 6-2.</b> DeepSeek-V3의 MTP 모듈. 임베딩·출력 헤드를 본체와 공유하고 트랜스포머 블록 1개만 추가(d=1)합니다. 가중치는 공개 체크포인트의 685B 중 14B에 해당합니다.</figcaption>
   </figure>
 
@@ -2038,7 +2090,7 @@ canvas{display:block;max-width:100%}
 
   <h3>신세대 드래프터 한눈 비교</h3>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>방법</th><th>드래프트 forward</th><th>드래프트 전용 KV</th><th>결합 조건·제약</th><th>무손실</th><th>주 서빙 지원</th></tr></thead>
+    <thead><tr><th scope="col">방법</th><th scope="col">드래프트 forward</th><th scope="col">드래프트 전용 KV</th><th scope="col">결합 조건·제약</th><th scope="col">무손실</th><th scope="col">주 서빙 지원</th></tr></thead>
     <tbody>
       <tr><td><strong>EAGLE-3</strong> <a class="cite" href="#ref-20">[20]</a></td><td>γ회 순차</td><td>필요</td><td>헤드 학습(FC+블록 1개)</td><td>✓</td><td>vLLM·SGLang·TensorRT-LLM·llama.cpp</td></tr>
       <tr><td><strong>MTP</strong> <a class="cite" href="#ref-17">[17]</a></td><td>모듈 1회</td><td>필요</td><td>체크포인트 내장 또는 파인튜닝</td><td>✓</td><td>vLLM·SGLang·llama.cpp</td></tr>
@@ -2121,6 +2173,7 @@ canvas{display:block;max-width:100%}
   </div>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 310" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="a7" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker></defs>
     <text x="24" y="28" font-size="14" font-weight="800" fill="#26282e">EAGLE 드래프트 사이클 — "피처와 (한 스텝 앞선) 토큰을 같이 먹는다"</text>
@@ -2168,6 +2221,7 @@ canvas{display:block;max-width:100%}
     <text x="330" y="272" text-anchor="middle" font-size="11.5" fill="#92400e">↺ 이 토큰 임베딩이 다음 드래프트의 조건으로 돌아간다 ("한 스텝 앞선" 조건)</text>
     <text x="390" y="296" text-anchor="middle" font-size="11.5" fill="#8b8f99">이렇게 γ개를 순차 드래프트한 뒤 EAGLE-2 트리(7.2절)로 확장하고 타깃이 한 forward로 검증</text>
   </svg>
+  </div>
   <figcaption><b>그림 7-1.</b> EAGLE-1의 드래프트 루프. 학습 파라미터는 주황 박스(FC + 블록 1개)뿐입니다. "이미 샘플된 토큰"을 조건으로 넣어 피처의 불확실성을 제거하는 것이 성능의 핵심입니다.</figcaption>
   </figure>
 
@@ -2218,6 +2272,7 @@ canvas{display:block;max-width:100%}
   </div>
 
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 250" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="a8" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker></defs>
     <!-- EAGLE1 -->
@@ -2258,6 +2313,7 @@ canvas{display:block;max-width:100%}
     </g>
     <text x="390" y="222" text-anchor="middle" font-size="12" fill="#5d626c">세대마다 다른 레이어를 개선했다: 1=드래프트할 <tspan font-weight="700" fill="#4f46e5">공간</tspan>, 2=후보를 고르는 <tspan font-weight="700" fill="#4f46e5">정책</tspan>, 3=드래프터의 <tspan font-weight="700" fill="#4f46e5">학습법</tspan></text>
   </svg>
+  </div>
   <figcaption><b>그림 7-2.</b> EAGLE 세 세대의 진화 요약. 현재 vLLM·SGLang의 기본 추천값이 EAGLE-3인 이유가 이 궤적에 있습니다.</figcaption>
   </figure>
 
@@ -2293,7 +2349,7 @@ canvas{display:block;max-width:100%}
     낭비가 되고, 짧게 뽑으면 낭비는 없지만 상한이 낮습니다. 정답은 <em>문맥마다 다른 γ</em>이고, 이를 찾는 네 가지 접근이 있습니다.
   </p>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>방법</th><th>γ 조절 기준</th><th>학습 필요성</th><th class="num">보고 수치</th></tr></thead>
+    <thead><tr><th scope="col">방법</th><th scope="col">γ 조절 기준</th><th scope="col">학습 필요성</th><th scope="col" class="num">보고 수치</th></tr></thead>
     <tbody>
       <tr><td><strong>SpecDec++</strong> <a class="cite" href="#ref-21">[21]</a><br><small>arXiv:2405.19715, COLM 2025</small></td><td>드래프트에 <em>수용률 예측 헤드</em>를 달아, "이후 후보가 거절될 확률"이 임계값을 넘으면 중단 — 이론상 최적 정책이 임계값 규칙임을 증명(MDP 정식화)</td><td>예측 헤드 학습</td><td class="num">Alpaca 2.04× (+7.2%) · GSM8K 2.26× (+9.4%) · HumanEval 2.23× (+11.1%)</td></tr>
       <tr><td><strong>DISCO</strong> <a class="cite" href="#ref-22">[22]</a><br><small>Intel Labs, arXiv:2405.04304</small></td><td>매 스텝 "드래프트를 계속할지" 분류기가 결정 (무손실 유지)</td><td>분류기 학습</td><td class="num">최선의 정적 γ 대비 평균 ~10%</td></tr>
@@ -2363,27 +2419,31 @@ canvas{display:block;max-width:100%}
   </p>
 
   <figure class="fig">
-  <svg viewBox="0 0 780 270" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
+  <div class="fig-scroll">
+  <svg viewBox="0 0 780 318" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="a9" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker></defs>
     <!-- axes -->
     <line x1="60" y1="220" x2="740" y2="220" stroke="#8b8f99" stroke-width="1.5" marker-end="url(#a9)"/>
     <line x1="60" y1="220" x2="60" y2="30" stroke="#8b8f99" stroke-width="1.5" marker-end="url(#a9)"/>
-    <text x="745" y="240" font-size="11.5" fill="#5d626c" text-anchor="end">배치 크기 →</text>
-    <text x="30" y="40" font-size="11.5" fill="#5d626c" transform="rotate(-90 30 40)" text-anchor="end">가속 배율</text>
+    <text x="60" y="240" font-size="11.5" fill="#5d626c">배치 1</text>
+    <text x="740" y="240" font-size="11.5" fill="#5d626c" text-anchor="end">배치 256</text>
+    <text x="400" y="240" font-size="11.5" fill="#5d626c" text-anchor="middle">배치 크기</text>
+    <text x="60" y="20" font-size="11.5" fill="#5d626c">가속 배율</text>
     <!-- 1x line -->
     <line x1="60" y1="140" x2="740" y2="140" stroke="#dc2626" stroke-width="1" stroke-dasharray="6 4"/>
     <text x="736" y="134" font-size="11" fill="#dc2626" text-anchor="end">1× (적자선)</text>
     <!-- short context curve -->
     <path d="M60,110 C160,90 260,110 330,140 C420,175 520,196 700,204" stroke="#d97706" stroke-width="2.5" fill="none"/>
-    <text x="150" y="80" font-size="12" fill="#92400e" font-weight="700">짧은 문맥: 계산 병목으로</text>
-    <text x="150" y="98" font-size="12" fill="#92400e" font-weight="700">배치가 커지면 이득 소진 (1× 하회)</text>
     <!-- long context curve -->
     <path d="M60,105 C160,85 280,80 420,84 C540,88 640,80 720,72" stroke="#4f46e5" stroke-width="2.5" fill="none"/>
-    <text x="470" y="62" font-size="12" fill="#3730a3" font-weight="700">중장기 문맥 (MagicDec): KV 병목 재등장 →</text>
-    <text x="470" y="80" font-size="12" fill="#3730a3" font-weight="700">큰 배치에서도 가속 유지 (희소 KV 드래프트)</text>
-    <!-- annotations -->
-    <text x="390" y="248" text-anchor="middle" font-size="12" fill="#5d626c">x축: 배치 1 → 256 · 개념도 (MagicDec, TurboSpec, vLLM 가이드 종합)</text>
+    <!-- legend -->
+    <path d="M60,268 H86" stroke="#d97706" stroke-width="2.5"/>
+    <text x="96" y="272" font-size="12" fill="#92400e" font-weight="700">짧은 문맥 · 큰 배치에선 계산 병목으로 1× 아래</text>
+    <path d="M400,268 H426" stroke="#4f46e5" stroke-width="2.5"/>
+    <text x="436" y="272" font-size="12" fill="#3730a3" font-weight="700">중장기 문맥 · KV 병목에서 희소 드래프트로 가속 유지</text>
+    <text x="390" y="300" text-anchor="middle" font-size="11.5" fill="#5d626c">개념도 (MagicDec, TurboSpec, vLLM 가이드 종합)</text>
   </svg>
+  </div>
   <figcaption><b>그림 8-1.</b> 배치 크기와 가속 배율의 개념적 관계. "투기적 디코딩 = 배치 1 전용"은 절반만 맞는 통념입니다 — 문맥 길이가 병목의 종류를 바꿉니다. 실전에서는 goodput 제어(TurboSpec)로 운영점을 자동 찾습니다.</figcaption>
   </figure>
 
@@ -2400,7 +2460,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">8.5</span>생태계 스캔 (2026년 기준)</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>플랫폼</th><th>지원 방법</th><th>비고</th></tr></thead>
+    <thead><tr><th scope="col">플랫폼</th><th scope="col">지원 방법</th><th scope="col">비고</th></tr></thead>
     <tbody>
       <tr><td><strong>vLLM</strong> <a class="cite" href="#ref-34">[34]</a></td><td>EAGLE·EAGLE-3, MTP, draft_model, ngram(<code>ngram_gpu</code>), suffix, dflash·dflash2·dspark·xpress, dfly(Tencent 체크포인트 네이티브 <a class="cite" href="#ref-45">[45]</a>), LiLiCorr, 동적·적응형 변형, FLy(유손실)</td><td><code>speculative_config</code> 단일 진입점, 요청별 수용 지표 내장(9장)</td></tr>
       <tr><td><strong>SGLang</strong> <a class="cite" href="#ref-37">[37]</a></td><td>EAGLE-2/3, MTP, UNO, DFLASH(DFlash2 포함 <a class="cite" href="#ref-49">[49]</a>), draft-model, ngram</td><td>드래프트 CUDA 그래프 내장 · 학습 프레임워크 <strong>SpecForge</strong>(EAGLE3·DFlash2·DMTP) 공식 제공</td></tr>
@@ -2491,7 +2551,7 @@ vllm serve tencent/Hy4-flash-FP8 \
   --speculative-config '{"method": "dfly", "num_speculative_tokens": 5}'</code></pre>
   <p>공통 키 중 자주 쓰는 것만 정리하면:</p>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>키</th><th>의미</th><th>본문 연결</th></tr></thead>
+    <thead><tr><th scope="col">키</th><th scope="col">의미</th><th scope="col">본문 연결</th></tr></thead>
     <tbody>
       <tr><td><code>method</code></td><td>draft_model / ngram / suffix / mtp / eagle3 / dflash / dflash2 / dspark / xpress / dfly 등 (생략 시 추론 가능)</td><td>4~7장</td></tr>
       <tr><td><code>model</code></td><td>드래프트 모델 또는 스페큘레이터 헤드 경로 (ngram·suffix·mtp는 보통 생략)</td><td>—</td></tr>
@@ -2525,6 +2585,7 @@ vllm serve tencent/Hy4-flash-FP8 \
     vLLM 공식 가이드의 뼈대는 QPS(동시 요청률)와 워크로드 특성입니다. 이 책의 분류(드래프트 출처)를 합쳐 하나의 트리로 만들면:
   </p>
   <figure class="fig">
+  <div class="fig-scroll">
   <svg viewBox="0 0 780 430" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="a10" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker></defs>
     <rect x="290" y="16" width="200" height="40" rx="10" fill="#4f46e5"/>
@@ -2538,8 +2599,10 @@ vllm serve tencent/Hy4-flash-FP8 \
     <rect x="500" y="104" width="240" height="56" rx="10" fill="#f2efe6" stroke="#e4ddcb"/>
     <text x="620" y="127" text-anchor="middle" font-size="12.5" font-weight="700" fill="#26282e">아니오 → 모델 기반 계열</text>
     <text x="620" y="147" text-anchor="middle" font-size="11" fill="#8b8f99">일반 대화·창작·개방형 생성</text>
-    <path d="M180,160 L180,190" stroke="#c9c2ad" fill="none" marker-end="url(#a10)"/>
-    <path d="M620,160 L620,190" stroke="#c9c2ad" fill="none" marker-end="url(#a10)"/>
+    <path d="M180,160 V176 M105,176 H271 M620,160 V218 M430,218 H660" stroke="#c9c2ad" fill="none"/>
+    <g stroke="#c9c2ad" fill="none" marker-end="url(#a10)">
+      <path d="M105,176 V190"/><path d="M271,176 V190"/>
+    </g>
     <!-- suffix vs ngram -->
     <rect x="30" y="192" width="150" height="70" rx="10" fill="#fffdf6" stroke="#e4ddcb"/>
     <text x="105" y="216" text-anchor="middle" font-size="11.5" font-weight="700" fill="#26282e">반복 구조 도메인?</text>
@@ -2550,16 +2613,22 @@ vllm serve tencent/Hy4-flash-FP8 \
     <text x="271" y="234" text-anchor="middle" font-size="10.5" fill="#b45309">suffix → EAGLE-3 자동 폴백</text>
     <text x="271" y="250" text-anchor="middle" font-size="10.5" fill="#b45309">(하이브리드 5장·8장)</text>
     <!-- model branch -->
-    <path d="M620,190 L620,218 M430,218 L740,218" stroke="#c9c2ad" fill="none"/>
-    <path d="M430,218 L430,238 M740,218 L740,238" stroke="#c9c2ad" fill="none"/>
-    <rect x="330" y="238" width="200" height="52" rx="10" fill="#eceefc" stroke="#c9cdf2"/>
-    <text x="430" y="260" text-anchor="middle" font-size="12" font-weight="700" fill="#3730a3">MTP 내장 모델?</text>
-    <text x="430" y="278" text-anchor="middle" font-size="10.5" fill="#4f46e5">DeepSeek-R1 계열, Gemma 4 → method: mtp</text>
-    <rect x="560" y="238" width="200" height="52" rx="10" fill="#eceefc" stroke="#c9cdf2"/>
-    <text x="660" y="260" text-anchor="middle" font-size="12" font-weight="700" fill="#3730a3">아니면 → eagle3</text>
-    <text x="660" y="278" text-anchor="middle" font-size="10.5" fill="#4f46e5">speculators 공식 권고: "unsure → Eagle-3"</text>
+    <g stroke="#c9c2ad" fill="none" marker-end="url(#a10)">
+      <path d="M430,218 V236"/><path d="M660,218 V236"/>
+    </g>
+    <rect x="354" y="238" width="152" height="70" rx="10" fill="#eceefc" stroke="#c9cdf2"/>
+    <text x="430" y="258" text-anchor="middle" font-size="12" font-weight="700" fill="#3730a3">MTP 내장 모델?</text>
+    <text x="430" y="276" text-anchor="middle" font-size="10.5" fill="#4f46e5">DeepSeek-R1 계열 · Gemma 4</text>
+    <text x="430" y="292" text-anchor="middle" font-size="10.5" fill="#4f46e5">method: mtp</text>
+    <rect x="560" y="238" width="200" height="70" rx="10" fill="#eceefc" stroke="#c9cdf2"/>
+    <text x="660" y="258" text-anchor="middle" font-size="12" font-weight="700" fill="#3730a3">아니면 → eagle3</text>
+    <text x="660" y="276" text-anchor="middle" font-size="10.5" fill="#4f46e5">speculators 공식 권고</text>
+    <text x="660" y="292" text-anchor="middle" font-size="10.5" fill="#4f46e5">"unsure → Eagle-3"</text>
     <!-- bottom notes -->
-    <path d="M430,290 L430,330 M660,290 L660,330" stroke="#c9c2ad" fill="none" marker-end="url(#a10)"/>
+    <path d="M105,262 V316 H271" stroke="#c9c2ad" fill="none"/>
+    <g stroke="#c9c2ad" fill="none" marker-end="url(#a10)">
+      <path d="M271,262 V330"/><path d="M430,308 V330"/><path d="M660,308 V330"/>
+    </g>
     <rect x="200" y="332" width="560" height="80" rx="12" fill="#fdf3e0" stroke="#f0d9b0"/>
     <text x="480" y="356" text-anchor="middle" font-size="12" font-weight="800" fill="#92400e">그 다음은 γ 튜닝 + 지표 측정 (9.3절)</text>
     <g font-size="11" fill="#7a5216">
@@ -2568,6 +2637,7 @@ vllm serve tencent/Hy4-flash-FP8 \
     </g>
     <text x="105" y="80" text-anchor="middle" font-size="11" fill="#8b8f99">※ 5장 PLD·REST 계열의 서빙 이름</text>
   </svg>
+  </div>
   <figcaption><b>그림 9-1.</b> 방법 선택 의사결정 트리. 첫 축은 "드래프트 출처(겹침)", 둘째 축은 "QPS/부하", 마지막은 항상 지표 측정으로 되돌아옵니다.</figcaption>
   </figure>
 
@@ -2603,7 +2673,7 @@ vllm serve tencent/Hy4-flash-FP8 \
 
   <h2><span class="secno">9.4</span>함정 목록 — 실전에서 자주 만나는 문제</h2>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>증상</th><th>원인</th><th>처방</th></tr></thead>
+    <thead><tr><th scope="col">증상</th><th scope="col">원인</th><th scope="col">처방</th></tr></thead>
     <tbody>
       <tr><td>가속이 1×보다 낮음</td><td>수용률이 낮은 워크로드(개방형 생성)에 긴 γ; 피크 QPS에서 드래프트가 부하 추가</td><td>γ 축소 → 방법 교체(ngram↔eagle3) → QPS 확인(8.3절)</td></tr>
       <tr><td>메모리 초과 (OOM)</td><td>드래프트 가중치 + 드래프트 KV 캐시 + 거절 롤백 버퍼</td><td>작은 드래프터, <code>draft_tensor_parallel_size</code> 조정, γ 축소</td></tr>
@@ -2656,7 +2726,7 @@ vllm serve tencent/Hy4-flash-FP8 \
   </ol>
 
   <div class="tbl-wrap"><table>
-    <thead><tr><th>계열</th><th>대표 방법</th><th>정확성</th><th>준비 비용</th><th>가장 빛나는 곳</th></tr></thead>
+    <thead><tr><th scope="col">계열</th><th scope="col">대표 방법</th><th scope="col">정확성</th><th scope="col">준비 비용</th><th scope="col">가장 빛나는 곳</th></tr></thead>
     <tbody>
       <tr><td>별도 드래프트 모델</td><td>SpS <a class="cite" href="#ref-1">[1]</a>, DistillSpec <a class="cite" href="#ref-7">[7]</a>, SpecInfer <a class="cite" href="#ref-5">[5]</a>, SpecExec <a class="cite" href="#ref-6">[6]</a></td><td>무손실 (BiLD만 유손실 <a class="cite" href="#ref-8">[8]</a>)</td><td>모델 확보·(증류)</td><td>α가 높은 도메인, 오프로딩</td></tr>
       <tr><td>자기 자신</td><td>Draft&amp;Verify <a class="cite" href="#ref-13">[13]</a>, LayerSkip <a class="cite" href="#ref-14">[14]</a>, Kangaroo <a class="cite" href="#ref-15">[15]</a></td><td>무손실</td><td>없음~경량 학습</td><td>배포 단순화, 어휘 호환</td></tr>
@@ -2675,7 +2745,7 @@ vllm serve tencent/Hy4-flash-FP8 \
     "각 방법의 성격"을 읽는 용도로 참고하세요.
   </p>
   <div class="tbl-wrap"><table>
-    <thead><tr><th>방법</th><th class="num">T=0 가속</th><th class="num">T=1 가속</th><th>성격</th></tr></thead>
+    <thead><tr><th scope="col">방법</th><th scope="col" class="num">T=0 가속</th><th scope="col" class="num">T=1 가속</th><th scope="col">성격</th></tr></thead>
     <tbody>
       <tr><td>EAGLE</td><td class="num">2.08×</td><td class="num">1.74×</td><td>당시 최고 — 이후 EAGLE-2/3으로 계승(7장)</td></tr>
       <tr><td>SpS (드래프트 모델)</td><td class="num">1.77×</td><td class="num">1.49×</td><td>3장의 표준 방식</td></tr>
@@ -3155,6 +3225,38 @@ document.getElementById('wB-reset').addEventListener('click', function(){
 if (wB.cv){ wB_draw(); window.addEventListener('resize', wB_draw); }
 
 })();
+
+/* Expose scroll areas to keyboard users only while they overflow. */
+document.querySelectorAll('.fig-scroll,.tbl-wrap').forEach((area) => {
+  const isTable = area.classList.contains('tbl-wrap');
+  const label = isTable ? '표' : '그림';
+  const hint = document.createElement('p');
+  hint.className = 'scroll-hint';
+  hint.setAttribute('aria-hidden', 'true');
+  hint.textContent = '← 좌우로 스크롤해 전체 ' + label + ' 보기 →';
+  if (isTable) area.after(hint);
+  else area.before(hint);
+
+  function updateScrollArea() {
+    const overflows = area.scrollWidth > area.clientWidth + 1;
+    hint.hidden = !overflows;
+    area.toggleAttribute('data-scrollable', overflows);
+    if (overflows) {
+      area.tabIndex = 0;
+      area.setAttribute('role', 'group');
+      area.setAttribute('aria-label', '가로로 스크롤할 수 있는 ' + label);
+    } else {
+      area.removeAttribute('tabindex');
+      area.removeAttribute('role');
+      area.removeAttribute('aria-label');
+    }
+  }
+
+  updateScrollArea();
+  const observer = new ResizeObserver(updateScrollArea);
+  observer.observe(area);
+  observer.observe(area.firstElementChild);
+});
 </script>
 </body>
 </html>
