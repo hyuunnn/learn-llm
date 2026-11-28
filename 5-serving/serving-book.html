@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>서빙 시스템 심화 — 스케줄링·chunked prefill·P/D 분리</title>
+<style>
+:root{
+  --paper:#f5f3fa; --paper-deep:#e8ede8; --card:#fbfcfa;
+  --ink:#22262a; --soft:#565c63; --faint:#87909a;
+  --line:#e2dfe9; --line-soft:#e9ede8;
+  --target:#7c3aed; --target-deep:#5b21b6; --target-soft:#e0f2ef;
+  --draft:#d97706; --draft-deep:#92400e; --draft-soft:#fdf3e0;
+  --ok:#059669; --ok-soft:#e6f4ee;
+  --bad:#dc2626; --bad-soft:#fdeaea;
+  --purple:#7c3aed; --purple-soft:#f3ecfe;
+  --code-bg:#2a2733; --code-ink:#e6e8e2;
+  --serif:'Noto Serif KR','Noto Serif CJK KR','Apple SD Gothic Neo','Malgun Gothic',serif;
+  --sans:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  --mono:'SF Mono','Menlo','Consolas','Noto Sans Mono KR',monospace;
+  --sidebar-w:306px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:var(--serif); font-size:16.5px; line-height:1.9;
+  word-break:keep-all; overflow-wrap:break-word;
+}
+::selection{background:#c9ece7}
+
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--draft),var(--target));z-index:99;transition:width .1s linear}
+
+#sidebar{
+  position:fixed;top:0;left:0;bottom:0;width:var(--sidebar-w);
+  background:#f8faf8;border-right:1px solid var(--line);
+  overflow-y:auto;z-index:50;padding:26px 20px 40px;
+}
+#sidebar .brand{font-family:var(--sans);font-weight:800;font-size:16.5px;line-height:1.4;margin-bottom:2px;color:var(--ink)}
+#sidebar .brand-sub{font-family:var(--sans);font-size:12px;color:var(--faint);margin-bottom:20px}
+#sidebar nav a{
+  display:flex;gap:9px;align-items:baseline;text-decoration:none;color:var(--soft);
+  font-family:var(--sans);font-size:13px;padding:5px 9px;border-radius:8px;line-height:1.45;
+  transition:background .15s,color .15s;
+}
+#sidebar nav a:hover{background:var(--target-soft);color:var(--target-deep)}
+#sidebar nav a.active{background:var(--target);color:#fff}
+#sidebar nav a .n{flex:none;width:30px;text-align:center;font-weight:700;font-size:12px;color:var(--faint)}
+#sidebar nav a.active .n{color:#fff}
+#sidebar .legend{margin-top:22px;padding:14px;border:1px dashed var(--line);border-radius:10px;font-family:var(--sans);font-size:12px;color:var(--soft);background:#fff}
+#sidebar .legend b{display:block;margin-bottom:8px;font-size:12.5px;color:var(--ink)}
+#sidebar .legend .row{display:flex;align-items:center;gap:8px;margin:4px 0}
+.dot{width:11px;height:11px;border-radius:3px;flex:none}
+.dot.t{background:var(--target)} .dot.d{background:var(--draft)} .dot.a{background:var(--ok)} .dot.r{background:var(--bad)}
+.reading-controls{display:contents}
+#menu-btn{display:none;font-family:var(--sans);font-size:13px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
+
+main{margin-left:var(--sidebar-w);padding:0 40px 80px}
+.page{max-width:860px;margin:0 auto}
+section.chapter{padding-top:88px}
+.ch-head{border-bottom:3px double var(--line);padding-bottom:26px;margin-bottom:38px}
+.kicker{font-family:var(--sans);font-weight:800;color:var(--target);font-size:14px;letter-spacing:.14em;margin-bottom:6px}
+.ch-title{font-family:var(--sans);font-weight:900;font-size:32px;line-height:1.35;margin:0 0 14px;letter-spacing:-.01em}
+.ch-lead{font-size:17px;color:var(--soft);line-height:1.95}
+h2{font-family:var(--sans);font-weight:800;font-size:23px;margin:52px 0 16px;letter-spacing:-.01em}
+h2 .secno{color:var(--target);margin-right:10px}
+h3{font-family:var(--sans);font-weight:700;font-size:18.5px;margin:34px 0 12px}
+h3::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--draft);margin-right:9px;transform:translateY(-1px)}
+p{margin:0 0 16px}
+strong{font-weight:700;color:var(--ink)}
+em{font-style:normal;background:linear-gradient(transparent 62%,#c9e8e1 62%);padding:0 1px}
+a{color:var(--target)}
+a:hover{text-decoration:none}
+ul,ol{margin:0 0 16px;padding-left:24px}
+li{margin:5px 0}
+hr{border:none;border-top:1px solid var(--line);margin:40px 0}
+small{color:var(--faint)}
+
+.co{border-radius:12px;padding:17px 21px;margin:25px 0;border:1px solid;position:relative}
+.co .co-title{font-family:var(--sans);font-weight:800;font-size:14.5px;margin-bottom:8px;display:flex;align-items:center;gap:7px}
+.co p:last-child{margin-bottom:0}
+.co.intuition{background:#f0fbf8;border-color:#bfe3db}.co.intuition .co-title{color:#6d28d9}
+.co.math{background:var(--target-soft);border-color:#b8ddd7}.co.math .co-title{color:var(--target-deep)}
+.co.warn{background:var(--bad-soft);border-color:#f3caca}.co.warn .co-title{color:#991b1b}
+.co.story{background:#f2f1ea;border-color:var(--line)}.co.story .co-title{color:#6b5d2f}
+.co.tip{background:var(--ok-soft);border-color:#bfe4d4}.co.tip .co-title{color:#065f46}
+.co.deep{background:var(--draft-soft);border-color:#f0d9b0}.co.deep .co-title{color:var(--draft-deep)}
+.co.deep p{font-size:15px;color:#3d3226}
+
+.m{font-family:Georgia,'Times New Roman','Noto Serif KR',serif;font-style:italic;white-space:nowrap}
+.formula{
+  font-family:Georgia,'Times New Roman',serif;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:16px 20px;margin:22px 0;text-align:center;font-size:17.5px;
+  overflow-x:auto;line-height:1.75;
+}
+.formula .note{display:block;font-family:var(--sans);font-size:12.5px;color:var(--faint);margin-top:8px;line-height:1.6}
+.frac{display:inline-flex;flex-direction:column;text-align:center;vertical-align:middle;line-height:1.2;margin:0 5px}
+.frac .fn{border-bottom:1.3px solid var(--ink);padding:0 6px 2px}
+.frac .fd{padding:2px 6px 0}
+sup,sub{font-size:.72em}
+
+.cite{font-family:var(--sans);font-size:11.5px;font-weight:600;color:var(--target);background:var(--target-soft);border-radius:6px;padding:1px 6px;text-decoration:none;white-space:nowrap;margin:0 1px}
+.cite:hover{background:var(--target);color:#fff}
+
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:20px 22px;overflow-x:auto;font-family:var(--mono);font-size:13.5px;line-height:1.75;margin:22px 0}
+pre .k{color:#8ad8c8} pre .s{color:#a5d6a7} pre .c{color:#8fa3a0;font-style:italic} pre .n{color:#f6c177}
+code{font-family:var(--mono);font-size:.88em;background:#e5ebe4;border-radius:5px;padding:1.5px 6px}
+pre code{background:none;padding:0;font-size:1em}
+
+.tbl-wrap{overflow-x:auto;margin:24px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:13.5px;line-height:1.6}
+th{background:var(--paper-deep);text-align:left;padding:10px 13px;font-weight:700;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:9px 13px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+tr:last-child td{border-bottom:none}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.tbl-note{font-family:var(--sans);font-size:12.5px;color:var(--faint);margin:-14px 4px 24px}
+
+figure.fig{margin:30px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 18px 12px}
+figure.fig svg{width:100%;height:auto;display:block}
+figcaption{font-family:var(--sans);font-size:13px;color:var(--soft);padding:12px 6px 4px;border-top:1px dashed var(--line);margin-top:14px;line-height:1.7}
+figcaption b{color:var(--ink)}
+
+.widget{margin:32px 0;background:linear-gradient(180deg,#fbfdfb,#f4f8f4);border:1.5px solid #c2d4c8;border-radius:16px;overflow:hidden;box-shadow:0 2px 14px rgba(40,90,60,.07)}
+.w-head{font-family:var(--sans);font-weight:800;font-size:15px;padding:14px 22px;background:#eaf2ec;border-bottom:1px solid #dbe5da;display:flex;align-items:center;gap:9px}
+.w-body{padding:20px 22px 24px}
+.w-controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:16px;font-family:var(--sans);font-size:13px}
+.w-controls label{display:grid;gap:4px;flex:1 1 150px}
+.w-controls input{width:100%;margin:0;accent-color:var(--target)}
+.w-btn{font-family:var(--sans);font-weight:700;font-size:13.5px;border:none;border-radius:9px;padding:9px 16px;cursor:pointer;background:var(--target);color:#fff;margin-right:6px}
+.w-btn:hover{background:var(--target-deep)}
+.w-btn.sub{background:#fff;color:var(--soft);border:1px solid var(--line)}
+.w-btn.sub:hover{background:var(--paper-deep)}
+.w-readout{font-family:var(--sans);font-size:14px;display:flex;flex-wrap:wrap;gap:10px 24px;margin:12px 0}
+.w-readout .kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-width:130px}
+.w-readout .kpi .v{font-size:21px;font-weight:800;color:var(--target);font-variant-numeric:tabular-nums}
+.w-readout .kpi .l{font-size:12px;color:var(--faint)}
+canvas{display:block;max-width:100%}
+.w-note{font-family:var(--sans);font-size:13px;color:var(--soft);background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 16px;margin-top:12px;line-height:1.75}
+.w-log{font-family:var(--mono);font-size:12.5px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 16px;max-height:190px;overflow-y:auto;margin-top:14px;line-height:1.8}
+.w-log .ok{color:var(--ok);font-weight:700} .w-log .no{color:var(--bad);font-weight:700}
+
+.method{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 25px;margin:25px 0;position:relative}
+.method::before{content:"";position:absolute;left:0;top:18px;bottom:18px;width:4px;border-radius:4px;background:var(--target)}
+.method.m-teal::before{background:var(--target)} .method.m-orange::before{background:var(--draft)} .method.m-purple::before{background:var(--purple)}
+.method .m-head{font-family:var(--sans);display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin-bottom:10px}
+.method .m-name{font-weight:800;font-size:18.5px}
+.method .m-meta{font-size:12.5px;color:var(--faint)}
+.badge{font-family:var(--sans);font-size:11px;font-weight:700;border-radius:99px;padding:2px 10px;white-space:nowrap}
+.badge.lossless{background:var(--ok-soft);color:#065f46;border:1px solid #bfe4d4}
+.badge.lossy{background:var(--bad-soft);color:#991b1b;border:1px solid #f3caca}
+.badge.conditional{background:var(--draft-soft);color:var(--draft-deep);border:1px solid #f0d9b0}
+.spec-strip{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;font-family:var(--sans);font-size:12px}
+.spec-strip .s{background:var(--paper-deep);border:1px solid var(--line);border-radius:7px;padding:3px 10px;color:var(--soft)}
+.spec-strip .s b{color:var(--ink)}
+
+#cover{min-height:96vh;display:flex;flex-direction:column;justify-content:center;padding-top:60px}
+.cover-kicker{font-family:var(--sans);font-weight:700;color:var(--target);letter-spacing:.3em;font-size:14px;margin-bottom:18px}
+.cover-title{font-family:var(--sans);font-weight:900;font-size:52px;line-height:1.25;letter-spacing:-.02em;margin:0 0 8px}
+.cover-title .accent{color:var(--target)}
+.cover-sub{font-size:20px;color:var(--soft);margin:14px 0 34px;line-height:1.9}
+.cover-start{margin-top:24px;font-family:var(--sans)}
+.cover-start a{display:inline-block;padding:8px 15px;border-radius:8px;background:var(--target);color:#fff;text-decoration:none}
+.cover-start a:hover{background:var(--target-deep)}
+.cover-meta{font-family:var(--sans);font-size:13.5px;color:var(--faint);line-height:2}
+.cover-toc{margin-top:48px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px 34px}
+.cover-toc h4{font-family:var(--sans);font-size:14px;letter-spacing:.2em;color:var(--faint);margin:0 0 16px}
+.cover-toc ol{list-style:none;margin:0;padding:0;columns:2;column-gap:44px;font-family:var(--sans);font-size:14.5px}
+.cover-toc li{padding:7px 0;border-bottom:1px dotted var(--line);break-inside:avoid}
+.cover-toc a{text-decoration:none;color:var(--ink);display:flex;gap:10px}
+.cover-toc a:hover{color:var(--target)}
+.cover-toc .no{color:var(--target);font-weight:800;min-width:26px}
+
+.footnav{display:flex;justify-content:space-between;gap:14px;margin:70px 0 20px;font-family:var(--sans)}
+.footnav a{flex:1;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:14px 18px;background:var(--card);color:var(--soft);font-size:13px;line-height:1.5}
+.footnav a:hover{border-color:var(--target);color:var(--target-deep)}
+.footnav .dir{display:block;font-size:11px;letter-spacing:.15em;color:var(--faint);margin-bottom:3px}
+.footnav .next{text-align:right}
+
+.refs{font-family:var(--sans);font-size:14px}
+.refs .ref{display:flex;gap:14px;padding:13px 4px;border-bottom:1px solid var(--line-soft);line-height:1.7}
+.refs .ref .rid{flex:none;font-weight:800;color:var(--target);min-width:44px}
+.refs .ref .t{font-weight:700}
+.refs .ref .a{color:var(--soft);font-size:13px}
+.refs .ref .u{color:var(--target);font-size:12.5px;word-break:break-all}
+
+.glossary dt{font-family:var(--sans);font-weight:800;margin-top:18px;color:var(--target-deep)}
+.glossary dd{margin:6px 0 0;padding-left:16px;border-left:3px solid var(--line)}
+.toc-back{position:fixed;right:22px;bottom:22px;z-index:60;font-family:var(--sans);font-size:13px;background:#fff;border:1px solid var(--line);border-radius:99px;padding:9px 16px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.toc-back:hover{border-color:var(--target);color:var(--target)}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:24px 0}
+@media(max-width:760px){.two-col{grid-template-columns:1fr}}
+
+@media(max-width:1080px){
+  html{scroll-padding-top:58px}
+  .reading-controls{display:flex;position:sticky;top:0;z-index:60;align-items:center;justify-content:space-between;padding:9px 14px;background:var(--paper);border-bottom:1px solid var(--line)}
+  .reading-controls .toc-back{position:static;padding:4px 10px;box-shadow:none;text-decoration:none}
+  #sidebar{visibility:hidden;transform:translateX(-100%);transition:transform .25s;box-shadow:0 0 40px rgba(0,0,0,.15)}
+  #sidebar.open{visibility:visible;transform:none;padding-top:64px}
+  #menu-btn{display:block}
+  main{margin-left:0;padding:0 20px 60px}
+  .cover-title{font-size:36px}
+  .cover-toc ol{columns:1}
+}
+@media print{
+  #sidebar,#progress,.reading-controls,.footnav,.w-controls{display:none!important}
+  main{margin:0;padding:0}
+  section.chapter{page-break-before:always;padding-top:20px}
+  body{font-size:12px}
+}
+</style>
+</head>
+<body id="page-start">
+<div id="progress"></div>
+<div class="reading-controls">
+  <button id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">☰ 목차</button>
+  <a class="toc-back" id="top-btn" href="#page-start" hidden>맨 위로 ↑</a>
+</div>
+
+<aside id="sidebar">
+  <div class="brand">서빙 시스템 심화</div>
+  <div class="brand-sub">LLM 학습 시리즈 · 5권</div>
+  <nav id="toc">
+    <a href="#cover"><span class="n">—</span>표지</a>
+    <a href="#ch0"><span class="n">0</span>이 책의 지도 — GPU 시간 배정</a>
+    <a href="#ch1"><span class="n">1</span>continuous batching — 매 스텝 재편성</a>
+    <a href="#ch2"><span class="n">2</span>chunked prefill — 긴 프롬프트의 시간 분할</a>
+    <a href="#ch3"><span class="n">3</span>스케줄링 정책 — 누구를 먼저, 누구를 쫓아내나</a>
+    <a href="#ch4"><span class="n">4</span>P/D 분리 심화 — 커넥터·클러스터 스케줄링</a>
+    <a href="#ch5"><span class="n">5</span>2025-26 서빙 지형 — vLLM·SGLang·Dynamo·llm-d</a>
+    <a href="#ch6"><span class="n">6</span>실전 — 설정·측정·비용</a>
+    <a href="#ch7"><span class="n">7</span>정리 · FAQ</a>
+    <a href="#app-a"><span class="n">A</span>부록 — 용어집</a>
+    <a href="#app-b"><span class="n">B</span>부록 — 참고문헌</a>
+  </nav>
+  <div class="legend">
+    <b>🎨 전 책 공통 색 규칙</b>
+    <div class="row"><span class="dot t"></span>원리 · 표준 장치</div>
+    <div class="row"><span class="dot d"></span>비용 · 병목 · 메모리</div>
+    <div class="row"><span class="dot a"></span>절약 · 성공</div>
+    <div class="row"><span class="dot r"></span>낭비 · 문제</div>
+  </div>
+</aside>
+
+<main>
+<div class="page">
+
+<section class="chapter" tabindex="-1" id="cover">
+  <div class="cover-inner">
+    <div class="cover-kicker">LLM 학습 시리즈 · 5권</div>
+    <h1 class="cover-title">서빙 시스템 심화</h1>
+    <p class="cover-sub">Continuous batching · chunked prefill · P/D 스케줄링</p>
+    <p class="cover-desc">
+      시리즈 1권은 토큰의 <strong>시간</strong>을, 3권은 KV 캐시의 <strong>메모리</strong>를, 4권은 가중치의
+      <strong>메모리</strong>를 다뤘습니다. 이 책은 그 마지막 축 — <strong>같은 자원을 여러 요청이 어떻게
+      나눠 쓰는가(스케줄링)</strong>입니다. static batching의 낭비를 없앤 continuous batching, 긴 프롬프트가
+      디코드를 막는 문제를 푼 chunked prefill, 요청을 쫓아내는 선점 정책, 프리필과 디코드를
+      다른 머신으로 나누는 P/D 분리의 클러스터 스케줄링까지 — 3권 7장의 확장입니다.
+    </p>
+    <div class="cover-meta">
+      버전 1.0 · 2026년 11월 · 그림 3종 · 인터랙티브 2종<br>
+      시리즈 5권 — <a href="../1-speculative-decoding/speculative-decoding-book.html">1권 «투기적 디코딩 완전 정복»</a> · <a href="../2-transformer-a-z/transformer-a2z.html">2권 «트랜스포머 A-Z»</a> · <a href="../3-kv-cache-optimization/kv-cache-book.html">3권 «KV 캐시 &amp; 어텐션 최적화»</a> · <a href="../4-quantization/quantization-book.html">4권 «양자화 완전 정복»</a>와 이어집니다
+    </div>
+    <div class="cover-start"><a href="#ch0">읽기 시작 →</a></div>
+  </div>
+</section>
+
+<!-- ================= 제0장 ================= -->
+<section class="chapter" tabindex="-1" id="ch0">
+  <div class="ch-head">
+    <div class="kicker">제0장 · INTRODUCTION</div>
+    <h1 class="ch-title">이 책의 지도 — GPU 시간 배정</h1>
+    <p class="ch-lead">
+      LLM 서빙의 병목은 두 축으로 나뉩니다 — <strong>자원(메모리·컴퓨트)을 얼마나 줄이나</strong>와
+      <strong>자원을 누구에게 언제 배정하나</strong>. 시리즈 3·4권이 전자였다면, 이 책은 후자입니다.
+      3권 7장(P/D 분리·KV 스토어)의 확장이자, 1권 1장의 "배치 상호작용"의 시스템 버전입니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">0.1</span>왜 스케줄링이 별도의 문제인가</h2>
+  <div class="co intuition">
+    <div class="co-title">💡 직관 — 식당 테이블 배정과 주방 순서</div>
+    <p>
+      메모리 절약(3·4권)은 <strong>테이블을 더 많이, 더 작게 만드는</strong> 문제입니다. 스케줄링은
+      <strong>어느 손님을 어느 테이블에 앉히고 주방이 어떤 순서로 조리할지</strong>의 문제 — 같은 좌석 수로도
+      회전율(throughput)과 대기 시간(latency)이 조리 순서에 따라 완전히 달라집니다. LLM 서빙의 특수성은
+      <strong>한 요청이 여러 스텝에 걸쳐 진행 중</strong>이라는 점입니다 — 조리 중인 주문이 매초 추가되는 상황에서
+      새 주문을 어디에 끼워 넣을지가 매 스텝 반복되는 결정입니다.
+    </p>
+  </div>
+  <ul>
+    <li><strong>프리필과 디코드의 충돌.</strong> 한 요청의 긴 프롬프트 처리와 다른 요청의 디코드가 같은 GPU를 두고 경쟁합니다.</li>
+    <li><strong>스케줄링에 쓰이는 메모리.</strong> KV 페이징과 prefix caching(3권), 가중치 양자화(4권)는 배치에 더 많은 요청을 수용할 여유를 만들 수 있습니다.</li>
+  </ul>
+
+  <h2><span class="secno">0.2</span>시리즈에서 이 책의 위치</h2>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>영역</th><th>책</th><th>이 책의 위치</th></tr></thead>
+    <tbody>
+      <tr><td>KV 캐시 절약·PagedAttention·prefix caching·양자화</td><td>3권·4권</td><td><em>전제</em> — 스케줄러가 다룰 자원을 만든다</td></tr>
+      <tr><td>P/D 분리·KV 스토어의 개념·Mooncake</td><td>3권 7장</td><td><em>4장에서 클러스터 스케줄링으로 확장</em></td></tr>
+      <tr><td><strong>continuous batching·chunked prefill·선점·라우팅</strong></td><td><strong>이 책</strong></td><td>메인</td></tr>
+      <tr><td>모델·커널 최적화</td><td>2권·4권</td><td>전제</td></tr>
+    </tbody>
+  </table></div>
+  <figure class="fig">
+  <svg viewBox="0 0 780 240" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
+    <defs><marker id="s5ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5d626c"/></marker></defs>
+    <rect x="0" y="0" width="780" height="240" fill="#fafbfd"/>
+    <text x="16" y="24" font-size="13" font-weight="700" fill="#26262a">추론 최적화의 두 축 — 자원을 줄이는 것 vs 자원을 나누는 것</text>
+    <!-- left: resources -->
+    <rect x="24" y="44" width="352" height="150" rx="10" fill="#ffffff" stroke="#059669" stroke-width="1.6"/>
+    <text x="200" y="70" font-size="12" font-weight="700" fill="#059669" text-anchor="middle">자원 축 — 줄이기 (3·4권)</text>
+    <rect x="44" y="84" width="130" height="24" rx="6" fill="#e7f6f0"/><text x="109" y="100" font-size="10.5" fill="#047857" text-anchor="middle">KV 캐시 — 페이징·캐싱·희소</text>
+    <rect x="44" y="114" width="130" height="24" rx="6" fill="#e7f6f0"/><text x="109" y="130" font-size="10.5" fill="#047857" text-anchor="middle">가중치 — FP8·INT4·FP4</text>
+    <rect x="44" y="144" width="130" height="24" rx="6" fill="#e7f6f0"/><text x="109" y="160" font-size="10.5" fill="#047857" text-anchor="middle">커널 — dequant·텐서코어</text>
+    <text x="240" y="100" font-size="10.5" fill="#5d626c">→ 배치에 넣을 수 있는</text>
+    <text x="240" y="116" font-size="10.5" fill="#5d626c">요청 수가 늘어남</text>
+    <text x="240" y="140" font-size="10.5" fill="#5d626c">(자원을 만든다)</text>
+    <!-- arrow -->
+    <path d="M 380 118 L 402 118" stroke="#5d626c" stroke-width="2" marker-end="url(#s5ar)"/>
+    <!-- right: scheduling -->
+    <rect x="404" y="44" width="352" height="150" rx="10" fill="#ffffff" stroke="#7c3aed" stroke-width="1.6"/>
+    <text x="580" y="70" font-size="12" font-weight="700" fill="#6d28d9" text-anchor="middle">시간 축 — 나누기 (이 책)</text>
+    <rect x="424" y="84" width="130" height="24" rx="6" fill="#ede9fe"/><text x="489" y="100" font-size="10.5" fill="#6d28d9" text-anchor="middle">배치 재편성 — 매 스텝</text>
+    <rect x="424" y="114" width="130" height="24" rx="6" fill="#ede9fe"/><text x="489" y="130" font-size="10.5" fill="#6d28d9" text-anchor="middle">프리필·디코드 섞기</text>
+    <rect x="424" y="144" width="130" height="24" rx="6" fill="#ede9fe"/><text x="489" y="160" font-size="10.5" fill="#6d28d9" text-anchor="middle">선점·라우팅·P/D 분리</text>
+    <text x="620" y="100" font-size="10.5" fill="#5d626c">→ 같은 자원으로도</text>
+    <text x="620" y="116" font-size="10.5" fill="#5d626c">회전율·지연이 달라짐</text>
+    <text x="620" y="140" font-size="10.5" fill="#5d626c">(자원을 나눈다)</text>
+    <text x="16" y="222" font-size="11" fill="#5d626c">두 축은 곱해진다 — 페이징·양자화가 만든 여유를 스케줄러가 시간으로 잘 나눠야 실제 goodput이 오른다.</text>
+  </svg>
+  <figcaption>그림 0-1. 추론 최적화의 두 축. 시리즈 3·4권이 "자원을 줄이는" 축이라면, 이 책은 남은 자원을 요청에 배정하는 "시간" 축을 다룬다.</figcaption>
+  </figure>
+
+
+  <h2><span class="secno">0.3</span>이 책의 구성</h2>
+  <ul>
+    <li><strong>1장 continuous batching:</strong> static batching의 낭비 → 매 스텝 재편성(Orca의 발상·vLLM 구현).</li>
+    <li><strong>2장 chunked prefill:</strong> 긴 프롬프트를 조각내 디코드와 섞는 기술(Sarathi-Serve 계열) — TTFT·ITL의 트레이드오프.</li>
+    <li><strong>3장 스케줄링 정책:</strong> 선점(재계산 vs 스왑 — 3권 1장과 연결)·우선순위·fairness·prefix-aware 라우팅.</li>
+    <li><strong>4장 P/D 분리 심화:</strong> 3권 7장을 클러스터 스케줄링 관점으로 확장 — 커넥터·라우팅·llm-d·Dynamo.</li>
+    <li><strong>5장 2025-26 서빙 지형:</strong> 프레임워크들의 지금(vLLM V1·SGLang·TensorRT-LLM·Dynamo·llm-d).</li>
+    <li><strong>6장 실전:</strong> 설정 체크리스트·측정·비용 — 3권 8장과 짝.</li>
+  </ul>
+
+  <div class="footnav">
+    <a href="#cover"><span class="dir">← 이전</span>표지</a>
+    <a class="next" href="#ch1"><span class="dir">다음 →</span>제1장 continuous batching</a>
+  </div>
+</section>
+
+<!-- ================= 제1장 ================= -->
+<section class="chapter" tabindex="-1" id="ch1">
+  <div class="ch-head">
+    <div class="kicker">제1장 · SCHEDULING I</div>
+    <h1 class="ch-title">continuous batching — 매 스텝 재편성</h1>
+    <p class="ch-lead">
+      LLM 서빙 혁명의 1단계는 페이징(PagedAttention, 3장)이 아니라 <strong>"배치를 매 스텝 다시
+      만드는 것"</strong>이었습니다 — Orca(OSDI 2022)가 제안하고 vLLM이 표준으로 만든 iteration-level
+      scheduling. static batching이 낭비하던 시간을 눈으로 확인하겠습니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">1.1</span>static batching의 낭비 — 완료 시간의 불균형</h2>
+  <p>
+    static batching은 <strong>요청 N개를 한 배치로 묶어 전부 완료될 때까지 진행</strong>합니다. 문제는
+    생성 길이가 요청마다 다르다는 것 — 짧은 요청은 10토큰에 끝나도 배치 전체가 긴 요청을 기다립니다.
+    이 책에서 가정한 고정 배치에서는 끝난 요청의 슬롯을 같은 배치가 끝날 때까지 다시 쓸 수 없습니다.
+    실제 낭비는 엔진이 패딩과 완료된 요청을 어떻게 처리하는지에 따라 달라집니다.
+  </p>
+  <div class="widget" id="w1-widget">
+    <div class="w-head">데모 ① static·continuous batching 타임라인</div>
+    <div class="w-body">
+      <div class="w-controls">
+        <label for="cb-bs"><span>배치 <output id="cb-bv" for="cb-bs">8</output>개</span>
+          <input type="range" id="cb-bs" min="2" max="32" value="8"></label>
+        <label for="cb-ss"><span>길이 편차 <output id="cb-sv" for="cb-ss">1.5</output></span>
+          <input type="range" id="cb-ss" min="0" max="3" step="0.25" value="1.5"></label>
+        <button class="w-btn" id="cb-run" type="button">다시 뽑기</button>
+      </div>
+      <canvas id="cb-canvas" width="760" height="340" role="img" aria-label="정적 배치와 연속 배치의 슬롯별 실행 타임라인"></canvas>
+      <div class="w-readout">
+        <div class="kpi"><div class="v" id="cb-static">–</div><div class="l">static — 완료 후 낭비 스텝</div></div>
+        <div class="kpi"><div class="v" id="cb-cont">–</div><div class="l">continuous — 낭비</div></div>
+        <div class="kpi"><div class="v" id="cb-speedup">–</div><div class="l">동일 시간에 완료한 요청 (static → continuous)</div></div>
+      </div>
+      <div class="w-note">
+        두 배치는 같은 요청으로 시작하고, 처음 배치의 가장 긴 요청이 끝날 때까지 실행합니다.
+        회색은 비어 있는 슬롯입니다. Continuous에서는 대기 요청이 충분하다고 가정하고 완료된 슬롯을 곧바로 채웁니다.
+        길이 편차를 0으로 바꾸면 두 방식의 완료 요청 수가 같아집니다.
+      </div>
+    </div>
+  </div>
+
+  <h2><span class="secno">1.2</span>iteration-level scheduling — Orca의 발상</h2>
+  <p>
+    Orca(Yu et al., 2022 <a class="cite" href="#ref-1">[1]</a>)의 해법은 단순하고 강력합니다 —
+    <strong>"배치"를 요청 단위가 아니라 iteration(스텝) 단위로 재정의</strong>하라. 매 스텝마다
+    완료된 요청을 빼고 자원이 허용하는 만큼 대기 요청을 넣습니다. static batching에서
+    "완료 후 낭비 슬롯"이 사라지는 것입니다.
+  </p>
+  <ul>
+    <li><strong>Orca의 벤치마크.</strong> GPT-3 175B 실험에서 NVIDIA FasterTransformer 대비 같은 지연 수준에서 36.9배의 처리량을 보고했습니다. 스케줄링과 실행 엔진을 포함한 시스템 비교입니다.</li>
+    <li><strong>Selective batching.</strong> Orca는 어텐션을 요청별로 처리하고, LayerNorm·QKV 프로젝션·MLP 등은 서로 다른 요청의 토큰을 한 텐서 <code>[ΣLᵢ, H]</code>에 모아 처리합니다.</li>
+    <li><strong>페이징과의 결합.</strong> Orca는 요청별 최대 길이에 맞춰 KV 공간을 예약했습니다. vLLM의 PagedAttention은 필요한 블록을 그때그때 할당해 같은 메모리에서 더 많은 요청을 배치에 넣도록 합니다. 스케줄 단위가 가져오는 효과와 메모리 할당이 가져오는 효과를 구분해 볼 수 있습니다. <a class="cite" href="#ref-2">[2]</a></li>
+  </ul>
+
+  <h2><span class="secno">1.3</span>1장 요약</h2>
+  <ul>
+    <li>static batching의 낭비 = "완료 후 패딩 스텝" — 배치 클수록·분산 클수록 폭발.</li>
+    <li>iteration-level scheduling은 배치를 스텝 단위로 재정의 — selective batching이 구현 열쇠.</li>
+    <li>KV 페이징은 새 요청을 넣을 때 필요한 여유 메모리를 확보하는 데 도움이 됩니다.</li>
+  </ul>
+
+  <div class="footnav">
+    <a href="#ch0"><span class="dir">← 이전</span>제0장 이 책의 지도</a>
+    <a class="next" href="#ch2"><span class="dir">다음 →</span>제2장 chunked prefill</a>
+  </div>
+</section>
+
+<!-- ================= 제2장 ================= -->
+<section class="chapter" tabindex="-1" id="ch2">
+  <div class="ch-head">
+    <div class="kicker">제2장 · SCHEDULING II</div>
+    <h1 class="ch-title">chunked prefill — 긴 프롬프트의 시간 분할</h1>
+    <p class="ch-lead">
+      한 요청의 긴 프리필이 실행되는 스텝은 다른 요청의 다음 토큰까지 늦출 수 있습니다.
+      프롬프트를 청크로 나누면 진행 중인 디코드에 실행 기회를 더 자주 줄 수 있습니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">2.1</span>문제 — 프리필은 디코드를 막는다</h2>
+  <p>
+    프리필은 여러 입력 토큰을 병렬 처리하므로 연산 성능에, 디코드는 요청마다 한 토큰씩
+    처리하므로 메모리 대역폭에 병목이 생기기 쉽습니다. 긴 프리필을 한 번에 실행하면 진행 중인
+    디코드가 그만큼 기다려야 해서 <strong>토큰 간 지연(ITL)의 꼬리</strong>가 길어질 수 있습니다.
+  </p>
+  <figure class="fig">
+  <svg viewBox="0 0 780 220" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
+    <rect x="0" y="0" width="780" height="220" fill="#fafbfd"/>
+    <text x="16" y="24" font-size="13" font-weight="700" fill="#26262a">프리필 폭발 — 32K 프롬프트 하나가 디코드를 막는 구조</text>
+    <!-- off timeline -->
+    <text x="16" y="52" font-size="11" fill="#5d626c">chunked off — 프리필 통짜 실행</text>
+    <rect x="120" y="62" width="60" height="18" fill="#2563eb"/><text x="150" y="75" font-size="9.5" fill="#ffffff" text-anchor="middle">디코드</text>
+    <rect x="180" y="62" width="300" height="18" fill="#dc2626"/><text x="330" y="75" font-size="9.5" fill="#ffffff" text-anchor="middle">프리필 32K 통짜 (디코드 전부 정지 — ITL 스파이크)</text>
+    <rect x="480" y="62" width="60" height="18" fill="#2563eb"/><text x="510" y="75" font-size="9.5" fill="#ffffff" text-anchor="middle">디코드</text>
+    <text x="620" y="76" font-size="10" fill="#991b1b">긴 토큰 간격</text>
+    <!-- on timeline -->
+    <text x="16" y="112" font-size="11" fill="#5d626c">chunked on — 청크 끼워 넣기</text>
+    <rect x="120" y="122" width="60" height="18" fill="#2563eb"/>
+    <rect x="180" y="122" width="30" height="18" fill="#f59e0b"/><rect x="210" y="122" width="22" height="18" fill="#2563eb"/>
+    <rect x="232" y="122" width="30" height="18" fill="#f59e0b"/><rect x="262" y="122" width="22" height="18" fill="#2563eb"/>
+    <rect x="284" y="122" width="30" height="18" fill="#f59e0b"/><rect x="314" y="122" width="22" height="18" fill="#2563eb"/>
+    <rect x="336" y="122" width="30" height="18" fill="#f59e0b"/><rect x="366" y="122" width="22" height="18" fill="#2563eb"/>
+    <rect x="388" y="122" width="30" height="18" fill="#f59e0b"/><rect x="418" y="122" width="22" height="18" fill="#2563eb"/>
+    <rect x="440" y="122" width="60" height="18" fill="#059669"/><text x="470" y="135" font-size="9.5" fill="#ffffff" text-anchor="middle">새 요청 디코드</text>
+    <text x="530" y="136" font-size="10" fill="#047857">최대 ITL 감소 · TTFT 증가 예</text>
+    <text x="16" y="182" font-size="11" fill="#5d626c">주황 = 프리필 청크(디코드 스텝 사이에 끼워 넣음) · 파랑 = 디코드 스텝 · 초록 = 새 요청 디코드 시작</text>
+    <text x="16" y="200" font-size="11" fill="#5d626c">청크를 작게 잡으면 디코드 기회가 늘고, 프리필 완료까지 거치는 스텝 수도 늘어난다.</text>
+  </svg>
+  <figcaption>그림 2-1. 긴 프리필을 여러 스텝으로 나누면 진행 중인 디코드가 한꺼번에 오래 기다리는 구간을 줄일 수 있습니다.</figcaption>
+  </figure>
+
+
+  <h2><span class="secno">2.2</span>해법 — 프롬프트를 청크로 잘라 끼워 넣기</h2>
+  <p>
+    Chunked prefill은 한 스텝에 들어가지 않는 프롬프트를 여러 스텝에 걸쳐 처리합니다.
+    이때 디코드를 함께 넣으면 기존 요청의 최대 ITL을 낮출 수 있고, 새 요청의 첫 토큰까지는
+    더 많은 스텝이 걸릴 수 있습니다. Sarathi-Serve 논문은 꼬리 지연 제약 아래 Mistral-7B/A100 1장과
+    Yi-34B/A100 2장에서 당시 vLLM 대비 각각 2.6배와 최대 3.7배의 서빙 용량을 보고했습니다.
+    파이프라인 병렬화 실험의 Falcon-180B에서는 최대 5.6배였습니다. <a class="cite" href="#ref-3">[3]</a>
+  </p>
+  <div class="widget" id="w2-widget">
+    <div class="w-head">데모 ② chunked prefill의 TTFT·ITL 절충</div>
+    <div class="w-body">
+      <div class="w-controls">
+        <label for="pfp-ps"><span>프롬프트 <output id="pfp-pv" for="pfp-ps">16,384</output> 토큰</span>
+          <input type="range" id="pfp-ps" min="2048" max="65536" step="2048" value="16384"></label>
+        <label for="pfp-cs"><span>스텝 예산 <output id="pfp-cv" for="pfp-cs">1,024</output> 토큰</span>
+          <input type="range" id="pfp-cs" min="256" max="8192" step="256" value="1024"></label>
+        <label for="pfp-bs"><span>진행 중 디코드 <output id="pfp-bv" for="pfp-bs">8</output>개</span>
+          <input type="range" id="pfp-bs" min="0" max="64" value="8"></label>
+      </div>
+      <canvas id="pf-canvas" width="760" height="192" role="img" aria-label="프리필을 한 번에 처리할 때와 청크로 나눌 때의 실행 타임라인"></canvas>
+      <div class="w-readout">
+        <div class="kpi"><div class="v" id="pfp-off-ttft">–</div><div class="l">off — 새 요청 TTFT</div></div>
+        <div class="kpi"><div class="v" id="pfp-off-itl">–</div><div class="l">off — 기존 요청 최대 ITL</div></div>
+        <div class="kpi"><div class="v" id="pfp-on-ttft">–</div><div class="l">on — 새 요청 TTFT</div></div>
+        <div class="kpi"><div class="v" id="pfp-on-itl">–</div><div class="l">on — 기존 요청 최대 ITL</div></div>
+        <div class="kpi"><div class="v" id="pfp-verdict">–</div><div class="l">청크 상한 · 청크 수</div></div>
+      </div>
+      <div class="w-note">
+        시간을 디코드 스텝 단위로 표시합니다. 이 모형에서 디코드 배치는 1스텝, 프리필 토큰 하나는
+        1/64스텝입니다. 디코드 요청당 예산에서 토큰 하나를 확보하고, 남은 예산으로 프리필 청크를 만듭니다.
+        비교를 위해 디코드와 프리필 시간을 합산하고 프리필이 끝나는 시점에 첫 토큰을 표시합니다.
+        실제 배치 시간은 모델과 하드웨어에 따라 달라집니다.
+      </div>
+    </div>
+  </div>
+
+  <h2><span class="secno">2.3</span>실전 — 설정과 기본값</h2>
+  <ul>
+    <li><strong>vLLM V1.</strong> 가능한 구성에서 기본으로 켜집니다. 디코드에 먼저 예산을 배정한 뒤 <code>--max-num-batched-tokens</code>의 남은 부분에 프리필을 넣습니다. 한 스텝의 총예산을 줄이면 ITL에, 늘리면 TTFT나 처리량에 유리할 수 있습니다. <a class="cite" href="#ref-4">[4]</a></li>
+    <li><strong>SGLang.</strong> <code>--chunked-prefill-size</code>로 프리필 청크 크기를 조절합니다. 엔진별 설정 단위와 기본값은 사용하는 버전에서 확인하세요. <a class="cite" href="#ref-5">[5]</a></li>
+  </ul>
+
+  <h2><span class="secno">2.4</span>2장 요약</h2>
+  <ul>
+    <li>프리필·디코드의 컴퓨트 경쟁이 ITL 스파이크를 만든다 — continuous batching만으로는 해결 안 됨.</li>
+    <li>프롬프트를 나누면 새 요청의 TTFT와 기존 요청의 최대 ITL 사이에 절충이 생깁니다.</li>
+    <li>청크 크기가 TTFT·ITL 절충의 노브 — 워크로드별 조정 필요.</li>
+  </ul>
+
+  <div class="footnav">
+    <a href="#ch1"><span class="dir">← 이전</span>제1장 continuous batching</a>
+    <a class="next" href="#ch3"><span class="dir">다음 →</span>제3장 스케줄링 정책</a>
+  </div>
+</section>
+
+<!-- ================= 제3장 ================= -->
+<section class="chapter" tabindex="-1" id="ch3">
+  <div class="ch-head">
+    <div class="kicker">제3장 · SCHEDULING III</div>
+    <h1 class="ch-title">스케줄링 정책 — 누구를 먼저, 누구를 쫓아내나</h1>
+    <p class="ch-lead">
+      배치에 넣을 수 없는 상황에서 스케줄러는 세 가지 어려운 결정을 합니다 — <strong>대기를
+      누구 먼저 투입할지, 진행 중인 누구를 쫓아낼지, 쫓아낸 것을 어떻게 되돌릴지</strong>.
+      3권 1.5절의 수명주기와 3장의 페이징이 전제입니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">3.1</span>선점 — 쫓아내고 되돌리는 두 가지 방식</h2>
+  <p>
+    메모리가 부족하면 스케줄러는 진행 중 요청을 <strong>선점(preempt)</strong>합니다. 되돌리는 방법 두 가지의
+    절충(3권 1.5절의 "생기고, 쓰이고, 사라진다"와 연결):
+  </p>
+  <ul>
+    <li><strong>RECOMPUTE(재계산).</strong> GPU의 KV 슬롯을 반환하고, 재개할 때 입력과 이미 생성한 토큰 중 캐시에 남지 않은 부분의 KV를 다시 계산합니다. 재계산할 토큰이 많을수록 비용이 커집니다.</li>
+    <li><strong>SWAP(스왑):</strong> KV를 CPU RAM 등으로 옮겨 보존 — 복원 시 재계산이 필요 없지만 <strong>호스트 메모리·전송 비용</strong>이 듭니다(3권 7장의 계층 캐시와 같은 논리).</li>
+    <li><strong>vLLM V1의 기본은 재계산.</strong> 선점이 잦으면 실행 중 요청 수, 스텝당 토큰 예산, KV 공간을 함께 점검합니다. <a class="cite" href="#ref-4">[4]</a></li>
+  </ul>
+
+  <h2><span class="secno">3.2</span>투입 순서 — fairness와 우선순위</h2>
+  <ul>
+    <li><strong>선착순(FCFS).</strong> vLLM과 SGLang의 기본 정책입니다. 긴 프롬프트 뒤에 짧은 요청이 밀릴 수 있습니다. Chunked prefill은 GPU 점유 시간을 나누고, 대기열 정책은 다음에 투입할 요청을 정합니다. <a class="cite" href="#ref-4">[4]</a><a class="cite" href="#ref-5">[5]</a></li>
+    <li><strong>우선순위와 접두어.</strong> vLLM에서 <code>--scheduling-policy priority</code>는 요청 우선순위를 사용합니다. SGLang의 <code>lpm</code>은 재사용할 접두어가 긴 요청을 우선합니다. 우선순위를 적용할 때는 낮은 우선순위 요청의 대기 시간도 측정합니다. <a class="cite" href="#ref-4">[4]</a><a class="cite" href="#ref-5">[5]</a></li>
+    <li><strong>테넌트 간 공정성.</strong> VTC는 클라이언트별 입력·출력 토큰에 가중치를 매겨 서비스 비용을 누적하고, 덜 서비스된 클라이언트를 우선합니다. 논문의 이론은 대기 요청이 계속 쌓인 클라이언트 간 <em>누적 서비스 비용 차이</em>에 상한을 둡니다. <a class="cite" href="#ref-6">[6]</a></li>
+  </ul>
+  <h2><span class="secno">3.3</span>prefix-aware 라우팅 — 3권 4장의 시스템 버전</h2>
+  <p>
+    3권 4장(prefix caching)을 클러스터 규모로 밀면 <strong>"이 접두어의 KV를 갖고 있는 인스턴스로
+    요청을 보내는" 라우팅</strong>이 스케줄링의 일부가 됩니다. 캐시가 따뜻한 워커에 대기 요청이
+    몰려 있다면, 한산한 워커에서 일부 프리필을 다시 하는 쪽의 TTFT가 더 짧을 수 있습니다.
+    4.3절에서 두 프로젝트가 캐시 적중과 현재 부하를 함께 반영하는 방식을 봅니다.
+  </p>
+
+  <h2><span class="secno">3.4</span>3장 요약</h2>
+  <ul>
+    <li>선점 방식(재계산 vs 스왑)은 프롬프트 길이·호스트 메모리의 절충.</li>
+    <li>투입 순서는 캐시 재사용량, 대기 시간, 테넌트별 서비스 비용을 바꿉니다.</li>
+    <li>prefix-aware 라우팅은 3권 4장의 클러스터 버전 — 4장의 스케줄러 컴포넌트로 표준화.</li>
+  </ul>
+
+  <div class="footnav">
+    <a href="#ch2"><span class="dir">← 이전</span>제2장 chunked prefill</a>
+    <a class="next" href="#ch4"><span class="dir">다음 →</span>제4장 P/D 분리 심화</a>
+  </div>
+</section>
+
+<!-- ================= 제4장 ================= -->
+<section class="chapter" tabindex="-1" id="ch4">
+  <div class="ch-head">
+    <div class="kicker">제4장 · CLUSTER</div>
+    <h1 class="ch-title">P/D 분리 심화 — 커넥터·클러스터 스케줄링</h1>
+    <p class="ch-lead">
+      <a href="../3-kv-cache-optimization/kv-cache-book.html#ch7">3권 7장</a>은 P/D 분리와 KV 스토어의
+      원리를 다뤘습니다. 이 장에서는 두 풀의 규모를 잡고, 요청을 배정하고, 프리필에서 만든 KV를 디코드로 넘깁니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">4.1</span>3권 7장 복습 — 확장 포인트</h2>
+  <ul>
+    <li><strong>독립된 자원 예산.</strong> DistServe는 평가 환경에서 90% 넘는 요청의 지연 목표를 충족하면서 기존 시스템보다 최대 7.4배 많은 요청을 받거나, 최대 12.6배 더 엄격한 SLO를 충족했습니다. Mooncake는 분리된 풀에 분산 KV 스토어를 결합한 사례입니다. <a class="cite" href="#ref-7">[7]</a><a class="cite" href="#ref-8">[8]</a></li>
+    <li><strong>인스턴스 비율.</strong> 같은 트래픽에서 프리필·디코드 풀의 인스턴스당 처리량과 대기 시간을 따로 잽니다. 예를 들어 워커당 프리필 4,000 입력 토큰/초, 디코드 1,000 출력 토큰/초가 목표 지연 내에서 측정됐다면, 9,000 입력·1,800 출력 토큰/초의 부하에는 각각 최소 3대·2대가 출발점입니다. 실제 배치는 히트율, 길이 분포, 전송 병목, 피크 부하로 보정합니다.</li>
+    <li><strong>라우팅.</strong> 프리필은 재사용 가능한 접두어와 대기 중인 입력 토큰을, 디코드는 진행 중인 요청 수와 KV 여유를 기준으로 삼을 수 있습니다.</li>
+  </ul>
+  <figure class="fig">
+  <svg viewBox="0 0 780 250" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
+    <defs><marker id="s5ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5d626c"/></marker></defs>
+    <rect x="0" y="0" width="780" height="250" fill="#fafbfd"/>
+    <text x="16" y="24" font-size="13" font-weight="700" fill="#26262a">P/D 분리 클러스터의 2단 스케줄링</text>
+    <!-- router -->
+    <rect x="300" y="40" width="180" height="44" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.6"/>
+    <text x="390" y="62" font-size="12" font-weight="700" fill="#6d28d9" text-anchor="middle">클러스터 라우터</text>
+    <text x="390" y="76" font-size="9.5" fill="#6d28d9" text-anchor="middle">prefix 히트·부하 기준 배정</text>
+    <!-- prefill pool -->
+    <rect x="40" y="130" width="220" height="70" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>
+    <text x="150" y="152" font-size="11.5" font-weight="700" fill="#92620c" text-anchor="middle">프리필 인스턴스 풀</text>
+    <text x="150" y="170" font-size="9.5" fill="#92620c" text-anchor="middle">컴퓨트 병목 · 작은 배치</text>
+    <text x="150" y="186" font-size="9.5" fill="#92620c" text-anchor="middle">TTFT SLO 담당</text>
+    <!-- kv transfer -->
+    <rect x="300" y="142" width="180" height="46" rx="10" fill="#ffffff" stroke="#059669" stroke-width="1.4"/>
+    <text x="390" y="162" font-size="10.5" font-weight="700" fill="#047857" text-anchor="middle">KV 전송 (커넥터)</text>
+    <text x="390" y="177" font-size="9.5" fill="#047857" text-anchor="middle">전송 시간과 대기 시간을 함께 측정</text>
+    <!-- decode pool -->
+    <rect x="520" y="130" width="220" height="70" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="630" y="152" font-size="11.5" font-weight="700" fill="#1d4ed8" text-anchor="middle">디코드 인스턴스 풀</text>
+    <text x="630" y="170" font-size="9.5" fill="#1d4ed8" text-anchor="middle">메모리 병목 · 큰 배치</text>
+    <text x="630" y="186" font-size="9.5" fill="#1d4ed8" text-anchor="middle">ITL SLO 담당</text>
+    <!-- arrows -->
+    <path d="M 360 88 L 165 126" stroke="#5d626c" stroke-width="1.6" marker-end="url(#s5ar2)"/>
+    <path d="M 420 88 L 615 126" stroke="#5d626c" stroke-width="1.6" marker-end="url(#s5ar2)"/>
+    <path d="M 262 165 L 296 165" stroke="#5d626c" stroke-width="1.6" marker-end="url(#s5ar2)"/>
+    <path d="M 482 165 L 516 165" stroke="#5d626c" stroke-width="1.6" marker-end="url(#s5ar2)"/>
+    <text x="16" y="222" font-size="11" fill="#5d626c">프리필 풀에서는 캐시와 대기량을, 디코드 풀에서는 실행 중인 요청과 KV 여유를 살핀다.</text>
+    <text x="16" y="238" font-size="11" fill="#5d626c">요청을 보낼 인스턴스는 미리 고를 수 있고, 실제 디코드는 KV가 준비된 뒤 시작한다.</text>
+  </svg>
+  <figcaption>그림 4-1. P/D 분리 클러스터의 2단 스케줄링. 3권 7장의 개념(P/D 분리·KV 전송)에 라우팅·인스턴스 비율이라는 운영 문제가 더해진다.</figcaption>
+  </figure>
+
+
+  <h2><span class="secno">4.2</span>커넥터 — 분리의 실제 배선</h2>
+  <p>
+    vLLM에서는 <code>--kv-transfer-config</code>에 <code>kv_connector</code>를 지정합니다. 예를 들어
+    <code>NixlConnector</code>를 쓸 때 프리필은 <code>kv_producer</code>, 디코드는 <code>kv_consumer</code>로
+    설정합니다. <code>kv_buffer_device</code>는 버퍼 장치이며, UCX 같은 NIXL 전송 백엔드는
+    <code>kv_connector_extra_config.backends</code>로 지정합니다. SGLang은 두 풀에
+    <code>--disaggregation-mode prefill</code> 또는 <code>decode</code>를 지정하고 전송 백엔드를 고릅니다.
+    <a class="cite" href="#ref-9">[9]</a><a class="cite" href="#ref-5">[5]</a>
+  </p>
+  <p>
+    vLLM은 분리의 용도를 TTFT·ITL 개별 튜닝과 꼬리 ITL 제어로 설명합니다. 같은 GPU 예산에서 통합 배치와 비교해
+    전송·대기까지 포함한 지연과 goodput을 측정합니다. KV 로드 실패와 디코드 쪽 재계산이 발생하는지도 함께 확인합니다.
+    <a class="cite" href="#ref-9">[9]</a>
+  </p>
+
+  <h2><span class="secno">4.3</span>클러스터 스케줄러 — llm-d·Dynamo</h2>
+  <p>
+    엔진의 스케줄러가 워커 내부의 다음 배치를 정하면, 클러스터 라우터는 요청을 맡을 워커를 정합니다.
+    <strong>NVIDIA Dynamo</strong>의 KV Router는 캐시 이벤트로 워커별 접두어를 추적하고, 재사용 후 남는
+    프리필 작업량과 예상 디코드 부하를 합쳐 워커를 고릅니다. <a class="cite" href="#ref-10">[10]</a>
+  </p>
+  <p>
+    <strong>llm-d</strong>의 Endpoint Picker는 쿠버네티스 Gateway API Inference Extension 위에서
+    프리필·디코드 프로필을 실행할 수 있습니다. 프리필 프로필은 캐시 친화성과 대기 토큰량을,
+    디코드 프로필은 실행 중인 요청 수를 반영하는 구성이 가능합니다. 두 엔드포인트를 함께 고른 뒤 디코드 쪽에서
+    원격 프리필과 KV 인계를 조율할 수 있습니다. 아래 성능 사례는 각 프로젝트가 보고한 라우팅 비교입니다.
+    <a class="cite" href="#ref-11">[11]</a>
+  </p>
+
+  <h2><span class="secno">4.4</span>4장 요약</h2>
+  <ul>
+    <li>P/D 분리의 실전 문제는 인스턴스 비율·2단 라우팅(프리필 배정 + KV 인계) — 새로운 용량 계획 축.</li>
+    <li>라우터는 워커를 고르고, 커넥터는 KV를 넘깁니다. 대기와 전송 시간을 따로 재면 병목을 찾기 쉽습니다.</li>
+    <li>같은 GPU 예산에서 지연 목표를 충족하는 요청률로 통합·분리 구성을 비교합니다.</li>
+  </ul>
+
+  <div class="footnav">
+    <a href="#ch3"><span class="dir">← 이전</span>제3장 스케줄링 정책</a>
+    <a class="next" href="#ch5"><span class="dir">다음 →</span>제5장 2025-26 서빙 지형</a>
+  </div>
+</section>
+
+<!-- ================= 제5장 ================= -->
+<section class="chapter" tabindex="-1" id="ch5">
+  <div class="ch-head">
+    <div class="kicker">제5장 · LANDSCAPE</div>
+    <h1 class="ch-title">2025-26 서빙 지형 — vLLM·SGLang·Dynamo·llm-d</h1>
+    <p class="ch-lead">
+      스케줄링 기법들이 프레임워크에 흡수된 2025-26의 지형을 정리합니다 —
+      vLLM V1 스케줄러 재작성, SGLang의 지속 성장, NVIDIA Dynamo·CNCF llm-d의 등장.
+    </p>
+  </div>
+
+  <h2><span class="secno">5.1</span>vLLM V1 — 스케줄러의 재작성</h2>
+  <p>
+    vLLM V1은 각 요청에서 이미 처리한 토큰과 더 처리해야 할 토큰을 추적하고, 한 스텝의 예산 안에서
+    프리필과 디코드를 배정합니다. 2025년 1월 알파 발표는 CPU 오버헤드를 줄인 결과로
+    멀티스텝 스케줄링을 끈 V0 대비 최대 1.7배 처리량을 보고했습니다. 이 수치는 엔진 전체를 비교한 결과입니다.
+    SGLang v0.4는 CPU 스케줄링과 GPU 실행을 겹치는 방식과 별도의 캐시 인식 로드밸런서를 소개했습니다.
+    <a class="cite" href="#ref-12">[12]</a><a class="cite" href="#ref-13">[13]</a>
+  </p>
+
+  <h2><span class="secno">5.2</span>프레임워크 지형 — 한 줄 지도</h2>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>프로젝트</th><th>계층</th><th>스케줄링 기능과 공개 사례</th></tr></thead>
+    <tbody>
+      <tr><td><strong>vLLM</strong></td><td>추론 엔진</td><td>V1 토큰 예산·chunked prefill·KV 전송 커넥터 <a class="cite" href="#ref-4">[4]</a><a class="cite" href="#ref-9">[9]</a></td></tr>
+      <tr><td><strong>SGLang</strong></td><td>추론 엔진</td><td>RadixAttention·접두어 인식 스케줄링·P/D 분리 <a class="cite" href="#ref-5">[5]</a></td></tr>
+      <tr><td><strong>TensorRT-LLM</strong></td><td>추론 엔진</td><td>In-flight batching·chunked prefill·P/D 분리 <a class="cite" href="#ref-14">[14]</a></td></tr>
+      <tr><td><strong>NVIDIA Dynamo</strong></td><td>서빙 오케스트레이션</td><td>H100 2노드, R1 Distill Llama 70B FP8, 요청 10만 건에서 무작위 라우팅 대비 TTFT 약 1/3, 평균 요청 지연 약 1/2 <a class="cite" href="#ref-15">[15]</a></td></tr>
+      <tr><td><strong>llm-d</strong></td><td>쿠버네티스 서빙 · CNCF Sandbox <a class="cite" href="#ref-16">[16]</a></td><td>KServe·vLLM 운영 사례에서 Llama 3.1 70B·MI300X 4장 구성에 캐시 인식 라우팅을 적용한 뒤 출력 토큰/초 약 3배, TTFT 약 1/2 <a class="cite" href="#ref-17">[17]</a></td></tr>
+    </tbody>
+  </table></div>
+  <p class="tbl-note">표 5-1. 추론 엔진과 클러스터 라우터. 공개 사례는 각 배포에서 라우팅을 바꿨을 때의 결과입니다.</p>
+
+  <h2><span class="secno">5.3</span>5장 요약</h2>
+  <ul>
+    <li>엔진 내부에서는 배치와 토큰 예산을 조정하고, 클러스터에서는 워커 배정과 KV 위치를 조정합니다.</li>
+  </ul>
+
+  <div class="footnav">
+    <a href="#ch4"><span class="dir">← 이전</span>제4장 P/D 분리 심화</a>
+    <a class="next" href="#ch6"><span class="dir">다음 →</span>제6장 실전</a>
+  </div>
+</section>
+
+<!-- ================= 제6장 ================= -->
+<section class="chapter" tabindex="-1" id="ch6">
+  <div class="ch-head">
+    <div class="kicker">제6장 · PRACTICE</div>
+    <h1 class="ch-title">실전 — 설정·측정·비용</h1>
+    <p class="ch-lead">
+      1~5장의 기법을 실제 서비스에 적용하는 절차 — 3권 8장(vLLM 설정·측정)과 짝을 이루는 장입니다.
+      스케줄링은 "설정 플래그"가 아니라 <strong>워크로드 특성에 대한 판정</strong>이라는 점이 핵심입니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">6.1</span>설정 체크리스트 — 워크로드 판정 → 플래그</h2>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>판정 질문</th><th>패턴</th><th>설정 방향</th></tr></thead>
+    <tbody>
+      <tr><td>출력 길이가 요청마다 크게 다른가?</td><td>완료 슬롯 대기</td><td>연속 배치를 사용하고 대기 시간과 완료율을 확인</td></tr>
+      <tr><td>긴 프롬프트와 디코드가 섞이나?</td><td>꼬리 ITL 상승</td><td>chunked prefill의 스텝 예산을 바꿔 TTFT·ITL 함께 측정</td></tr>
+      <tr><td>한 GPU 풀에서 TTFT와 ITL 목표를 함께 맞추기 어려운가?</td><td>프리필·디코드 간섭</td><td>같은 GPU 예산에서 통합 구성과 P/D 분리 비교</td></tr>
+      <tr><td>같은 접두어가 여러 워커로 흩어지는가?</td><td>중복 프리필</td><td>prefix caching과 부하를 반영한 캐시 인식 라우팅 비교</td></tr>
+      <tr><td>메모리 부족으로 선점이 잦은가?</td><td>KV 용량 압박</td><td>실행 요청 상한·KV 용량·선점 횟수 점검</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2><span class="secno">6.2</span>측정 — goodput과 포화 곡선</h2>
+  <ul>
+    <li><strong>Goodput.</strong> 모든 지연 목표를 만족한 성공 요청 수를 측정 시간으로 나눕니다. 예를 들어 10초간 받은 100개 요청 중 82개가 TTFT와 TPOT 목표를 모두 만족하면 goodput은 8.2 요청/초입니다. 통과율도 함께 기록하면 목표 통과율을 지키는 최대 요청률을 찾을 수 있습니다.</li>
+    <li><strong>부하를 올리며 한 변수씩 비교.</strong> 모델·GPU 수·입출력 길이 분포·도착 패턴을 고정하고, 캐시가 찬 상태인지도 맞춥니다. 요청률별로 p95/p99 TTFT·ITL, goodput, 오류율을 기록합니다. P/D를 평가할 때는 프리필·디코드 대기와 KV 전송 지연을 따로 기록합니다.</li>
+    <li><strong>ITL과 TPOT.</strong> ITL은 개별 토큰 사이 간격이고, TPOT는 요청별로 첫 토큰 이후의 시간을 평균한 값입니다. 요청 내 한 번의 긴 멈춤은 평균 TPOT에서 작아질 수 있습니다. <code>vllm bench serve</code>의 <code>--goodput</code>은 <code>ttft</code>·<code>tpot</code>·<code>e2el</code> 기준을 받고, ITL은 별도로 보고할 수 있습니다. <a class="cite" href="#ref-18">[18]</a></li>
+  </ul>
+  <p>아래 예시는 로컬 vLLM 서버에 초당 4개 요청을 보내고 TTFT 1,000ms·TPOT 50ms를 목표로 측정합니다.
+  <code>--request-rate</code>를 바꿔 부하를 올리고, 설정을 바꾸기 전후에 같은 요청률로 반복합니다.</p>
+  <pre><code>vllm bench serve --base-url http://localhost:8000 \
+  --dataset-name random --random-input-len 2048 --random-output-len 256 \
+  --num-prompts 200 --seed 7 --request-rate 4 \
+  --goodput ttft:1000 tpot:50 --percentile-metrics ttft,tpot,itl \
+  --metric-percentiles 95,99</code></pre>
+
+  <h2><span class="secno">6.3</span>비용 — 스케줄링이 바꾸는 단위 경제</h2>
+  <ul>
+    <li>같은 SLO에서 시간당 인프라 비용을 시간당 SLO 통과 요청 수로 나누면 요청당 비용을 비교할 수 있습니다. P/D 분리는 두 풀의 유휴 GPU 비용과 네트워크 비용을 함께 계산합니다.</li>
+    <li>증설 전에는 대기열과 선점 횟수, 캐시 히트율을 함께 확인합니다. 같은 GPU 예산에서도 배치 상한이나 라우팅을 조정하면 goodput이 달라질 수 있습니다.</li>
+  </ul>
+
+  <h2><span class="secno">6.4</span>6장 요약</h2>
+  <ul>
+    <li>스케줄링 튜닝 = 워크로드 판정(표 6-1) → 플래그 → goodput 측정 → 한 변수씩.</li>
+    <li>포화 곡선의 이동으로 효과를 증명한다 — 평균 처리량이 아니라 SLO 준수 처리량.</li>
+  </ul>
+
+  <div class="footnav">
+    <a href="#ch5"><span class="dir">← 이전</span>제5장 2025-26 서빙 지형</a>
+    <a class="next" href="#ch7"><span class="dir">다음 →</span>제7장 정리·FAQ</a>
+  </div>
+</section>
+
+<!-- ================= 제7장 ================= -->
+<section class="chapter" tabindex="-1" id="ch7">
+  <div class="ch-head">
+    <div class="kicker">제7장 · SYNTHESIS</div>
+    <h1 class="ch-title">정리 · FAQ</h1>
+    <p class="ch-lead">
+      스케줄링의 전체 지도를 압축하고, 자주 묻는 질문을 정리합니다 — 시리즈 5권은 여기서 마무리됩니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">7.1</span>한 장 요약 — 스케줄링의 네 결정</h2>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>결정</th><th>기법</th><th>절충</th><th>책</th></tr></thead>
+    <tbody>
+      <tr><td>배치를 어떻게 유지할까</td><td>continuous batching</td><td>슬롯 재사용 · 대기열과 메모리 관리</td><td>1장</td></tr>
+      <tr><td>프리필과 디코드를 어떻게 섞을까</td><td>chunked prefill</td><td>TTFT ↔ ITL(청크 크기)</td><td>2장</td></tr>
+      <tr><td>부족할 때 누구를 쫓아낼까</td><td>선점(재계산·스왑)</td><td>재계산 비용 ↔ 스왑 비용</td><td>3장</td></tr>
+      <tr><td>클러스터에서 어디로 보낼까</td><td>P/D 분리·라우팅</td><td>지연 SLO ↔ 오버헤드·복잡도</td><td>4장</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2><span class="secno">7.2</span>FAQ</h2>
+  <div class="method m-orange">
+    <div class="m-head"><span class="m-name">Q. continuous batching은 그냥 기본값인데 왜 배웁니까?</span></div>
+    <p>
+      기본값이 된 이유를 이해해야 <strong>기본값이 깨지는 상황</strong>을 알 수 있습니다 — 예컨대
+      요청 길이가 전부 동일한 특수 워크로드에서는 static이 나쁘지 않고, <em>배치를 재편성하는
+      스케줄러 자체의 오버헤드</em>·선점 정책의 부작용은 여전히 튜닝 대상입니다. "왜 표준인가"를
+      알면 장애 시 원인 추적이 빨라집니다.
+    </p>
+  </div>
+  <div class="method m-orange">
+    <div class="m-head"><span class="m-name">Q. chunked prefill의 청크 크기는 어떻게 고르나?</span></div>
+    <p>
+      출발점은 <strong>엔진 기본값</strong>이고, 판정 재료는 워크로드의 <strong>프롬프트/출력 길이 분포</strong>입니다
+      — 프롬프트가 길고 출력이 짧은 워크로드(문서 요약류)는 프리필 비중이 커서 청크를 크게,
+      대화류(짧은 프롬프트·긴 출력)는 ITL 일관성이 중요해 청크를 작게. 최종 판정은 6.2절의
+      포화 곡선(TTFT·ITL 분포)으로 합니다.
+    </p>
+  </div>
+  <div class="method m-orange">
+    <div class="m-head"><span class="m-name">Q. 선점이 잦으면 GPU를 더 사야 하나?</span></div>
+    <p>
+      선점 폭풍은 <strong>용량 부족의 증상</strong>이지만, 원인은 세 가지로 나뉩니다 — ① 진짜 용량 부족(증설),
+      ② prefix 캐시 히트율이 낮아 재계산·중복 프리필이 많은 것(라우팅·캐시로 해결 — 3권 4장·4장),
+      ③ 스케줄러 설정(배치 상한·청크 크기) 불일치. ①을 결정하기 전에 ②③을 먼저 점검하는 것이 순서입니다.
+    </p>
+  </div>
+  <div class="method m-orange">
+    <div class="m-head"><span class="m-name">Q. P/D 분리를 도입해야 하나?</span></div>
+    <p>
+      통합 배치에서 긴 프리필 때문에 꼬리 ITL이 올라가거나, 프리필과 디코드에 필요한 자원 구성이
+      다를 때 검토합니다. 동일한 트래픽과 GPU 예산에서 두 풀의 대기와 KV 전송 시간을 포함해 goodput을 비교하세요.
+    </p>
+  </div>
+
+  <div class="footnav">
+    <a href="#ch6"><span class="dir">← 이전</span>제6장 실전</a>
+    <a class="next" href="#app-a"><span class="dir">다음 →</span>부록 A 용어집</a>
+  </div>
+</section>
+
+<!-- ================= 부록 A ================= -->
+<section class="chapter" tabindex="-1" id="app-a">
+  <div class="ch-head">
+    <div class="kicker">APPENDIX A</div>
+    <h1 class="ch-title">용어집</h1>
+  </div>
+  <dl class="glossary">
+    <dt>chunked prefill</dt><dd>긴 프롬프트의 프리필을 청크로 나눠 디코드와 끼워 넣는 스케줄링 — TTFT↔ITL 절충(2장).</dd>
+    <dt>continuous batching</dt><dd>배치를 스텝 단위로 재편성하는 iteration-level scheduling — 완료 요청 즉시 탈출·신규 즉시 투입(1장).</dd>
+    <dt>goodput</dt><dd>SLO(TTFT·ITL 목표)를 만족하는 요청만 세는 처리량 — 스케줄링 튜닝의 목표 지표(6.2절).</dd>
+    <dt>iteration-level scheduling</dt><dd>Orca가 제안한 매 스텝 배치 재편성 — continuous batching의 원형(1.2절).</dd>
+    <dt>max_num_batched_tokens</dt><dd>한 스텝에 처리할 최대 토큰 수 — chunked prefill의 청크 크기 노브(2.3절).</dd>
+    <dt>P/D 분리</dt><dd>프리필 인스턴스와 디코드 인스턴스를 분리해 각자 최적화 — KV 전송이 전제(3권 7장·4장).</dd>
+    <dt>preempt (선점)</dt><dd>메모리 부족 시 진행 중 요청을 쫓아내는 것 — RECOMPUTE(재계산)·SWAP(스왑) 두 방식(3.1절).</dd>
+    <dt>prefix-aware routing</dt><dd>접두어의 KV 캐시가 있는 인스턴스로 요청을 라우팅하는 클러스터 스케줄링(3.3·4.3절).</dd>
+    <dt>selective batching</dt><dd>Orca가 어텐션은 요청별로, 나머지 연산은 여러 요청의 토큰을 모아서 처리하는 방식(1.2절).</dd>
+    <dt>static batching</dt><dd>요청 N개를 한 배치로 고정해 전부 완료까지 진행 — 완료 후 패딩 낭비가 문제(1.1절).</dd>
+    <dt>stall-free batching</dt><dd>chunked prefill로 디코드 정지(스톨)를 없애는 스케줄링 — Sarathi-Serve 계열(2.2절).</dd>
+    <dt>TTFT · ITL · TPOT</dt><dd>첫 토큰까지의 시간, 연속된 토큰 사이의 간격, 첫 토큰 이후의 요청별 평균 토큰 시간(6.2절).</dd>
+    <dt>V1 스케줄러</dt><dd>vLLM의 2025년 아키텍처 재작성 — 스케줄러 간소화·성능 개선(5.1절).</dd>
+    <dt>선점 폭풍</dt><dd>메모리 부족으로 선점이 연속 발생하는 상태 — 용량·캐시·설정 세 원인 점검 대상(7.2절 FAQ).</dd>
+  </dl>
+
+  <div class="footnav">
+    <a href="#ch7"><span class="dir">← 이전</span>제7장 정리·FAQ</a>
+    <a class="next" href="#app-b"><span class="dir">다음 →</span>부록 B 참고문헌</a>
+  </div>
+</section>
+
+<!-- ================= 부록 B ================= -->
+<section class="chapter" tabindex="-1" id="app-b">
+  <div class="ch-head">
+    <div class="kicker">APPENDIX B</div>
+    <h1 class="ch-title">참고문헌</h1>
+    <p class="ch-lead">본문의 인용 chip(<span class="cite">[N]</span>)은 각 항목으로 연결됩니다.</p>
+  </div>
+  <div class="refs">
+    <div class="ref" id="ref-1"><span class="rid">[1]</span><span><span class="t">Orca: A Distributed Serving System for Transformer-Based Generative Models</span><br><span class="a">Yu et al. · OSDI 2022 · iteration-level scheduling과 selective batching.</span><br><a class="u" href="https://www.usenix.org/conference/osdi22/presentation/yu">원문 보기</a></span></div>
+    <div class="ref" id="ref-2"><span class="rid">[2]</span><span><span class="t">Efficient Memory Management for Large Language Model Serving with PagedAttention</span><br><span class="a">Kwon et al. · SOSP 2023 · 블록 단위 KV 할당.</span><br><a class="u" href="https://arxiv.org/abs/2309.06180">원문 보기</a></span></div>
+    <div class="ref" id="ref-3"><span class="rid">[3]</span><span><span class="t">Taming Throughput-Latency Tradeoff in LLM Inference with Sarathi-Serve</span><br><span class="a">Agrawal et al. · OSDI 2024 · chunked prefill과 꼬리 지연 제약에서의 서빙 용량.</span><br><a class="u" href="https://www.usenix.org/conference/osdi24/presentation/agrawal">원문 보기</a></span></div>
+    <div class="ref" id="ref-4"><span class="rid">[4]</span><span><span class="t">vLLM V1 최적화 가이드와 설정</span><br><span class="a">스텝의 토큰 예산, 선점과 스케줄링 정책.</span><br><a class="u" href="https://docs.vllm.ai/en/stable/configuration/optimization/">원문 보기</a></span></div>
+    <div class="ref" id="ref-5"><span class="rid">[5]</span><span><span class="t">SGLang 서버 옵션</span><br><span class="a">청크 크기, 요청 스케줄링과 P/D 전송 백엔드.</span><br><a class="u" href="https://docs.sglang.io/docs/advanced_features/server_arguments">원문 보기</a></span></div>
+    <div class="ref" id="ref-6"><span class="rid">[6]</span><span><span class="t">Fairness in Serving Large Language Models</span><br><span class="a">Sheng et al. · 2024 · VTC와 누적 서비스 비용 차이의 상한.</span><br><a class="u" href="https://arxiv.org/abs/2401.00588">원문 보기</a></span></div>
+    <div class="ref" id="ref-7"><span class="rid">[7]</span><span><span class="t">DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving</span><br><span class="a">Zhong et al. · OSDI 2024 · P/D 분리와 지연 SLO 기준 goodput.</span><br><a class="u" href="https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin">원문 보기</a></span></div>
+    <div class="ref" id="ref-8"><span class="rid">[8]</span><span><span class="t">Mooncake: Trading More Storage for Less Computation</span><br><span class="a">Qin et al. · FAST 2025 · P/D 분리와 분산 KV 스토어.</span><br><a class="u" href="https://www.usenix.org/conference/fast25/presentation/qin">원문 보기</a></span></div>
+    <div class="ref" id="ref-9"><span class="rid">[9]</span><span><span class="t">vLLM NixlConnector Usage Guide</span><br><span class="a">커넥터 역할, 전송 백엔드, KV 로드 실패 정책.</span><br><a class="u" href="https://docs.vllm.ai/en/v0.32.0/features/nixl_connector_usage/">원문 보기</a></span></div>
+    <div class="ref" id="ref-10"><span class="rid">[10]</span><span><span class="t">NVIDIA Dynamo KV-Aware Routing</span><br><span class="a">KV 이벤트와 캐시 적중·예상 부하를 반영한 라우팅.</span><br><a class="u" href="https://docs.nvidia.com/dynamo/knowledge-base/concepts/system-architecture/kv-aware-routing">원문 보기</a></span></div>
+    <div class="ref" id="ref-11"><span class="rid">[11]</span><span><span class="t">llm-d Request Scheduler</span><br><span class="a">Endpoint Picker의 프리필·디코드 프로필과 요청 흐름.</span><br><a class="u" href="https://llm-d.ai/docs/dev/architecture/core/router/epp/scheduling/">원문 보기</a></span></div>
+    <div class="ref" id="ref-12"><span class="rid">[12]</span><span><span class="t">vLLM V1: A Major Upgrade to vLLM’s Core Architecture</span><br><span class="a">vLLM 팀 · 2025-01 · V1 알파의 토큰 스케줄러와 V0 비교.</span><br><a class="u" href="https://vllm.ai/blog/2025-01-27-v1-alpha-release">원문 보기</a></span></div>
+    <div class="ref" id="ref-13"><span class="rid">[13]</span><span><span class="t">SGLang v0.4: Zero-Overhead Batch Scheduler, Cache-Aware Load Balancer, Faster Structured Outputs</span><br><span class="a">SGLang 팀 · 2024-12 · CPU·GPU 실행 겹치기와 캐시 인식 로드밸런서.</span><br><a class="u" href="https://www.lmsys.org/blog/2024-12-04-sglang-v0-4/">원문 보기</a></span></div>
+    <div class="ref" id="ref-14"><span class="rid">[14]</span><span><span class="t">TensorRT-LLM Deployment Guide</span><br><span class="a">In-flight batching, chunked prefill, 분리형 배포.</span><br><a class="u" href="https://nvidia.github.io/TensorRT-LLM/1.4.0rc2/deployment-guide/index.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-15"><span class="rid">[15]</span><span><span class="t">NVIDIA Dynamo High Level Architecture</span><br><span class="a">Dynamo v0.8.0 문서 · 무작위 라우팅 대비 KV 인식 라우팅 실험.</span><br><a class="u" href="https://docs.nvidia.com/dynamo/v-0-8-0/design-docs/overall-architecture#kv-aware-routing">원문 보기</a></span></div>
+    <div class="ref" id="ref-16"><span class="rid">[16]</span><span><span class="t">llm-d · CNCF 프로젝트 소개</span><br><span class="a">CNCF Sandbox 채택일과 프로젝트 범위.</span><br><a class="u" href="https://www.cncf.io/projects/llm-d/">원문 보기</a></span></div>
+    <div class="ref" id="ref-17"><span class="rid">[17]</span><span><span class="t">Production-Grade LLM Inference at Scale with KServe, llm-d, and vLLM</span><br><span class="a">캐시 인식 라우팅 적용 전후의 Tesla 운영 사례.</span><br><a class="u" href="https://llm-d.ai/blog/production-grade-llm-inference-at-scale-kserve-llm-d-vllm">원문 보기</a></span></div>
+    <div class="ref" id="ref-18"><span class="rid">[18]</span><span><span class="t">vllm bench serve CLI</span><br><span class="a">지연 백분위와 goodput 설정의 단위 및 지원 지표.</span><br><a class="u" href="https://docs.vllm.ai/en/latest/cli/bench/serve/">원문 보기</a></span></div>
+  </div>
+
+  <div class="footnav">
+    <a href="#app-a"><span class="dir">← 이전</span>부록 A 용어집</a>
+    <a class="next" href="#cover"><span class="dir">처음으로 →</span>표지로 돌아가기</a>
+  </div>
+</section>
+
+
+
+
+</div>
+</main>
+
+<script>
+function fitCanvas(canvas, height) {
+  const ratio = window.devicePixelRatio || 1;
+  const parent = canvas.parentElement;
+  const style = getComputedStyle(parent);
+  const width = Math.min(760, parent.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+  canvas.style.width = width + "px";
+  canvas.style.height = height + "px";
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  return {ctx, width};
+}
+
+function write(id, value) {
+  document.getElementById(id).textContent = value;
+}
+
+function bindSlider(inputId, outputId, draw) {
+  const input = document.getElementById(inputId);
+  input.addEventListener("input", () => {
+    write(outputId, Number(input.value).toLocaleString("ko-KR"));
+    draw();
+  });
+  return input;
+}
+
+const labelFont = '12px "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+
+(function () {
+  const canvas = document.getElementById("cb-canvas");
+  let seed = 7;
+  const batchInput = bindSlider("cb-bs", "cb-bv", draw);
+  const spreadInput = bindSlider("cb-ss", "cb-sv", draw);
+
+  function draw() {
+    const batch = Number(batchInput.value);
+    const spread = Number(spreadInput.value);
+    let randomState = seed * 131 + 7;
+    function nextLength() {
+      randomState = (randomState * 16807) % 2147483647;
+      const uniform = (randomState - 1) / 2147483646;
+      return Math.round(20 - Math.log1p(-uniform) * spread * 22);
+    }
+
+    const lengths = Array.from({length: batch}, nextLength);
+    const horizon = Math.max(...lengths);
+    const wasted = lengths.reduce((sum, length) => sum + horizon - length, 0);
+    const rowHeight = Math.min(14, Math.max(4, Math.floor(128 / batch)));
+    const panelHeight = batch * rowHeight + 28;
+    const {ctx, width} = fitCanvas(canvas, panelHeight * 2 + 27);
+    const scale = (width - 16) / horizon;
+    const colors = ["#2563eb", "#059669", "#d97706", "#7c3aed"];
+
+    function block(start, end, y, color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(8 + start * scale, y, (end - start) * scale, rowHeight - 1);
+    }
+
+    ctx.font = labelFont;
+    ctx.fillStyle = "#26262a";
+    ctx.fillText("Static · 고정 배치 (" + horizon + "스텝)", 8, 16);
+    lengths.forEach((length, slot) => {
+      const y = 24 + slot * rowHeight;
+      block(0, length, y, colors[0]);
+      block(length, horizon, y, "#cbd2dc");
+    });
+
+    ctx.fillStyle = "#26262a";
+    ctx.fillText("Continuous · 빈 슬롯 즉시 재사용", 8, panelHeight + 16);
+    let completed = 0;
+    lengths.forEach((firstLength, slot) => {
+      const y = panelHeight + 24 + slot * rowHeight;
+      let start = 0;
+      let length = firstLength;
+      let color = 0;
+      while (start < horizon) {
+        const end = start + length;
+        block(start, Math.min(end, horizon), y, colors[color % colors.length]);
+        if (end <= horizon) completed++;
+        start = end;
+        color++;
+        if (start < horizon) length = nextLength();
+      }
+    });
+
+    ctx.fillStyle = "#565c63";
+    ctx.fillText("가로축은 시간 · 각 행은 슬롯 하나", 8, panelHeight * 2 + 13);
+    write("cb-static", wasted.toLocaleString("ko-KR") + " 슬롯 스텝");
+    write("cb-cont", "0 슬롯 스텝");
+    write("cb-speedup", batch + " → " + completed);
+  }
+
+  document.getElementById("cb-run").addEventListener("click", () => {
+    seed++;
+    draw();
+  });
+  window.addEventListener("resize", draw);
+  draw();
+})();
+
+(function () {
+  const canvas = document.getElementById("pf-canvas");
+  const promptInput = bindSlider("pfp-ps", "pfp-pv", draw);
+  const budgetInput = bindSlider("pfp-cs", "pfp-cv", draw);
+  const decodeInput = bindSlider("pfp-bs", "pfp-bv", draw);
+  const number = new Intl.NumberFormat("ko-KR", {maximumFractionDigits: 2});
+
+  function draw() {
+    const promptTokens = Number(promptInput.value);
+    const decodeTokens = Number(decodeInput.value);
+    const chunkLimit = Number(budgetInput.value) - decodeTokens;
+    const decodeTime = decodeTokens > 0 ? 1 : 0;
+    const prefillTime = promptTokens / 64;
+    const chunkCount = Math.ceil(promptTokens / chunkLimit);
+    const chunkedTtft = prefillTime + (chunkCount - 1) * decodeTime;
+    const maxChunkTime = Math.min(promptTokens, chunkLimit) / 64;
+    const totalTime = chunkedTtft + decodeTime;
+
+    const {ctx, width} = fitCanvas(canvas, 192);
+    const scale = (width - 22) / totalTime;
+    function block(y, start, duration, color) {
+      if (duration === 0) return;
+      ctx.fillStyle = color;
+      ctx.fillRect(8 + start * scale, y, duration * scale, 23);
+    }
+    function firstToken(y, time) {
+      const x = 8 + time * scale;
+      ctx.fillStyle = "#047857";
+      ctx.fillRect(x - 1, y - 5, 2, 33);
+      ctx.beginPath();
+      ctx.arc(x, y - 5, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.font = labelFont;
+    ctx.fillStyle = "#26262a";
+    ctx.fillText("Off · 프리필 한 번에 처리", 8, 18);
+    block(29, 0, prefillTime, "#dc2626");
+    block(29, prefillTime, decodeTime, "#2563eb");
+    firstToken(29, prefillTime);
+
+    ctx.fillStyle = "#26262a";
+    ctx.fillText("On · 프리필을 청크로 분할", 8, 93);
+    let elapsed = 0;
+    let remaining = promptTokens;
+    while (remaining > 0) {
+      const chunkTokens = Math.min(chunkLimit, remaining);
+      const duration = chunkTokens / 64;
+      block(104, elapsed, duration, "#d97706");
+      elapsed += duration;
+      block(104, elapsed, decodeTime, "#2563eb");
+      elapsed += decodeTime;
+      remaining -= chunkTokens;
+    }
+    firstToken(104, chunkedTtft);
+
+    ctx.fillStyle = "#565c63";
+    ctx.fillText("빨강·주황: 프리필 · 파랑: 디코드", 8, 155);
+    ctx.fillText("초록 표시: 새 요청의 첫 토큰", 8, 174);
+    function steps(time) {
+      return number.format(time) + " 스텝";
+    }
+    write("pfp-off-ttft", steps(prefillTime));
+    write("pfp-off-itl", decodeTime ? steps(prefillTime + decodeTime) : "해당 없음");
+    write("pfp-on-ttft", steps(chunkedTtft));
+    write("pfp-on-itl", decodeTime ? steps(maxChunkTime + decodeTime) : "해당 없음");
+    write("pfp-verdict", number.format(chunkLimit) + " 토큰 · " + chunkCount + "개");
+  }
+
+  window.addEventListener("resize", draw);
+  draw();
+})();
+
+const sidebar = document.getElementById("sidebar");
+const menuButton = document.getElementById("menu-btn");
+const progress = document.getElementById("progress");
+const topLink = document.getElementById("top-btn");
+const navLinks = [...document.querySelectorAll("#toc a")];
+const chapters = navLinks.map(link => document.querySelector(link.getAttribute("href")));
+function showMenu(open) {
+  sidebar.classList.toggle("open", open);
+  menuButton.setAttribute("aria-expanded", String(open));
+}
+menuButton.addEventListener("click", () => showMenu(!sidebar.classList.contains("open")));
+navLinks.forEach(link => link.addEventListener("click", () => {
+  showMenu(false);
+  if (menuButton.getClientRects().length > 0) {
+    document.querySelector(link.getAttribute("href")).focus({preventScroll: true});
+  }
+}));
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && sidebar.classList.contains("open")) {
+    showMenu(false);
+    menuButton.focus();
+  }
+});
+
+function updateReadingPosition() {
+  const distance = document.documentElement.scrollHeight - window.innerHeight;
+  progress.style.width = (distance > 0 ? window.scrollY / distance * 100 : 0) + "%";
+  topLink.hidden = window.scrollY < window.innerHeight;
+  let current = 0;
+  chapters.forEach((chapter, index) => {
+    if (chapter.getBoundingClientRect().top <= 140) current = index;
+  });
+  navLinks.forEach((link, index) => {
+    const active = index === current;
+    link.classList.toggle("active", active);
+    if (active) link.setAttribute("aria-current", "location");
+    else link.removeAttribute("aria-current");
+  });
+}
+window.addEventListener("scroll", updateReadingPosition, {passive: true});
+window.addEventListener("resize", updateReadingPosition);
+updateReadingPosition();
+</script>
+</body>
+</html>

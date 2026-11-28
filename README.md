@@ -36,6 +36,11 @@ RTN의 한계, GPTQ(오차 보상)·AWQ(활성 인식), 아웃라이어 전쟁(L
 FP8·MXFP4·NVFP4 포맷, QAT·BitNet 1.58비트, 커널·서빙 실전(Marlin·GGUF·QLoRA)까지.
 인터랙티브 3종(양자화 시뮬레이터·메모리 계산기·배치별 가속 데모). 자세한 소개: [4-quantization/README.md](4-quantization/README.md)
 
+### 시리즈 5권 · [서빙 시스템 심화](5-serving/serving-book.html)
+여러 요청이 GPU를 나눠 쓰는 법을 다룹니다. Continuous batching(Orca)과 chunked prefill(Sarathi-Serve)부터
+선점·공정성, P/D 분리의 용량 산정과 KV 인식 라우팅(llm-d·Dynamo), 지연 목표에 맞춘 goodput 측정까지.
+인터랙티브 2종(continuous batching 타임라인·chunked prefill 시뮬레이터). 자세한 소개: [5-serving/README.md](5-serving/README.md)
+
 ---
 
 ## 📁 저장소 구조
@@ -55,6 +60,9 @@ learn-llm/
 ├── 4-quantization/
 │   ├── quantization-book.html           # 시리즈 4권 본책
 │   └── README.md                        # 4권 소개·구성
+├── 5-serving/
+│   ├── serving-book.html                # 시리즈 5권 본책
+│   └── README.md                        # 5권 소개·구성
 └── README.md                            # 이 파일 (저장소 인덱스)
 ```
 
@@ -69,13 +77,14 @@ learn-llm/
   → 3권 7~9장 (P/D 분리·실전·정리) ↔ 1권 8~9장 (최신 동향·실전)
   → 4권 1~7장 (양자화 원리·방법론·포맷) — 3권 5장(KV 양자화)을 읽었다면 대비가 완성
   → 4권 8~9장 (커널·서빙 실전·정리)
+  → 5권 전체 (continuous batching·chunked prefill·P/D 스케줄링) — 3권 7장의 시스템 관점 확장
 ```
 
-네 책은 서로 링크로 연결되어 있습니다 — 1권 6.3절(DSpark·DFly2)은 2권 7장의 채택 지도와,
+다섯 책은 서로 링크로 연결되어 있습니다 — 1권 6.3절(DSpark·DFly2)은 2권 7장의 채택 지도와,
 2권 9장(Inkling의 DSpark 내장)은 1권의 DSpark 해설과, 3권 5장(양자화×투기 디코딩)은 1권의
-검증·수용률 이론과, 4권(가중치 양자화)은 3권 5장(KV 양자화)의 구별·보완 관계와 맞물립니다.
+검증·수용률 이론과, 4권의 가중치 양자화는 3권 5장의 KV 양자화와 연결됩니다.
+5권 4장은 3권 7장의 P/D 분리를 풀 규모 산정과 요청 배정으로 이어갑니다.
 
 ## 🔭 향후 주제 (예정)
 
-- 서빙 시스템 심화 (continuous batching·chunked prefill — 3권 7장에서 다룬 P/D 분리의 확장)
 - 추론 모델은 어떻게 만들어지나 (RL·GRPO·test-time compute)
