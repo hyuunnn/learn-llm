@@ -874,8 +874,8 @@ canvas{display:block;max-width:100%}
     조금씩 다르므로 공식 문서(<a class="cite" href="#ref-20">[20]</a>) 기준으로 확인하는 습관이 필요합니다:
   </p>
   <ul>
-    <li><strong>OpenAI.</strong> 지원 모델에서 프롬프트 캐싱이 자동 적용됩니다. 반복되는 지시문을 앞에 두고 <code>usage</code>의 캐시 토큰으로 적중 여부를 확인합니다.</li>
-    <li><strong>Anthropic.</strong> <code>cache_control</code>로 캐시 구간을 지정할 수 있습니다. 캐시 생성과 읽기 토큰에 별도 요율이 적용됩니다.</li>
+    <li><strong>OpenAI.</strong> 지원 모델에서 프롬프트 캐싱이 자동 적용됩니다. 반복되는 지시문을 앞에 두고 <code>usage</code>의 <code>cached_tokens</code>로 적중 여부를 확인합니다. GPT-5.6 이전 모델에서는 같은 접두어를 쓰는 요청에 동일한 <code>prompt_cache_key</code>를 지정하면 캐시 라우팅에 도움이 됩니다. GPT-5.6부터는 라우팅이 자동으로 최적화되고 이 키는 고객·워크스페이스별 캐시 사용량을 구분하는 데 쓸 수 있습니다.</li>
+    <li><strong>Anthropic.</strong> <code>cache_control</code>로 캐시 구간을 지정할 수 있습니다. 캐시 쓰기와 읽기의 요율이 다릅니다. 예를 들어 Claude Sonnet 4.6의 5분 캐시는 같은 입력 토큰 기준 쓰기 1.25배, 읽기 0.1배입니다. 접두어를 한 번 기록하고 만료 전에 한 번 더 읽으면 그 접두어의 입력 비용은 캐시 없이 두 번 처리할 때의 2에서 1.35로 줄어듭니다.</li>
     <li><strong>DeepSeek.</strong> 컨텍스트 캐싱이 자동 적용되며 캐시 히트·미스 토큰이 별도로 집계됩니다.</li>
   </ul>
   <div class="co warn">
@@ -956,7 +956,7 @@ canvas{display:block;max-width:100%}
     <li><strong>✓ 일반적으로 안전:</strong> 추론형 모델 Qwen3-30B-A3B-Thinking은 최대 1~2점 하락(GPQA 회복률 97%가 최저), 장컨텍스트 검색 Llama-3.3-70B MRCR 97~98% 회복.</li>
     <li><strong>✗ 발견된 실패 사례:</strong> Hopper FA3 경로에서 FP32 누적 정밀도 손실로 128K 검색 과제가 <strong>91% → 13%</strong>로 붕괴 — 2단계 누적 수정으로 89% 복원. "같은 FP8이라도 구현 경로에 따라 다르다"는 교훈.</li>
     <li><strong>성능:</strong> Llama-3.1-8B 단일 요청 ITL 기울기가 BF16의 <strong>54%</strong>로 완화 — <strong>손익분기 ~7K 토큰</strong>(그 이상 길수록 FP8이 유리). 동시성 8에서 출력 스루풋 +14.9%.</li>
-    <li><strong>적용.</strong> 위 손익분기점은 해당 모델과 커널의 측정값입니다. 지원 경로에서 대표 입력으로 FP8 스케일을 캘리브레이션할 수 있습니다. BF16 기준선과 실제 문맥 분포에서 품질, KV 용량, TTFT·ITL을 비교합니다. <a class="cite" href="#ref-18">[18]</a></li>
+    <li><strong>적용.</strong> 위 손익분기점은 해당 모델과 커널의 측정값입니다. 지원 경로에서 대표 입력으로 FP8 스케일을 캘리브레이션할 수 있습니다. 슬라이딩 윈도 층에서 품질이 떨어진다면 vLLM의 <code>--kv-cache-dtype-skip-layers sliding_window</code>로 해당 층을 모델 기본 정밀도로 유지할 수 있습니다. 실제 입력에서 BF16 기준선과 품질, KV 용량, TTFT·ITL을 비교합니다. <a class="cite" href="#ref-18">[18]</a></li>
   </ul>
 
   <h2><span class="secno">5.4</span>FP4 — 모델 설계와 결합된 프론티어 단계</h2>
@@ -1135,7 +1135,8 @@ canvas{display:block;max-width:100%}
       네트워크 대역폭이 190 GB/s인 예에서도 40 GiB를 통째로 전송하려면 대역폭만으로 약 0.23초가 필요합니다.
       실제 전송량과 지연은 분할, 압축, 중첩 실행에 따라 달라집니다. <a class="cite" href="#ref-12">[12]</a></li>
     <li><strong>LMCache.</strong> GPU 밖에 KV를 보관해 재사용 범위를 넓힙니다. CacheGen은 KV를 압축해 전송량을 줄이고,
-      CacheBlend는 앞에 다른 문맥이 붙은 조각을 재사용할 때 일부 KV를 다시 계산합니다.
+      CacheBlend는 앞에 다른 문맥이 붙은 조각을 재사용할 때 일부 KV를 다시 계산합니다. 논문의 공개 모델 3종·데이터셋 4종 평가에서는
+      전체 KV 재계산 대비 TTFT가 기준의 약 30~45%로 줄고, 처리량은 2.8~5배였으며, 평가에서 생성 품질 저하는 관찰되지 않았습니다.
       <a class="cite" href="#ref-14">[14]</a><a class="cite" href="#ref-22">[22]</a><a class="cite" href="#ref-23">[23]</a></li>
     <li><strong>히트 기반 라우팅:</strong> 새 요청의 접두어를 해시·트리로 조회해 <strong>캐시가 있는 인스턴스로 요청을 보내는</strong> 스케줄링(4.2절의 라우팅 문제를 클러스터 규모로 확장).</li>
     <li><strong>재사용 비용.</strong> 캐시에서 읽어오는 비용과 프리필을 다시 하는 비용을 비교합니다.
@@ -1430,7 +1431,7 @@ vllm serve meta-llama/Llama-3.1-8B-Instruct \
     <div class="ref" id="ref-20"><span class="rid">[20]</span><span><span class="t">API prompt caching 공식 문서 (OpenAI · Anthropic · DeepSeek)</span><br><span class="a">모델별 최소 토큰 수, 만료 시간과 요율은 공식 문서를 참고합니다.</span><br><a href="https://developers.openai.com/api/docs/guides/prompt-caching">OpenAI</a> · <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Anthropic</a> · <a href="https://api-docs.deepseek.com/guides/kv_cache/">DeepSeek</a></span></div>
     <div class="ref" id="ref-21"><span class="rid">[21]</span><span><span class="t">GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints</span><br><span class="a">Ainslie et al. — EMNLP 2023 Findings(시리즈 2권 4.2절 연결 · uptrain ~5%).</span><br><a class="u" href="https://arxiv.org/abs/2305.13245">https://arxiv.org/abs/2305.13245</a></span></div>
     <div class="ref" id="ref-22"><span class="rid">[22]</span><span><span class="t">CacheGen: KV Cache Compression and Streaming for Fast Large Language Model Serving</span><br><span class="a">SIGCOMM 2024 · KV를 전송용 비트스트림으로 압축(크기 3.5~4.3×, 지연 3.2~3.7× 감소).</span><br><a class="u" href="https://arxiv.org/abs/2310.07240">https://arxiv.org/abs/2310.07240</a></span></div>
-    <div class="ref" id="ref-23"><span class="rid">[23]</span><span><span class="t">CacheBlend: RAG 청크 등 비접두어 KV 재사용</span><br><span class="a">2024 · 소수 토큰 선택 재계산으로 cross-attention 결손 보정 — TTFT 2.2~3.3× 감소·스루풋 2.8~5×·품질 무손실.</span><br><a class="u" href="https://arxiv.org/abs/2405.16444">https://arxiv.org/abs/2405.16444</a></span></div>
+    <div class="ref" id="ref-23"><span class="rid">[23]</span><span><span class="t">CacheBlend: RAG 청크 등 비접두어 KV 재사용</span><br><span class="a">2024 · 재사용하는 KV 중 일부 토큰만 다시 계산해 문맥이 바뀐 영향을 보정합니다. 전체 재계산 대비 실측은 7.2절에서 비교합니다.</span><br><a class="u" href="https://arxiv.org/abs/2405.16444">https://arxiv.org/abs/2405.16444</a></span></div>
     <div class="ref" id="ref-24"><span class="rid">[24]</span><span><span class="t">NVIDIA NIM 벤치마크 지표 정의 (TTFT·ITL/TPOT)</span><br><span class="a">공식 지표 정의 문서.</span><br><a class="u" href="https://docs.nvidia.com/nim/benchmarking/llm/metrics">https://docs.nvidia.com/nim/benchmarking/llm/metrics</a></span></div>
     <div class="ref" id="ref-25"><span class="rid">[25]</span><span><span class="t">KVQuant: Towards 10 Million Context Length with 4-bit KV Cache</span><br><span class="a">Hooper et al. — NeurIPS 2024 · 캘리브레이션 기반·pre-RoPE 양자화·비균일 데이터타입.</span><br><a class="u" href="https://arxiv.org/abs/2401.18079">https://arxiv.org/abs/2401.18079</a></span></div>
     <div class="ref" id="ref-26"><span class="rid">[26]</span><span><span class="t">Massive Activations in Large Language Models</span><br><span class="a">Sun et al. — COLM 2024 · attention sink의 수치적 실체(최대 100,000× 활성).</span><br><a class="u" href="https://arxiv.org/abs/2402.17762">https://arxiv.org/abs/2402.17762</a></span></div>

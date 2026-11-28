@@ -260,7 +260,7 @@ canvas{display:block;max-width:100%}
     "어떤 모델이 어떤 구조를 채택했고, 왜 그렇게 바뀌었나"를 한눈에 정리합니다.
   </p>
   <div class="cover-meta">
-    버전 1.1 · 2026년 11월 · 단일 HTML 파일 (그림 9종, 인터랙티브 4종, 참고문헌 65건)<br>
+    버전 1.1 · 2026년 11월 · 단일 HTML 파일 (그림 9종, 인터랙티브 4종, 참고문헌 66건)<br>
     시리즈 2권 — 1권 «투기적 디코딩 완전 정복»과 이어집니다
   </div>
   <div class="cover-toc">
@@ -1253,7 +1253,7 @@ canvas{display:block;max-width:100%}
       <tr><td>Llama 4</td><td>2025-04</td><td>RMSNorm</td><td><strong>iRoPE</strong>(interleaved)</td><td>GQA</td><td><strong>MoE 전 전환</strong></td><td>모델 전체 MoE · 초장기 컨텍스트 지향</td></tr>
       <tr><td><strong>Kimi Linear</strong></td><td>2025-10</td><td>RMSNorm</td><td>RoPE</td><td><strong>KDA(델타넷) : MLA = 3:1</strong></td><td>MoE (48B-A3B)</td><td>KV 캐시 대폭 절감 · 1M 지향</td></tr>
       <tr><td>MiniMax-M2 <a class="cite" href="#ref-64">[64]</a></td><td>2025-10</td><td>RMSNorm + QK-norm</td><td>RoPE (부분)</td><td><strong>풀 GQA</strong></td><td>MoE (230B/10B)</td><td><strong>MTP 없음 — 예외 사례</strong></td></tr>
-      <tr><td><strong>GLM-5</strong> <a class="cite" href="#ref-65">[65]</a></td><td>2026-02</td><td>RMSNorm</td><td>RoPE</td><td><strong>MLA + DSA(네이티브 스파스)</strong></td><td>MoE (256/8)</td><td>744B/40B · DSA 채택</td></tr>
+      <tr><td><strong>GLM-5</strong> <a class="cite" href="#ref-65">[65]</a></td><td>2026-02</td><td>RMSNorm</td><td>RoPE</td><td><strong>MLA + DSA(네이티브 스파스)</strong></td><td>MoE (256/8)</td><td>744B/40B · 설정상 최대 202,752토큰</td></tr>
       <tr><td><strong>Inkling 2 Mini</strong> <a class="cite" href="#ref-33">[33]</a></td><td>2026-11</td><td>RMSNorm</td><td>학습형 상대 위치 로짓</td><td><strong>SWA 5 : 풀 1 교차</strong> + <strong>중간 12층 ×3 루프</strong></td><td>MoE (128/8)</td><td><strong>DSpark 드래프터 내장</strong> · 26.4B/3.4B · 1M</td></tr>
     </tbody>
   </table></div>
@@ -1375,7 +1375,8 @@ canvas{display:block;max-width:100%}
       <tr><td>2023</td><td>Llama 2</td><td class="num">4K</td><td>RoPE · 모델의 학습 문맥 길이</td></tr>
       <tr><td>2023</td><td>GPT-4 Turbo · Claude 2</td><td class="num">128K · 100K</td><td>공개 서비스의 지원 길이 예시</td></tr>
       <tr><td>2024</td><td>Gemini 1.5</td><td class="num">1M</td><td>공개 서비스의 지원 길이 예시</td></tr>
-      <tr><td>2025</td><td><strong>MiniMax-01</strong></td><td class="num"><strong>4M</strong></td><td><strong>선형 어텐션</strong> — n²·KV 문제를 구조로 제거</td></tr>
+      <tr><td>2025-01</td><td><strong>MiniMax-Text-01</strong> <a class="cite" href="#ref-37">[37]</a></td><td class="num"><strong>1M 학습 · 4M 추론 외삽</strong></td><td>선형 어텐션과 소프트맥스 어텐션을 교차 배치</td></tr>
+      <tr><td>2025-01</td><td><strong>Qwen2.5-1M</strong> <a class="cite" href="#ref-66">[66]</a></td><td class="num"><strong>1M</strong></td><td>공개 7B·14B 체크포인트에 Dual Chunk Attention으로 길이를 외삽하고, 추론 엔진의 희소 어텐션으로 프리필을 가속</td></tr>
       <tr><td>2026</td><td>V4.1-Flash · HY4 계열</td><td class="num">수백K~M (희소)</td><td>네이티브 스파스 — 훈련부터 희소</td></tr>
     </tbody>
   </table></div>
@@ -1384,7 +1385,8 @@ canvas{display:block;max-width:100%}
   <div class="co tip">
     <div class="co-title">🛠 서빙 관점 — 하이브리드·MoE가 바꾸는 것</div>
     <p>
-      하이브리드(SSM/선형) 모델은 <strong>KV 캐시가 길이에 무관</strong>해져 같은 HBM에서 배치를 크게 키울 수 있습니다
+      하이브리드 모델의 <strong>SSM·선형 층은 길이와 무관한 고정 크기 상태</strong>를 유지합니다.
+      전역 어텐션 층의 KV 캐시는 문맥에 따라 늘어나지만, 이런 층의 비율을 줄이면 같은 HBM에서 배치를 키울 여지가 생깁니다
       (vLLM이 하이브리드를 일급 지원 — Bamba ~2.5×, Kimi Linear 1M 디코드 6×, Qwen3-Next &gt;10×).
       대신 새 비용이 생깁니다 — <strong>상태 롤백</strong>: 투기적 디코딩에서 드래프트 토큰이 거절되면
       선형 층의 순환 상태를 복원해야 하고(시리즈 1권과 연결!), MoE는 all-to-all 통신·전문가 배치(EP)가
@@ -1757,7 +1759,8 @@ canvas{display:block;max-width:100%}
     <div class="ref" id="ref-62"><span class="rid">[62]</span><span><span class="t">OLMo 2 7B 설정</span><br><span class="a">Ai2 · Q 헤드와 KV 헤드가 각각 32개입니다.</span><br><a class="u" href="https://huggingface.co/allenai/OLMo-2-1124-7B/blob/main/config.json">원문 보기</a></span></div>
     <div class="ref" id="ref-63"><span class="rid">[63]</span><span><span class="t">Kimi K2 Base</span><br><span class="a">Moonshot AI · MLA, MoE와 컨텍스트 길이.</span><br><a class="u" href="https://huggingface.co/moonshotai/Kimi-K2-Base">원문 보기</a></span></div>
     <div class="ref" id="ref-64"><span class="rid">[64]</span><span><span class="t">MiniMax-M2</span><br><span class="a">MiniMax · 모델 카드와 배포 정보.</span><br><a class="u" href="https://huggingface.co/MiniMaxAI/MiniMax-M2">원문 보기</a></span></div>
-    <div class="ref" id="ref-65"><span class="rid">[65]</span><span><span class="t">GLM-5</span><br><span class="a">Z.ai · DSA와 모델 규모.</span><br><a class="u" href="https://huggingface.co/zai-org/GLM-5">원문 보기</a></span></div>
+    <div class="ref" id="ref-65"><span class="rid">[65]</span><span><span class="t">GLM-5</span><br><span class="a">Z.ai · DSA, 모델 규모와 문맥 길이 설정.</span><br><a class="u" href="https://huggingface.co/zai-org/GLM-5">모델 카드</a> · <a class="u" href="https://huggingface.co/zai-org/GLM-5/blob/main/config.json">모델 설정</a></span></div>
+    <div class="ref" id="ref-66"><span class="rid">[66]</span><span><span class="t">Qwen2.5-1M: Deploy Your Own Qwen with Context Length up to 1M Tokens</span><br><span class="a">Qwen Team · 2025-01 · 7B·14B 공개 체크포인트, 길이 외삽과 희소 프리필.</span><br><a class="u" href="https://qwenlm.github.io/blog/qwen2.5-1m/">공식 발표와 기술 설명</a></span></div>
   </div>
 
   <div class="footnav">
