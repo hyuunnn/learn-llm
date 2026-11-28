@@ -196,6 +196,7 @@ canvas{display:block;max-width:100%}
 @media(max-width:760px){.two-col{grid-template-columns:1fr}}
 
 @media(max-width:1080px){
+  html{scroll-padding-top:54px}
   #sidebar{transform:translateX(-100%);transition:transform .25s;box-shadow:0 0 40px rgba(0,0,0,.15)}
   #sidebar.open{transform:none}
   #menu-btn{display:block}
@@ -257,7 +258,7 @@ canvas{display:block;max-width:100%}
     "어떤 모델이 어떤 구조를 채택했고, 왜 그렇게 바뀌었나"를 한눈에 정리합니다.
   </p>
   <div class="cover-meta">
-    버전 1.1 · 2026년 11월 · 단일 HTML 파일 (그림 9종, 인터랙티브 4종, 참고문헌 58건)<br>
+    버전 1.1 · 2026년 11월 · 단일 HTML 파일 (그림 9종, 인터랙티브 4종, 참고문헌 60건)<br>
     시리즈 2권 — 1권 «투기적 디코딩 완전 정복»과 이어집니다
   </div>
   <div class="cover-toc">
@@ -1484,21 +1485,41 @@ canvas{display:block;max-width:100%}
       <text x="44" y="228">· 총 24개 저장 층(4블록×6) · MoE 128 전문가 / 8 활성 · 총 26.4B / 활성 3.4B(루프 포함 유효 ~5.4B)</text>
       <text x="44" y="250">· 어텐션: 블록당 SWA(창 1,024) 5개 + 풀 어텐션 1개 · 24Q/8KV · 컨텍스트 1M · 멀티모달</text>
       <text x="44" y="272">· Attention Residuals: 각 층이 이전 블록 출력들을 자기 비율로 혼합(Kimi 논문 기반 <a class="cite" href="#ref-48">[48]</a>, 단일 누적 합 대신)</text>
-      <text x="44" y="294">· 가변 루프(varloop) 학습 1~5패스(주로 3) · <tspan font-weight="700" fill="#4f46e5">체크포인트에 DSpark 3층 드래프터 내장</tspan> — 추측 디코딩 기본 지원(시리즈 1권 6.3절!)</text>
+      <text x="44" y="294">· 공개 Mini는 3패스 · 별도 연구용 모델은 1~5패스로 학습 · <tspan font-weight="700" fill="#4f46e5">DSpark 3층 드래프터 내장</tspan> (시리즈 1권 6.3절)</text>
     </g>
   </svg>
-  <figcaption><b>그림 9-1.</b> Inkling-2-Mini의 루프 구조 (공식 공개 정보 기준 <a class="cite" href="#ref-33">[33]</a>). "저장된 층"과 "적용된 층"이 분리된 것이 핵심 — 파일 크기는 24층인데 연산 깊이는 루프 수로 자유롭게 조절됩니다.</figcaption>
+  <figcaption><b>그림 9-1.</b> Inkling-2-Mini는 가중치 24층을 저장하고 중간 12층을 세 번 실행해 토큰당 48번의 층 연산을 합니다. <a class="cite" href="#ref-33">[33]</a></figcaption>
   </figure>
 
   <h2><span class="secno">9.3</span>루프의 경제학 — 무엇을 사고 무엇을 잃나</h2>
   <p>
-    루프를 늘리면 <strong>토큰당 지연과 KV 캐시가 늘어납니다</strong>(Recurrent 12층의 K/V가 루프마다 새로
-    생성). 대신 <strong>Thinking Machines의 공식 대조 실험</strong>에서 루프의 효과가 확인됐습니다 —
-    루프 없는 쌍둥이 모델 대비 학습 컴퓨트 +7.5%를 들여 <strong>컴퓨트 효율 50% 이상 우위</strong>,
-    28개 평가 중 27개에서 중간층 루프가 우세(등가 환산 이득 1.51~1.91×). 토큰 효율(GPQA Diamond 공식 수치)은
-    <strong>루프 1: 3,703 토큰 → 3: 1,731 → 5: 1,661</strong>로 압축되며, 불확실성 신호("wait" 등)는
-    9.7→3.6으로 감소 — <em>어텐션 안에서 생각하고, 언어로는 결론만 출력하는</em> 구조적 증거입니다.
-    검색류 정확도는 학습 상한(5)을 넘긴 10 루프까지 상승. 아래 시뮬레이터로 "루프가 이득인 조건"을 찾아보세요.
+    같은 코어를 반복하면 <strong>저장하는 가중치 수는 그대로이고, 토큰당 층 연산은 늘어납니다.</strong>
+    KV 비용은 설계마다 다릅니다. Inkling-2-Mini는 각 층 적용에서 별도의 KV를 보관합니다.
+    GLM-5.4는 두 번째 패스에서 첫 패스의 장거리 KV와 희소 어텐션 인덱스를 재사용하고, 자체 KV는 짧은
+    슬라이딩 윈도만 보관합니다. <a class="cite" href="#ref-59">[59]</a><a class="cite" href="#ref-60">[60]</a>
+  </p>
+  <p>
+    Thinking Machines Lab의 <strong>가변 루프 연구 모델</strong>은 모든 패스 설정에서 맞힌 GPQA Diamond 문항에
+    1·3·5패스 기준 각각 평균 3,703·1,731·1,661개의 추론 토큰을 썼습니다. N-Hop Lookup 과제에서는
+    학습 범위(1~5패스)를 넘겨 10패스까지 성능이 올랐습니다. 전체 지연은 토큰당 비용과 실제로 생성한 토큰 수를
+    함께 봐야 판단할 수 있습니다. <a class="cite" href="#ref-33">[33]</a>
+  </p>
+
+  <h3 id="loop-experiments">작은 모델로 본 루프의 효과</h3>
+  <p>
+    David Louapre는 순서를 섞은 화살표 목록에서 질의 노드가 속한 사슬의 끝을 찾는 모델을 학습했습니다.
+    예를 들어 입력이 <code>B→C, X→Y, A→B</code>라면 <code>A</code>에서 출발한 답은 <code>C</code>입니다.
+    반복형 모델은 약 63만 파라미터를 유지하면서 적용 층을 3개에서 6개로 늘렸을 때, 90% 이상 정확도로 풀 수 있는
+    연속 구간이 7홉에서 실험 상한인 48홉까지 늘었습니다. 반면 무작위 사실 100만 개를 외우는 실험에서는 약 83만
+    파라미터 모델의 적용 층을 4개에서 10개로 늘려도 암기량이 약 30만 개에 머물렀고, 200만 파라미터를
+    사용한 모델은 약 66만 개를 기억했습니다. <a class="cite" href="#ref-59">[59]</a>
+  </p>
+  <p>
+    별도 실험에서는 최대 16홉, 1~6패스로 학습한 모델이 한 실험에서 7패스로 38홉까지 풀었습니다.
+    그보다 반복을 늘리자 성능은 정체하거나 떨어졌습니다. 중간 출력을 읽은 한 실험에서는 예측이 사슬을
+    따라 8홉, 16홉 지점으로 이동했고, 다른 학습 실행에서는 그 이동 폭이 일정하지 않았습니다.
+    이 결과는 작은 합성 과제에서 관찰한 것이며, 원문 그래프에서 학습 실행별 결과를 비교할 수 있습니다.
+    <a class="cite" href="#ref-59">[59]</a>
   </p>
 
   <div class="widget">
@@ -1507,10 +1528,10 @@ canvas{display:block;max-width:100%}
       <div class="w-controls">
         <span>루프 수 L <output id="loop-l">3</output></span>
         <input type="range" id="loop-ls" min="1" max="5" value="3">
-        <span>루프당 출력 토큰 절감율 <output id="loop-r">0.82</output></span>
+        <span>패스를 한 번 더 돌렸을 때 남는 토큰 비율 <output id="loop-r">0.82</output></span>
         <input type="range" id="loop-rs" min="0.7" max="1" step="0.01" value="0.82">
         <span>기준 작업 토큰(L=1) <output id="loop-t">3703</output></span>
-        <input type="range" id="loop-ts" min="500" max="6000" step="100" value="3703">
+        <input type="range" id="loop-ts" min="500" max="6000" value="3703">
       </div>
       <canvas id="loop-canvas" width="760" height="260" data-h="260"></canvas>
       <div class="w-note" id="loop-note"></div>
@@ -1518,15 +1539,12 @@ canvas{display:block;max-width:100%}
   </div>
 
   <div class="co warn">
-    <div class="co-title">⚠️ 정직한 트레이드오프 — 루프는 '공짜 깊이'가 아니다</div>
+    <div class="co-title">루프 비용을 비교하는 기준</div>
     <p>
-      데모가 보여주듯, 토큰이 그만큼 줄어들지 않으면 루프는 <strong>오히려 느립니다</strong>(지연이 (L+1)/2배로 증가).
-      루프가 사는 것은 <em>정확도</em>입니다 — "같은 정답 품질 기준"으로 비교해야 이득이고, 어려운 문제일수록
-      이득 구간이 넓어집니다(쉬운 문제는 루프를 줄이는 적응형이 필수 — varloop가 그 이유). 또
-      <strong>KV 캐시가 루프마다 증가</strong>(Recurrent 층의 K/V 재생성)하고, 잠재 추론은 모니터링이 어렵다는
-      실무 단점도 있습니다. 채널톡 기술블로그의 독립 벤치마크 분석<a class="cite" href="#ref-34">[34]</a>는
-      이 구조가 Qwen3.8-27B급 대비 약 2.8배 적은 연산으로 동급 품질을 냈다고 평가했지만, 수치는 공식 재검증이
-      이어지고 있다는 점을 감안해야 합니다.
+      데모는 1패스 비용의 절반이 반복 코어에 든다고 가정해 토큰당 비용을 <strong>(L+1)/2배</strong>로
+      계산합니다. 실제 모델을 비교할 때는 같은 정답 품질에서 전체 지연과 KV 캐시 사용량을 측정합니다.
+      출력이 짧아질 경우 토큰 절감이 추가 패스 비용을 상쇄할 수도 있습니다.
+      Inkling과 다른 모델을 작업별로 비교한 예는 채널톡 분석을 참고하세요. <a class="cite" href="#ref-34">[34]</a>
     </p>
   </div>
 
@@ -1711,7 +1729,7 @@ canvas{display:block;max-width:100%}
     <div class="ref" id="ref-30"><span class="rid">[30]</span><span><span class="t">Native Sparse Attention: Hardware-Aligned and Trainable Sparse Attention (NSA)</span><br><span class="a">DeepSeek-AI · 2025-02.</span><br><span class="u">https://arxiv.org/abs/2502.11089</span></span></div>
     <div class="ref" id="ref-31"><span class="rid">[31]</span><span><span class="t">MoBA: Mixture of Block Attention for Long-Context LLMs</span><br><span class="a">Moonshot AI · 2025-02.</span><br><span class="u">https://arxiv.org/abs/2502.13189</span></span></div>
     <div class="ref" id="ref-32"><span class="rid">[32]</span><span><span class="t">Universal Transformers</span><br><span class="a">Dehghani et al. — ICLR 2019 · 2018-07 공개. 루프 구조의 직계 조상.</span><br><span class="u">https://arxiv.org/abs/1807.03819</span></span></div>
-    <div class="ref" id="ref-33"><span class="rid">[33]</span><span><span class="t">Inkling-2-Mini (Thinking Machines Lab)</span><br><span class="a">TML · 2026-11-20 공개 · Apache 2.0. 루프 트랜스포머 — 공식 블로그·모델카드·HF 협업 블로그 기준(아키텍처 전수 검증 완료).</span><br><span class="u">https://thinkingmachines.ai/news/inkling-2-mini · https://huggingface.co/blog/inkling2mini</span></span></div>
+    <div class="ref" id="ref-33"><span class="rid">[33]</span><span><span class="t">Introducing Inkling 2 Mini</span><br><span class="a">Thinking Machines Lab · 2026-11-20 · 아키텍처와 가변 루프 연구 모델의 평가.</span><br><a class="u" href="https://thinkingmachines.ai/news/inkling-2-mini/">공식 발표</a> · <a class="u" href="https://huggingface.co/blog/inkling2mini">Hugging Face 기술 소개</a></span></div>
     <div class="ref" id="ref-34"><span class="rid">[34]</span><span><span class="t">LLM의 다음 변곡점: 루프 트랜스포머 (채널톡 기술블로그)</span><br><span class="a">Babel(ML Engineer, Channel Talk) · 2026-11-27. Inkling-2-Mini의 독립 벤치마크 분석 — 본 책 9장 일부 수치의 출처.</span><br><span class="u">https://tech.channel.io/kr/articles/978765a4</span></span></div>
     <div class="ref" id="ref-35"><span class="rid">[35]</span><span><span class="t">Jamba: A Hybrid Transformer-Mamba Language Model</span><br><span class="a">AI21 Labs · 2024-03.</span><br><span class="u">https://arxiv.org/abs/2403.19887</span></span></div>
     <div class="ref" id="ref-36"><span class="rid">[36]</span><span><span class="t">Qwen3-Next (하이브리드 선형 어텐션 + MoE)</span><br><span class="a">Qwen 팀 · 2025-09 · GDN:GA = 3:1, 512 전문가/10+1, MTP 내장(수용률 ~90%) — 공식 블로그 기준.</span><br><span class="u">https://qwen.ai/blog?id=4074cca80393150c248e508aa62983f9cb7d27cd</span></span></div>
@@ -1737,6 +1755,8 @@ canvas{display:block;max-width:100%}
     <div class="ref" id="ref-56"><span class="rid">[56]</span><span><span class="t">Samba: Simple Hybrid State Space Models for Efficient Unlimited Context Modeling</span><br><span class="a">Microsoft · ICLR 2025 · 2024-06 공개.</span><br><span class="u">https://arxiv.org/abs/2406.07522</span></span></div>
     <div class="ref" id="ref-57"><span class="rid">[57]</span><span><span class="t">Bamba: Inference-Efficient Hybrid Language Models</span><br><span class="a">IBM Research(+Princeton/UIUC/UT Austin) · arXiv 2025-04 · 9B · ~2.5× 처리량 보고.</span><br><span class="u">https://arxiv.org/abs/2504.16053</span></span></div>
     <div class="ref" id="ref-58"><span class="rid">[58]</span><span><span class="t">Falcon-H1: A Hybrid Parallel Deep Learning Model</span><br><span class="a">TII · 2025-07 · 어텐션+SSM <em>병렬</em> 결합 · 256K 컨텍스트.</span><br><span class="u">https://arxiv.org/abs/2507.22448</span></span></div>
+    <div class="ref" id="ref-59"><span class="rid">[59]</span><span><span class="t">Looped Transformers: Thinking twice with the same weights</span><br><span class="a">David Louapre · Hugging Face Spaces · 2026-11-25 · 사슬 따라가기와 무작위 사실 암기 실험, 가변 패스의 정확도와 중간 예측.</span><br><a class="u" href="https://huggingface.co/spaces/dlouapre/looped-transformers">Hugging Face에서 실험과 코드 보기</a></span></div>
+    <div class="ref" id="ref-60"><span class="rid">[60]</span><span><span class="t">GLM-5.4</span><br><span class="a">Z.ai 공식 기술 소개 · 깊이 반복과 패스 간 KV·희소 인덱스 재사용.</span><br><a class="u" href="https://docs.z.ai/guides/llm/glm-5.4">Z.ai 공식 문서</a></span></div>
   </div>
 
   <div class="footnav">
@@ -1924,37 +1944,35 @@ function softmax(v){
   function total(l){ return tokens(l) * passes(l); }
   function draw(){
     var f = fit(cv), ctx = f.ctx, W = f.W, H = f.H;
-    var bw = W/6, top = 40, bh = H - top - 50;
+    var bw = (W - 16)/5, top = 40, bh = H - top - 58;
     ctx.clearRect(0,0,W,H);
     ctx.font = "12px 'Noto Sans KR', sans-serif";
-    ctx.fillStyle = "#26282e"; ctx.fillText("같은 문제를 완성하는 총 비용 (L=1 기준 = 1.0) \u2014 초록: 이득, 빨강: 손해", 6, 16);
+    ctx.fillStyle = "#26282e"; ctx.fillText("상대 비용 · 1패스 = 1배", 8, 16);
     for (var l = 1; l <= 5; l++){
       var rel = total(l) / total(1);
-      var x = 14 + (l-1)*bw, bwid = bw-14;
-      var hgt = Math.min(rel, 1.8) / 1.8 * bh;
+      var x = 12 + (l-1)*bw, bwid = bw-8;
+      var hgt = rel / 3 * bh;
       ctx.fillStyle = rel <= 1 ? "#059669" : "#dc2626";
       ctx.fillRect(x, top+bh-hgt, bwid, hgt);
       ctx.fillStyle = "#26282e"; ctx.font = "bold 12px 'Noto Sans KR', sans-serif";
-      ctx.fillText(rel.toFixed(2)+"\u00d7", x+bwid/2-16, top+bh-hgt-6);
+      ctx.textAlign = "center";
+      ctx.fillText(rel.toFixed(2)+"\u00d7", x+bwid/2, top+bh-hgt-6, bwid);
       ctx.font = "12px 'Noto Sans KR', sans-serif"; ctx.fillStyle = "#5d626c";
-      ctx.fillText("L="+l, x+bwid/2-12, top+bh+18);
+      ctx.fillText(l+"패스", x+bwid/2, top+bh+18, bwid);
       ctx.font = "11px 'Noto Sans KR', sans-serif"; ctx.fillStyle = "#8a8e98";
-      ctx.fillText(Math.round(tokens(l))+" tok \u00b7 "+passes(l).toFixed(1)+"\u00d7지연", x-8, top+bh+36);
+      ctx.fillText(Math.round(tokens(l))+" tok", x+bwid/2, top+bh+36, bwid);
     }
     ctx.strokeStyle = "#26282e"; ctx.setLineDash([5,4]);
-    ctx.beginPath(); ctx.moveTo(14, top+bh); ctx.lineTo(W-14, top+bh); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = "#8a8e98"; ctx.fillText("L=1 기준선 (1.0\u00d7)", W-130, top+bh-6);
+    var baseline = top + bh - bh/3;
+    ctx.beginPath(); ctx.moveTo(8, baseline); ctx.lineTo(W-8, baseline); ctx.stroke(); ctx.setLineDash([]);
   }
   function note(){
     var t5 = tokens(L), p5 = passes(L), rel = total(L)/total(1);
     var rStar = L > 1 ? Math.pow(2/(L+1), 1/(L-1)) : 1;
-    var kv = passes(L);
     document.getElementById("loop-note").innerHTML =
-      "<b>L="+L+"</b> (층 적용 "+passes(L).toFixed(1)+"배 = "+(12*L+12)+"패스 \u00b7 KV 캐시 약 "+(kv*100).toFixed(0)+"%로 증가) \u00b7 " +
-      "예상 출력 토큰 "+Math.round(t5)+"개(L=1 기준 "+T1+") \u2192 총 비용 <b>"+rel.toFixed(2)+"\u00d7</b> " +
-      (rel <= 1 ? "<b style='color:#059669'>이득</b>" : "<b style='color:#dc2626'>손해</b>") + ". " +
-      "이득 조건: 루프당 토큰 절감율이 <b>"+rStar.toFixed(3)+" 미만</b>이어야 함 (현재 r="+r.toFixed(2)+"). " +
-      "루프가 사는 것은 비용이 아니라 <b>정확도</b> \u2014 Inkling의 varloop가 정확히 이 균형을 문제별로 조절합니다.";
+      "<b>"+L+"패스</b> · 층 적용 "+(12*L+12)+"회 · 토큰당 비용 "+p5.toFixed(1)+"배 · " +
+      "예상 출력 "+Math.round(t5)+"토큰 · 1패스 대비 총비용 <b>"+rel.toFixed(2)+"배</b>. " +
+      (L > 1 ? "총비용이 줄어들려면 패스마다 남는 토큰 비율이 약 <b>"+rStar.toFixed(3)+"</b>보다 작아야 합니다." : "");
   }
   ["l","r","t"].forEach(function(k){
     document.getElementById("loop-"+k+"s").addEventListener("input", function(e){
