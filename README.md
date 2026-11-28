@@ -1,36 +1,58 @@
-# 투기적 디코딩 완전 정복 (Speculative Decoding — Complete Guide)
+# learn-llm — LLM 구조·기술 학습 시리즈
 
-LLM 추론 가속 기술인 **투기적 디코딩(Speculative Decoding)**을 기초 전공 지식부터 최신 연구까지
-한 권으로 정리한 인터랙티브 HTML 책입니다.
+트랜스포머의 정의부터 2026년 최신 구조 진화, 추론 최적화 기술까지 —
+**브라우저에서 바로 읽는 인터랙티브 HTML 학습서**를 한 권씩 쌓아가는 학습 저장소입니다.
 
-## 사용 방법
+외부 라이브러리 없이 단일 HTML 파일로 완결되어 있어 **클릭해서 열기만 하면 동작**합니다
+(웹폰트는 온라인일 때만 로드되며, 오프라인에서는 시스템 폰트로 대체).
 
-`speculative-decoding-book.html` 파일을 브라우저로 열기만 하면 됩니다.
-단일 파일로 완결되어 있어(외부 JS 라이브러리 없음) 오프라인에서도 동작합니다.
-(웹폰트는 온라인일 때만 로드되며, 오프라인에서는 시스템 폰트로 대체됩니다.)
+---
 
-## 구성
+## 📚 시리즈
 
-- **제1장** LLM은 왜 한 토큰씩 말하는가 — 자기회귀, KV 캐시, 메모리 병목, 샘플링
-- **제2장** '투기'라는 아이디어의 탄생 — CPU 분기 예측과의 대응, draft-then-verify 프레임워크
-- **제3장** 무손실의 수학 — 수정된 거절 샘플링 증명, 수용률 α, 속도 공식 + **인터랙티브 시뮬레이터 2종**
-- **제4장** 드래프트 모델의 세계 — SpS·DistillSpec·BiLD·SpecInfer(트리 어텐션)·SpecExec
-- **제5장** 드래프트 모델 없이 — PLD·REST·Suffix Decoding·Lookahead·Draft&Verify·LayerSkip·Kangaroo
-- **제6장** 모델에 드래프터를 심다 — Medusa, DeepSeek-V3 MTP, DFlash/DSpark
-- **제7장** 피처 공간의 투기 — EAGLE 1/2/3
-- **제8장** 최신 동향 — 동적 드래프트 길이, 추론 모델 시대, 배치 상호작용, 비판론
-- **제9장** 실전 — vLLM `speculative_config`, 수용 지표(τ) 측정, 의사결정 트리
-- **제10장 + 부록** 정리·FAQ·용어집·참고문헌 44건
+### 시리즈 1권 · [투기적 디코딩 완전 정복](speculative-decoding/speculative-decoding-book.html)
+LLM이 왜 한 토큰씩 생성하는지(메모리 병목)부터, 무손실을 보장하는 수정된 거절 샘플링의 수학,
+4대 방법론 계열(드래프트 모델/draft-free/헤드·MTP/EAGLE), 2025-26 핫한 신형(DFlash2·DSpark·DFly2),
+vLLM 실전 적용까지. **별첨 detail-drafters.html**에는 MTP·DFlash2·DSpark·DFly2의 내부 동작을
+그림·인터랙티브로 해설합니다. 자세한 소개: [speculative-decoding/README.md](speculative-decoding/README.md)
 
-그림 17종(전부 인라인 SVG), 시뮬레이터 2종(가속 배율 계산기, 거절 샘플링 데모) 수록.
+### 시리즈 2권 · [트랜스포머 A-Z](transformer-a-z/transformer-a2z.html)
+Attention의 정의 한 줄(2017)에서 2026년 구조 진화까지를 **6개 축**(어텐션/위치/FFN·MoE/정규화/
+깊이·반복/토큰 예측)으로 정리합니다. RoPE·GQA·MLA·SwiGLU·MoE·하이브리드 SSM·루프 트랜스포머
+(Inkling-2-Mini)·네이티브 스파스까지 — "어떤 모델이 어떤 구조를 채택했고 왜 바뀌었나"의 서사.
+자세한 소개: [transformer-a-z/README.md](transformer-a-z/README.md)
 
-## 기반 문헌
+---
 
-학회 논문 20여 편(ICML/NeurIPS/ASPLOS/ICLR/ACL), vLLM·SGLang 공식 문서, 서베이 2편.
-전체 목록은 책 부록 B 참조 — 본문 각주 [n]이 참고문헌과 연결됩니다.
+## 📁 저장소 구조
 
-## 참고
+```
+learn-llm/
+├── speculative-decoding/
+│   ├── speculative-decoding-book.html   # 시리즈 1권 본책
+│   ├── detail-drafters.html             # 별첨: 핫한 드래프터 4종 내부 동작 시각 해설
+│   └── README.md                        # 1권 소개·구성
+├── transformer-a-z/
+│   ├── transformer-a2z.html             # 시리즈 2권 본책
+│   └── README.md                        # 2권 소개·구성
+└── README.md                            # 이 파일 (저장소 인덱스)
+```
 
-- vLLM 문서: https://docs.vllm.ai/en/stable/features/speculative_decoding/
-- EAGLE 저장소: https://github.com/SafeAILab/EAGLE
-- 논문 컬렉션: https://github.com/hemingkx/SpeculativeDecodingPapers
+## 🎯 학습 순서 추천
+
+```
+1권 1~3장 (왜 느린가 + 무손실 수학)
+  → 2권 1~2장 (트랜스포머 정의·디코더 전용 — 시리즈 1권의 배경 지식)
+  → 1권 4~7장 (방법론) ↔ 2권 3~6장 (구조 축별 심화)
+  → 1권 8~9장 (최신 동향·실전) ↔ 2권 8~9장 (하이브리드·루프·희소)
+```
+
+두 책은 서로 링크로 연결되어 있습니다 — 1권 6.3절(DSpark·DFly2)은 2권 7장의 채택 지도와,
+2권 9장(Inkling의 DSpark 내장)은 1권의 DSpark 해설과 맞물립니다.
+
+## 🔭 향후 주제 (예정)
+
+- KV 캐시 & 어텐션 최적화 (PagedAttention·MLA·KV 양자화·prefix caching)
+- 양자화 (FP8/INT4·GPTQ·AWQ)
+- 서빙 시스템 (continuous batching·chunked prefill·P/D 분리)
+- 추론 모델은 어떻게 만들어지나 (RL·GRPO·test-time compute)
