@@ -257,7 +257,7 @@ canvas{display:block;max-width:100%}
     "어떤 모델이 어떤 구조를 채택했고, 왜 그렇게 바뀌었나"를 한눈에 정리합니다.
   </p>
   <div class="cover-meta">
-    버전 1.0 · 2026년 11월 · 단일 HTML 파일 (그림 20+, 인터랙티브 3종, 참고문헌 50+)<br>
+    버전 1.1 · 2026년 11월 · 단일 HTML 파일 (그림 9종, 인터랙티브 4종, 참고문헌 58건)<br>
     시리즈 2권 — 1권 «투기적 디코딩 완전 정복»과 이어집니다
   </div>
   <div class="cover-toc">
@@ -354,10 +354,10 @@ canvas{display:block;max-width:100%}
   <h2><span class="secno">0.2</span>참고 자료와 이 책의 위치</h2>
   <p>
     이 분야의 대표 참고 자료 세 가지와 이 책의 차이를 미리 밝혀둡니다. <strong>Sebastian Raschka의
-    LLM Architecture Gallery</strong><a class="cite" href="#app-b">[41]</a>는 GPT-2부터 DeepSeek·Qwen까지 주요 모델의
+    LLM Architecture Gallery</strong><a class="cite" href="#ref-41">[41]</a>는 GPT-2부터 DeepSeek·Qwen까지 주요 모델의
     구조 다이어그램을 같은 형식으로 나란히 비교하는 자료이고, 그의 글 <strong>"The Big LLM Architecture
-    Comparison"</strong><a class="cite" href="#app-b">[42]</a>는 KV 캐시·RoPE 차원·MoE 같은 구성요소 차이를 정량 비교합니다.
-    <strong>Inside LLMs</strong><a class="cite" href="#app-b">[43]</a>는 목차 자체가 추론 전 과정을 체계적으로 정리한 딥다이브입니다.
+    Comparison"</strong><a class="cite" href="#ref-42">[42]</a>는 KV 캐시·RoPE 차원·MoE 같은 구성요소 차이를 정량 비교합니다.
+    <strong>Inside LLMs</strong><a class="cite" href="#ref-43">[43]</a>는 목차 자체가 추론 전 과정을 체계적으로 정리한 딥다이브입니다.
   </p>
   <p>
     갤러리는 현재 <strong>132개 모델</strong>을 수록해 KV 캐시 크기(KiB/토큰)까지 등급화하고, 비교 글은 20여 모델의 구성요소 차이를 정량 비교하며, Inside LLMs는 <strong>86개 인터랙티브 시각화</strong>로 8개 챕터를 구성합니다. 이 책은 세 자료의 커버리지를 검증 기준으로 삼되(누락 주제가 없도록), <strong>"무엇이 왜 바뀌었나"의 서사</strong>와
@@ -400,7 +400,7 @@ canvas{display:block;max-width:100%}
     <div class="co-title">📚 Attention의 원조는 2014년이다</div>
     <p>
       "어텐션" 개념 자체는 2014년 Bahdanau et al.의 <em>Neural Machine Translation by Jointly Learning to
-      Align and Translate</em>(arXiv:1409.0473)이 처음이었습니다 — 디코더가 번역할 때마다 인코더의 전체 은닉 상태를
+      Align and Translate</em>(arXiv:1409.0473 <a class="cite" href="#ref-2">[2]</a>)이 처음이었습니다 — 디코더가 번역할 때마다 인코더의 전체 은닉 상태를
       <em>가중 합</em>으로 참조하는 방식(정렬 alignment). 2017년 논문의 기여는 이 보조 장치를 RNN <strong>없이
       어텐션만으로</strong> 전체를 구성해도 된다는 것 — 제목 그대로 "Attention이 전부다"였습니다.
     </p>
@@ -488,7 +488,7 @@ canvas{display:block;max-width:100%}
     <text x="393" y="316" text-anchor="middle" font-size="11.5" fill="#5d626c">원문 하이퍼파라미터: d_model 512 · heads 8 · d_k 64 · d_ff 2048 · N=6 · dropout 0.1 · label smoothing 0.1 · Adam warmup 4,000스텝</text>
     <text x="393" y="332" text-anchor="middle" font-size="11.5" fill="#5d626c">WMT14 번역: En→De 27.3/28.4 BLEU(base/big) · En→Fr 38.1/41.8 · 파라미터 65M(base)/213M(big) · 학습 8×P100 12시간(base)/3.5일(big)</text>
   </svg>
-  <figcaption><b>그림 1-1.</b> 2017년 원문 구조(Vaswani et al. <a class="cite" href="#app-b">[1]</a>). 인코더-디코더 + Cross-Attention의 번역기 출신 흔적이 보입니다 — 이 중 <b>디코더의 Masked Self-Attention + FFN</b> 부분만 남긴 것이 훗날의 LLM(2장)입니다.</figcaption>
+  <figcaption><b>그림 1-1.</b> 2017년 원문 구조(Vaswani et al. <a class="cite" href="#ref-1">[1]</a>). 인코더-디코더 + Cross-Attention의 번역기 출신 흔적이 보입니다 — 이 중 <b>디코더의 Masked Self-Attention + FFN</b> 부분만 남긴 것이 훗날의 LLM(2장)입니다.</figcaption>
   </figure>
 
   <h2><span class="secno">1.5</span>왜 게임체인저였나 — 숫자로 보는 세 가지</h2>
@@ -666,7 +666,7 @@ canvas{display:block;max-width:100%}
       <tr><td><strong>Decoder-only</strong></td><td>GPT 계열</td><td>다음 토큰 예측 하나</td><td><strong>생성 + 프롬프팅으로 모든 태스크</strong></td><td><strong>LLM의 표준</strong></td></tr>
     </tbody>
   </table></div>
-  <p class="tbl-note">표 2-1. 세 패밀리 비교. BERT는 Devlin et al. <a class="cite" href="#app-b">[5]</a>, T5는 Raffel et al. <a class="cite" href="#app-b">[6]</a>.</p>
+  <p class="tbl-note">표 2-1. 세 패밀리 비교. BERT는 Devlin et al. <a class="cite" href="#ref-5">[5]</a>, T5는 Raffel et al. <a class="cite" href="#ref-6">[6]</a>.</p>
   <div class="co intuition">
     <div class="co-title">💡 decoder-only가 이긴 이유 — 4가지</div>
     <p>
@@ -706,7 +706,7 @@ canvas{display:block;max-width:100%}
     </g>
     <text x="390" y="200" text-anchor="middle" font-size="12.5" fill="#5d626c">GPT-2 → GPT-3의 진짜 의미: 크기만 키웠는데 <tspan font-weight="700" fill="#92400e">태스크 학습 방법 자체가</tspan> 파인튜닝 → 프롬프팅으로 바뀌었다</text>
   </svg>
-  <figcaption><b>그림 2-1.</b> GPT 계보 (GPT-2: Radford et al. <a class="cite" href="#app-b">[3]</a>, GPT-3: Brown et al. <a class="cite" href="#app-b">[4]</a>). 참고로 GPT-3는 사전학습 토큰이 약 300B로, 뒤에 나올 Chinchilla 기준으로는 심하게 "적게 훈련된" 모델이었습니다 — 2.3절의 복선.</figcaption>
+  <figcaption><b>그림 2-1.</b> GPT 계보 (GPT-1: Radford 2018 <a class="cite" href="#ref-10">[10]</a> · GPT-2: <a class="cite" href="#ref-3">[3]</a> · GPT-3: <a class="cite" href="#ref-4">[4]</a>). 참고로 GPT-3는 사전학습 토큰이 약 300B로, 뒤에 나올 Chinchilla 기준으로는 심하게 "적게 훈련된" 모델이었습니다 — 2.3절의 복선.</figcaption>
   </figure>
 
   <h2><span class="secno">2.3</span>스케일링 법칙 — "얼마나 키워야 하나"의 답 두 개</h2>
@@ -716,7 +716,7 @@ canvas{display:block;max-width:100%}
   </p>
   <div class="two-col">
     <div class="co math" style="margin:0">
-      <div class="co-title">📐 Kaplan et al. 2020 <a class="cite" href="#app-b">[7]</a></div>
+      <div class="co-title">📐 Kaplan et al. 2020 <a class="cite" href="#ref-7">[7]</a></div>
       <p>
         손실은 파라미터·데이터·컴퓨트에 대해 <strong>멱함수(power law)</strong>로 떨어집니다:
         <span class="m">L(N) = (N<sub>c</sub>/N)<sup>α<sub>N</sub></sup></span> (α<sub>N</sub> ≈ 0.076).
@@ -724,7 +724,7 @@ canvas{display:block;max-width:100%}
       </p>
     </div>
     <div class="co math" style="margin:0">
-      <div class="co-title">📐 Chinchilla (Hoffmann et al. 2022) <a class="cite" href="#app-b">[8]</a></div>
+      <div class="co-title">📐 Chinchilla (Hoffmann et al. 2022) <a class="cite" href="#ref-8">[8]</a></div>
       <p>
         같은 컴퓨트라면 <strong>파라미터와 토큰을 함께 키워야</strong> 최적 — 대략 <strong>토큰 수 ≈ 20 × 파라미터 수</strong>.
         70B 모델에 1.4T 토큰을 학습시킨 "Chinchilla optimal"이 GPT-3(175B/300B 토큰)보다 훨씬 좋았고,
@@ -745,7 +745,7 @@ canvas{display:block;max-width:100%}
   <h2><span class="secno">2.4</span>Post-LN → Pre-LN — 깊게 쌓을 수 있게 된 결정</h2>
   <p>
     2017년 원문의 블록은 <strong>Post-LN</strong> — 잔차 합산 <em>후에</em> LayerNorm을 적용했습니다. GPT-2가
-    이를 <strong>Pre-LN</strong>(하위층 <em>전에</em> 정규화)으로 바꿨고, Xiong et al. 2020 <a class="cite" href="#app-b">[9]</a>가
+    이를 <strong>Pre-LN</strong>(하위층 <em>전에</em> 정규화)으로 바꿨고, Xiong et al. 2020 <a class="cite" href="#ref-9">[9]</a>가
     왜 그래야 하는지를 증명했습니다: Post-LN은 깊은 모델에서 기울기가 층마다 지수적으로 줄어 <strong>warmup 없이는
     훈련이 발산</strong>하지만, Pre-LN은 잔차 경로가 출력까지 <em>직통</em>으로 연결되어 기울기가 안정적입니다.
   </p>
@@ -779,7 +779,7 @@ canvas{display:block;max-width:100%}
     <path d="M686,87 C700,87 700,60 690,44 L470,44 C430,44 430,180 470,180" stroke="#059669" stroke-width="1.6" fill="none" stroke-dasharray="6 4"/>
     <text x="580" y="198" text-anchor="middle" font-size="10.5" fill="#065f46">잔차 경로가 LN을 우회해 직통(녹색 점선) → 깊은 모델 가능</text>
   </svg>
-  <figcaption><b>그림 2-2.</b> Post-LN vs Pre-LN (Xiong et al. <a class="cite" href="#app-b">[9]</a>). 이후 RMSNorm으로의 전환(6장)과 QK-norm(6장)은 모두 "더 깊이, 더 안정적으로"라는 같은 목표의 연속입니다.</figcaption>
+  <figcaption><b>그림 2-2.</b> Post-LN vs Pre-LN (Xiong et al. <a class="cite" href="#ref-9">[9]</a>). 이후 RMSNorm으로의 전환(6장)과 QK-norm(6장)은 모두 "더 깊이, 더 안정적으로"라는 같은 목표의 연속입니다.</figcaption>
   </figure>
 
   <h2><span class="secno">2.5</span>2장 요약 — LLM의 3대 전제</h2>
@@ -826,7 +826,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">3.3</span>2세대 — RoPE, 오늘날의 표준 (2021)</h2>
   <p>
-    <strong>RoPE(Rotary Position Embedding, RoFormer 2021)</strong><a class="cite" href="#app-b">[11]</a>는 발상을 바꿉니다.
+    <strong>RoPE(Rotary Position Embedding, RoFormer 2021)</strong><a class="cite" href="#ref-11">[11]</a>는 발상을 바꿉니다.
     위치 벡터를 더하지 않고, Q·K 벡터를 <strong>위치에 비례하는 각도로 회전</strong>시킵니다. 2차원 쌍을 하나의
     회전 단위로 보면, 토큰 m의 Q를 <span class="m">mθ</span>만큼, 토큰 n의 K를 <span class="m">nθ</span>만큼 돌렸을 때
     점곡은 <strong>자동으로 (n−m)θ에만 의존</strong>합니다 — 절대 위치가 아니라 <em>상대 위치</em>가 자연스럽게 인코딩됩니다.
@@ -858,8 +858,8 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">3.4</span>변종들 — ALiBi와 NoPE</h2>
   <ul>
-    <li><strong>ALiBi (2021)</strong><a class="cite" href="#app-b">[12]</a>: 위치 인코딩을 아예 제거하고, 어텐션 점수에 <strong>거리 페널티(−m·거리)</strong>를 선형으로 더합니다. 가까운 토큰을 우선하는 귀납 편향이며, <strong>훈련보다 긴 컨텍스트로의 외삽</strong>에 강한 것이 특징입니다.</li>
-    <li><strong>NoPE:</strong> decoder-only + 인과 마스크 구조는 사실 마스크 자체가 순서 정보를 제공합니다("미래를 못 보는 것"이 위치를 암시) — PE 없이도 학습된다는 연구 2건(인과 마스크 근사 <a class="cite" href="#app-b">[13]</a>, 길이 일반화에서 NoPE 우수)이 있으며, <strong>2024-25년 실무 채택도 시작</strong>됐습니다: Llama 4(NoPE 블록 인터리브), SmolLM3(4층마다 NoPE), Kimi Linear(MLA 층 NoPE).</li>
+    <li><strong>ALiBi (2021)</strong><a class="cite" href="#ref-12">[12]</a>: 위치 인코딩을 아예 제거하고, 어텐션 점수에 <strong>거리 페널티(−m·거리)</strong>를 선형으로 더합니다. 가까운 토큰을 우선하는 귀납 편향이며, <strong>훈련보다 긴 컨텍스트로의 외삽</strong>에 강한 것이 특징입니다.</li>
+    <li><strong>NoPE:</strong> decoder-only + 인과 마스크 구조는 사실 마스크 자체가 순서 정보를 제공합니다("미래를 못 보는 것"이 위치를 암시) — PE 없이도 학습된다는 연구 2건(인과 마스크 근사 <a class="cite" href="#ref-13">[13]</a>, 길이 일반화에서 NoPE 우수)이 있으며, <strong>2024-25년 실무 채택도 시작</strong>됐습니다: Llama 4(NoPE 블록 인터리브), SmolLM3(4층마다 NoPE), Kimi Linear(MLA 층 NoPE).</li>
   </ul>
   <div class="tbl-wrap"><table>
     <thead><tr><th>세대</th><th>방식</th><th>위치 정보 주입 위치</th><th>장점</th><th>약점</th></tr></thead>
@@ -877,9 +877,9 @@ canvas{display:block;max-width:100%}
     RoPE 시대의 문제는 "훈련한 길이 밖에서 회전 각도가 처음 보이는 것"입니다(외삽 실패). 세 가지 기법이 이를 풀었습니다:
   </p>
   <ul>
-    <li><strong>Position Interpolation (PI, Meta 2023)</strong><a class="cite" href="#app-b">[14]</a>: 위치 자체를 <em>선형 보간</em> — 4K 훈련 모델에 128K를 넣을 때 위치를 1/32로 눌러 훈련 범위 안으로 끌어들이고 짧은 재훈련으로 적응.</li>
+    <li><strong>Position Interpolation (PI, Meta 2023)</strong><a class="cite" href="#ref-14">[14]</a>: 위치 자체를 <em>선형 보간</em> — 4K 훈련 모델에 128K를 넣을 때 위치를 1/32로 눌러 훈련 범위 안으로 끌어들이고 짧은 재훈련으로 적응.</li>
     <li><strong>NTK-aware scaling:</strong> 선형 보간 대신 고주파·저주파 차등 회전 — RoPE 주파수 스펙트럼을 물리적으로 왜곡하는 방식, 재훈련 최소화.</li>
-    <li><strong>YaRN (2023)</strong><a class="cite" href="#app-b">[15]</a>: NTK 보간 + 어텐션 <strong>온도 조정</strong>까지 결합한 방식으로, 적은 토큰으로 긴 컨텍스트 확장 효율을 냅니다 — 현재 초록 기준 <strong>"10× 적은 토큰, 2.5× 적은 학습 스텝"</strong>. 또한 Llama 3.1(128K)·Qwen3-Next(262K→1M) 등 이후 모델의 rope_scaling 표준이 됐습니다.</li>
+    <li><strong>YaRN (2023)</strong><a class="cite" href="#ref-15">[15]</a>: NTK 보간 + 어텐션 <strong>온도 조정</strong>까지 결합한 방식으로, 적은 토큰으로 긴 컨텍스트 확장 효율을 냅니다 — 현재 초록 기준 <strong>"10× 적은 토큰, 2.5× 적은 학습 스텝"</strong>. 또한 Llama 3.1(128K)·Qwen3-Next(262K→1M) 등 이후 모델의 rope_scaling 표준이 됐습니다.</li>
   </ul>
   <div class="co intuition">
     <div class="co-title">💡 직관 — "시계 바늘" 비유</div>
@@ -918,8 +918,8 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">4.2</span>MQA → GQA — 헤드 공유의 두 단계</h2>
   <ul>
-    <li><strong>MQA (Multi-Query, Shazeer 2019)</strong><a class="cite" href="#app-b">[16]</a>: K·V 헤드를 <strong>1개</strong>로 — 모든 Q 헤드가 같은 K·V를 공유. KV 캐시가 헤드 수만큼(예: 32분의 1) 줄어 디코딩이 최대 ~12배 빨라지지만(논문 실측 46μs→3.8μs/토큰) 품질 저하가 있어 대중화에 실패했습니다.</li>
-    <li><strong>GQA (Grouped-Query, Ainslie et al. 2023)</strong><a class="cite" href="#app-b">[17]</a>: Q 헤드들을 <strong>그룹으로 묶어 그룹별 K·V 공유</strong> — MQA의 절감과 MHA의 품질 사이. <strong>Llama 2 70B가 최초 대형 채택</strong>이후 Llama 3·Mistral·Qwen 등 전 모델 표준이 됐습니다. 또한 GQA 논문의 실용 기술 — <strong>원 학습 컴퓨트의 ~5%만으로 MHA 체크포인트를 GQA로 uptrain</strong> — 이 기존 모델 전환을 쉽게 만들었습니다.</li>
+    <li><strong>MQA (Multi-Query, Shazeer 2019)</strong><a class="cite" href="#ref-16">[16]</a>: K·V 헤드를 <strong>1개</strong>로 — 모든 Q 헤드가 같은 K·V를 공유. KV 캐시가 헤드 수만큼(예: 32분의 1) 줄어 디코딩이 최대 ~12배 빨라지지만(논문 실측 46μs→3.8μs/토큰) 품질 저하가 있어 대중화에 실패했습니다.</li>
+    <li><strong>GQA (Grouped-Query, Ainslie et al. 2023)</strong><a class="cite" href="#ref-17">[17]</a>: Q 헤드들을 <strong>그룹으로 묶어 그룹별 K·V 공유</strong> — MQA의 절감과 MHA의 품질 사이. <strong>Llama 2 70B가 최초 대형 채택</strong>이후 Llama 3·Mistral·Qwen 등 전 모델 표준이 됐습니다. 또한 GQA 논문의 실용 기술 — <strong>원 학습 컴퓨트의 ~5%만으로 MHA 체크포인트를 GQA로 uptrain</strong> — 이 기존 모델 전환을 쉽게 만들었습니다.</li>
   </ul>
   <figure class="fig">
   <svg viewBox="0 0 780 250" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
@@ -963,7 +963,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">4.3</span>MLA — 캐시 자체를 압축하다 (DeepSeek, 2024)</h2>
   <p>
-    GQA는 "헤드 개수를 줄이는" 방법이지만, DeepSeek-V2(2024)<a class="cite" href="#app-b">[18]</a>는 발상을 한 단계
+    GQA는 "헤드 개수를 줄이는" 방법이지만, DeepSeek-V2(2024)<a class="cite" href="#ref-18">[18]</a>는 발상을 한 단계
     더 가서 <strong>K·V를 저차원 잠재(latent) 벡터로 압축해 캐시</strong>합니다(MLA, Multi-head Latent Attention).
     어텐션 계산 시 압축 벡터에서 K·V를 복원(up-projection)하므로 헤드 구조는 유지하면서 캐시만 작아집니다.
     DeepSeek-V2는 이로써 <strong>KV 캐시를 약 93% 절감, 생성 스루풋 5.76×</strong>을 보고했고, DeepSeek-V3·V4 계열에
@@ -982,7 +982,7 @@ canvas{display:block;max-width:100%}
   <h2><span class="secno">4.4</span>FlashAttention — 구조가 아니라 '구현'의 혁명</h2>
   <p>
     어텐션 진화의 절반은 구조이고 나머지 절반은 <strong>구현</strong>입니다. FlashAttention(Dao et al. 2022
-    <a class="cite" href="#app-b">[19]</a>, FA2 2023 <a class="cite" href="#app-b">[20]</a>)은 어텐션 수학을 전혀 바꾸지 않으면서
+    <a class="cite" href="#ref-19">[19]</a>, FA2 2023 <a class="cite" href="#ref-20">[20]</a>)은 어텐션 수학을 전혀 바꾸지 않으면서
     <strong>n² 크기의 중간 행렬(점수 행렬)을 HBM에 쓰지 않고</strong> GPU SRAM 타일 안에서 softmax까지 처리하는
     IO-aware 재배열입니다. 결과는 <em>수학적으로 동일</em>하면서 속도 2~4배, 메모리 O(n²)→O(n). FlashAttention-2는 A100 이론 최대 FLOPs의 50~73%를 달성했고, FlashAttention-3(2024, Hopper GPU)은 비동기화·FP8로 FA2 대비 1.5~2.0×(FP16 740 TFLOPs/s, 75% 활용률)까지 밀어붙였습니다. 1장의 O(n²) 어텐션이 실전에서 "괜찮은" 이유가
     바로 이 구현 덕분이며, 모든 서빙 엔진의 기본 커널입니다.
@@ -1017,7 +1017,7 @@ canvas{display:block;max-width:100%}
   <h2><span class="secno">5.1</span>FFN은 무엇을 하나 — 파라미터 2/3의 보관소</h2>
   <p>
     FFN(피드포워드)은 어텐션과 달리 토큰 간 소통이 없고, 각 토큰의 표현을 독립적으로 확대·압축하는
-    2층 MLP입니다(d_model → d_ff → d_model). 연구(Geva et al. 2021 <a class="cite" href="#app-b">[21]</a>)에 따르면
+    2층 MLP입니다(d_model → d_ff → d_model). 연구(Geva et al. 2021 <a class="cite" href="#ref-21">[21]</a>)에 따르면
     FFN의 두 층은 <strong>"키-값 메모리"</strong>처럼 동작합니다 — 첫 층이 패턴을 감지하면(키), 두 번째 층이 관련
     지식을 방출합니다(값). 즉 모델이 아는 <em>사실 지식</em>의 상당 부분이 FFN에 저장되어 있습니다.
   </p>
@@ -1025,7 +1025,7 @@ canvas{display:block;max-width:100%}
   <ul>
     <li><strong>ReLU</strong> (2017 원문): 가장 단순한 비선형. d_ff = 4×d_model 관례.</li>
     <li><strong>GELU</strong> (GPT-2·BERT): 부드러운 게이팅으로 훈련 안정. 2018~2020년 표준.</li>
-    <li><strong>SwiGLU</strong> (Shazeer 2020 <a class="cite" href="#app-b">[22]</a>): FFN을 <em>게이팅 구조</em>로 바꿈 —
+    <li><strong>SwiGLU</strong> (Shazeer 2020 <a class="cite" href="#ref-22">[22]</a>): FFN을 <em>게이팅 구조</em>로 바꿈 —
       <span class="m">FFN<sub>SwiGLU</sub>(x) = W<sub>2</sub>(Swish(W<sub>1</sub>x) ⊙ W<sub>3</sub>x)</span>. 곱셈 게이트가
       "어떤 정보를 통과시킬지" 동적으로 결정합니다. 같은 FLOPs에서 일관되게 나아 <strong>Llama 이후 사실상 전 모델 표준</strong>.
       게이트용 가중치가 하나 더 필요해 d_ff를 8/3×d_model 근처로 줄이는 관례가 생겼습니다(파라미터 수 보존).</li>
@@ -1078,11 +1078,11 @@ canvas{display:block;max-width:100%}
   <div class="tbl-wrap"><table>
     <thead><tr><th>연도</th><th>모델·논문</th><th>핵심 아이디어</th><th>규모</th></tr></thead>
     <tbody>
-      <tr><td>2017</td><td>Sparsely-Gated MoE (Shazeer) <a class="cite" href="#app-b">[23]</a></td><td>LSTM 사이에 조건부 계산 도입</td><td>137B (LSTM 기반)</td></tr>
-      <tr><td>2021</td><td>GShard · <strong>Switch Transformer</strong> <a class="cite" href="#app-b">[24]</a></td><td>트랜스포머 FFN을 MoE로 · <strong>top-1</strong> 라우팅으로 단순화</td><td>최대 1.6T · T5 계열 대비 최대 7배 사전학습 가속</td></tr>
-      <tr><td>2024-01</td><td><strong>Mixtral 8x7B</strong> <a class="cite" href="#app-b">[25]</a></td><td>오픈 MoE의 대중화 — 8 전문가 top-2 · 문법적 라우팅 전문화 시각화</td><td>총 46.7B / 활성 12.9B</td></tr>
-      <tr><td>2024-01</td><td><strong>DeepSeek-MoE</strong> <a class="cite" href="#app-b">[26]</a></td><td><strong>세분화 전문가 + 공유 전문가</strong> — 더 많이, 더 작게 + 항상 켜진 공통 전문가</td><td>16B 모델이 활성 ~40%로 Llama 2 7B급 성능</td></tr>
-      <tr><td>2024-12</td><td><strong>DeepSeek-V3</strong> <a class="cite" href="#app-b">[27]</a></td><td>256 라우팅 전문가 + 1 공유 전문가 · <strong>aux-loss-free 부하 균형</strong>(바이어스 조정)</td><td>총 671B / 활성 37B</td></tr>
+      <tr><td>2017</td><td>Sparsely-Gated MoE (Shazeer) <a class="cite" href="#ref-23">[23]</a></td><td>LSTM 사이에 조건부 계산 도입</td><td>137B (LSTM 기반)</td></tr>
+      <tr><td>2021</td><td>GShard · <strong>Switch Transformer</strong> <a class="cite" href="#ref-24">[24]</a></td><td>트랜스포머 FFN을 MoE로 · <strong>top-1</strong> 라우팅으로 단순화</td><td>최대 1.6T · T5 계열 대비 최대 7배 사전학습 가속</td></tr>
+      <tr><td>2024-01</td><td><strong>Mixtral 8x7B</strong> <a class="cite" href="#ref-25">[25]</a></td><td>오픈 MoE의 대중화 — 8 전문가 top-2 · 문법적 라우팅 전문화 시각화</td><td>총 46.7B / 활성 12.9B</td></tr>
+      <tr><td>2024-01</td><td><strong>DeepSeek-MoE</strong> <a class="cite" href="#ref-26">[26]</a></td><td><strong>세분화 전문가 + 공유 전문가</strong> — 더 많이, 더 작게 + 항상 켜진 공통 전문가</td><td>16B 모델이 활성 ~40%로 Llama 2 7B급 성능</td></tr>
+      <tr><td>2024-12</td><td><strong>DeepSeek-V3</strong> <a class="cite" href="#ref-27">[27]</a></td><td>256 라우팅 전문가 + 1 공유 전문가 · <strong>aux-loss-free 부하 균형</strong>(바이어스 조정)</td><td>총 671B / 활성 37B</td></tr>
       <tr><td>2025</td><td>Qwen3 MoE · Llama 4</td><td>MoE의 완전 표준화 — Llama 4는 전 모델 MoE 전환</td><td>Scout/Maverick 등</td></tr>
     </tbody>
   </table></div>
@@ -1145,8 +1145,8 @@ canvas{display:block;max-width:100%}
     <thead><tr><th>장치</th><th>도입 시기</th><th>하는 일</th><th>채택</th></tr></thead>
     <tbody>
       <tr><td>Warmup (LR 예열)</td><td>2017 원문 · Adam 최적화</td><td>초기 큰 기울기에 의한 발산 방지 — Post-LN에는 필수</td><td>전 모델</td></tr>
-      <tr><td>Pre-LN</td><td>GPT-2 (2019) · 이론: Xiong 2020 <a class="cite" href="#app-b">[9]</a></td><td>잔차 경로 직통화(2장 2.4절) — 깊은 스택 가능</td><td>전 모델</td></tr>
-      <tr><td><strong>RMSNorm</strong></td><td>2020년대 초 · Llama 채택 <a class="cite" href="#app-b">[28]</a></td><td>LayerNorm에서 평균 빼기(중심화)를 제거 — 계산 절감, 성능 동등</td><td>Llama 이후 사실상 전 모델</td></tr>
+      <tr><td>Pre-LN</td><td>GPT-2 (2019) · 이론: Xiong 2020 <a class="cite" href="#ref-9">[9]</a></td><td>잔차 경로 직통화(2장 2.4절) — 깊은 스택 가능</td><td>전 모델</td></tr>
+      <tr><td><strong>RMSNorm</strong></td><td>2020년대 초 · Llama 채택 <a class="cite" href="#ref-28">[28]</a></td><td>LayerNorm에서 평균 빼기(중심화)를 제거 — 계산 절감, 성능 동등</td><td>Llama 이후 사실상 전 모델</td></tr>
       <tr><td><strong>QK-norm</strong></td><td>Gemma 2 (2024) · Chameleon · Qwen3</td><td>어텐션 점수를 만들기 전 <strong>Q·K 자체를 정규화</strong> — 어텐션 로짓 폭발(attention logit spike)로 인한 loss 급등 방지</td><td>Gemma 2/3 · Qwen3 · OLMo 2 등</td></tr>
       <tr><td>z-loss</td><td>PaLM (2022)</td><td>로그잇 합의 크기를 묶어 오버플로·발산 억제</td><td>일부 대형 훈련</td></tr>
       <tr><td>Logit soft-capping</td><td>Gemma 2 (2024)</td><td>어텐션·최종 로짓을 tanh로 캡 — 급등 완충</td><td>Gemma 2</td></tr>
@@ -1249,16 +1249,16 @@ canvas{display:block;max-width:100%}
       <tr><td>Qwen 2.5 / 3</td><td>2024 / 2025-04</td><td>RMSNorm</td><td>RoPE (YaRN 확장)</td><td>GQA (Qwen3 일부 MoE)</td><td>SwiGLU / MoE</td><td>1M 컨텍스트 파생 · thinking 모드(Qwen3)</td></tr>
       <tr><td>OLMo 2</td><td>2024-11</td><td>RMSNorm + QK-norm</td><td>RoPE</td><td>GQA</td><td>SwiGLU</td><td><strong>완전 오픈</strong>(데이터·코드·체크포인트 전부)</td></tr>
       <tr><td><strong>DeepSeek-V2 / V3</strong></td><td>2024-05 / 2024-12</td><td>RMSNorm</td><td>RoPE (MLA 분리 설계)</td><td><strong>MLA</strong></td><td><strong>MoE (세분화+공유, 256+1)</strong></td><td><strong>MTP 내장</strong> · KV 캐시 ~93% 절감 · 671B/37B</td></tr>
-      <tr><td>Kimi K2</td><td>2025-06</td><td>RMSNorm</td><td>RoPE</td><td><strong>MLA</strong></td><td><strong>MoE (384+1 전문가)</strong></td><td>1T/32B · MTP 내장 계승</td></tr>
-      <tr><td><strong>Qwen3-Next</strong></td><td>2025-09</td><td>RMSNorm</td><td>RoPE</td><td><strong>선형(Gated DeltaNet) : Gated Attention = 3:1</strong></td><td><strong>MoE (512/10+1)</strong></td><td><strong>MTP 내장</strong> · 80B-A3B · 하이브리드 전환점</td></tr>
+      <tr><td>Kimi K2 <a class="cite" href="#app-b">[38]</a></td><td>2025-06</td><td>RMSNorm</td><td>RoPE</td><td><strong>MLA</strong></td><td><strong>MoE (384+1 전문가)</strong></td><td>1T/32B · MTP 내장 계승</td></tr>
+      <tr><td><strong>Qwen3-Next</strong> <a class="cite" href="#ref-36">[36]</a></td><td>2025-09</td><td>RMSNorm</td><td>RoPE</td><td><strong>선형(Gated DeltaNet) : Gated Attention = 3:1</strong></td><td><strong>MoE (512/10+1)</strong></td><td><strong>MTP 내장</strong> · 80B-A3B · 하이브리드 전환점</td></tr>
       <tr><td>Llama 4</td><td>2025-04</td><td>RMSNorm</td><td><strong>iRoPE</strong>(interleaved)</td><td>GQA</td><td><strong>MoE 전 전환</strong></td><td>모델 전체 MoE · 초장기 컨텍스트 지향</td></tr>
       <tr><td><strong>Kimi Linear</strong></td><td>2025-10</td><td>RMSNorm</td><td>RoPE</td><td><strong>KDA(델타넷) : MLA = 3:1</strong></td><td>MoE (48B-A3B)</td><td>KV 캐시 대폭 절감 · 1M 지향</td></tr>
-      <tr><td>MiniMax-M2</td><td>2025-10</td><td>RMSNorm + QK-norm</td><td>RoPE (부분)</td><td><strong>풀 GQA</strong></td><td>MoE (230B/10B)</td><td><strong>MTP 없음 — 예외 사례</strong></td></tr>
-      <tr><td><strong>GLM-5</strong></td><td>2026-02</td><td>RMSNorm</td><td>RoPE</td><td><strong>MLA + DSA(네이티브 스파스)</strong></td><td>MoE (256/8)</td><td>744B/약 40B · 1M 컨텍스트</td></tr>
-      <tr><td><strong>Inkling 2 Mini</strong></td><td>2026-11</td><td>RMSNorm</td><td>학습형 상대 위치 로짓</td><td><strong>SWA 5 : 풀 1 교차</strong> + <strong>중간 12층 ×3 루프</strong></td><td>MoE (128/8)</td><td><strong>DSpark 드래프터 내장</strong> · 26.4B/3.4B · 1M</td></tr>
+      <tr><td>MiniMax-M2 <a class="cite" href="#app-b">[39]</a></td><td>2025-10</td><td>RMSNorm + QK-norm</td><td>RoPE (부분)</td><td><strong>풀 GQA</strong></td><td>MoE (230B/10B)</td><td><strong>MTP 없음 — 예외 사례</strong></td></tr>
+      <tr><td><strong>GLM-5</strong> <a class="cite" href="#app-b">[39]</a></td><td>2026-02</td><td>RMSNorm</td><td>RoPE</td><td><strong>MLA + DSA(네이티브 스파스)</strong></td><td>MoE (256/8)</td><td>744B/약 40B · 1M 컨텍스트</td></tr>
+      <tr><td><strong>Inkling 2 Mini</strong> <a class="cite" href="#ref-33">[33]</a></td><td>2026-11</td><td>RMSNorm</td><td>학습형 상대 위치 로짓</td><td><strong>SWA 5 : 풀 1 교차</strong> + <strong>중간 12층 ×3 루프</strong></td><td>MoE (128/8)</td><td><strong>DSpark 드래프터 내장</strong> · 26.4B/3.4B · 1M</td></tr>
     </tbody>
   </table></div>
-  <p class="tbl-note">표 7-1. 주요 공개 모델의 구조 채택 지도 (공식 기술보고서·config 기준). Raschka의 아키텍처 갤러리·비교 글 <a class="cite" href="#app-b">[51][52]</a>이 다루는 축과 대응되며, 다이어그램은 이 책 오리지널입니다. DeepSeek·하이브리드·루프 계열의 상세는 8·9장.</p>
+  <p class="tbl-note">표 7-1. 주요 공개 모델의 구조 채택 지도 (공식 기술보고서·config 기준). Raschka의 아키텍처 갤러리·비교 글 <a class="cite" href="#ref-51">[51]</a><a class="cite" href="#ref-52">[52]</a>이 다루는 축과 대응되며, 다이어그램은 이 책 오리지널입니다. DeepSeek·하이브리드·루프 계열의 상세는 8·9장.</p>
 
   <h2><span class="secno">7.3</span>지도에서 읽히는 세 가지 패턴</h2>
   <ol>
@@ -1272,7 +1272,7 @@ canvas{display:block;max-width:100%}
       GPT-4·Claude·Gemini 같은 폐쇄 모델은 구조 세부가 공개되지 않아 이 지도에 넣을 수 없습니다(추정 기사가
       아닌 공식 정보만 수록). 오히려 이 "빈 칸"이 <strong>공개 모델 생태계가 왜 이만큼 정밀해졌는가</strong>를
       설명합니다 — 검증 가능한 구조 정보 자체가 오픈 모델의 경쟁력입니다. Raschka의 결론도 같습니다:
-      <em>"2025년의 아키텍처는 GPT-2 시대와 놀랍도록 유사하며, 변화는 주로 효율 개선"</em><a class="cite" href="#app-b">[42]</a>.
+      <em>"2025년의 아키텍처는 GPT-2 시대와 놀랍도록 유사하며, 변화는 주로 효율 개선"</em><a class="cite" href="#ref-42">[42]</a>.
     </p>
   </div>
 
@@ -1297,7 +1297,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">8.1</span>MoE 심화 — DeepSeek-V3의 정밀 설계</h2>
   <p>
-    DeepSeek-V3(2024-12, 총 671B / 토큰당 활성 37B)<a class="cite" href="#app-b">[27]</a>는 2024~26년 MoE 설계의
+    DeepSeek-V3(2024-12, 총 671B / 토큰당 활성 37B)<a class="cite" href="#ref-27">[27]</a>는 2024~26년 MoE 설계의
     정점으로 꼽힙니다. 채택한 세 가지 정밀 설계:
   </p>
   <ul>
@@ -1313,7 +1313,7 @@ canvas{display:block;max-width:100%}
   <h2><span class="secno">8.2</span>어텐션을 아예 갈아엎다 — SSM과 선형 어텐션</h2>
   <p>
     O(n²) 어텐션의 근본 대안은 <strong>상태 공간 모델(SSM)</strong>입니다. S4(2021)에서 시작해
-    Mamba(2023-12)<a class="cite" href="#app-b">[29]</a>가 <strong>selective SSM</strong>(입력에 따라 상태 갱신을 선택)으로
+    Mamba(2023-12)<a class="cite" href="#ref-29">[29]</a>가 <strong>selective SSM</strong>(입력에 따라 상태 갱신을 선택)으로
     완성한 이 구조는 어텐션과 근본적으로 다릅니다:
   </p>
   <div class="two-col">
@@ -1337,16 +1337,16 @@ canvas{display:block;max-width:100%}
     <thead><tr><th>모델</th><th>연도</th><th>구성</th><th>특기사항</th></tr></thead>
     <tbody>
       <tr><td>Mamba / Mamba-2</td><td>2023-12 / 2024-06</td><td>selective SSM 순수 계열</td><td>선형 시간 · 상수 상태 · 언어 모델 스케일 입증</td></tr>
-      <tr><td>Jamba (AI21)</td><td>2024-03</td><td>Mamba : Attention = <strong>1:7</strong> 하이브리드 + MoE (52B/12B)</td><td>최초의 프로덕션급 하이브리드 · 256K 컨텍스트</td></tr>
-      <tr><td><strong>Qwen3-Next</strong></td><td>2025-09</td><td><strong>Gated DeltaNet(선형) : Gated Attention = 3:1</strong> + 울트라 스파스 MoE(512/10+1) (80B-A3B)</td><td>디코드 &gt;10× 가속 주장 · MTP 내장(수용률 ~90%)</td></tr>
-      <tr><td>MiniMax-01</td><td>2025-01</td><td><strong>lightning attention(선형) : 소프트맥스 = 7:1</strong> + MoE (456B-A45.9B)</td><td>1M 학습 → <strong>4M 추론 외삽</strong></td></tr>
-      <tr><td><strong>Kimi Linear</strong></td><td>2025-10</td><td><strong>KDA(게이티드 델타넷 세분화) : MLA = 3:1</strong> + MoE (48B-A3B)</td><td>KV 캐시 <strong>최대 75% 절감</strong> · 1M 디코드 <strong>6×</strong> 공식 수치</td></tr>
+      <tr><td>Jamba (AI21) <a class="cite" href="#ref-35">[35]</a></td><td>2024-03</td><td>Mamba : Attention = <strong>1:7</strong> 하이브리드 + MoE (52B/12B)</td><td>최초의 프로덕션급 하이브리드 · 256K 컨텍스트</td></tr>
+      <tr><td><strong>Qwen3-Next</strong> <a class="cite" href="#ref-36">[36]</a></td><td>2025-09</td><td><strong>Gated DeltaNet(선형) : Gated Attention = 3:1</strong> + 울트라 스파스 MoE(512/10+1) (80B-A3B)</td><td>디코드 &gt;10× 가속 주장 · MTP 내장(수용률 ~90%)</td></tr>
+      <tr><td>MiniMax-01 <a class="cite" href="#ref-37">[37]</a></td><td>2025-01</td><td><strong>lightning attention(선형) : 소프트맥스 = 7:1</strong> + MoE (456B-A45.9B)</td><td>1M 학습 → <strong>4M 추론 외삽</strong></td></tr>
+      <tr><td><strong>Kimi Linear</strong> <a class="cite" href="#ref-38">[38]</a></td><td>2025-10</td><td><strong>KDA(게이티드 델타넷 세분화) : MLA = 3:1</strong> + MoE (48B-A3B)</td><td>KV 캐시 <strong>최대 75% 절감</strong> · 1M 디코드 <strong>6×</strong> 공식 수치</td></tr>
     </tbody>
   </table></div>
-  <p class="tbl-note">표 8-1. 하이브리드·선형 어텐션 모델 계보(공개 보고 기준). 공통 패턴: <b>선형 층 3 : 어텐션 층 1</b> 내지 그 유사 비율이 2025년 이후의 관례로 굳어가고 있습니다.</p>
+  <p class="tbl-note">표 8-1. 하이브리드·선형 어텐션 모델 계보(공개 보고 기준). 공통 패턴: <b>선형 층 3 : 어텐션 층 1</b> 내지 그 유사 비율이 2025년 이후의 관례로 굳어가고 있습니다. 그 외 Zamba(공유 어텐션 모듈) <a class="cite" href="#ref-55">[55]</a>, Samba(Mamba+SWA 교차) <a class="cite" href="#ref-56">[56]</a>, Bamba(IBM, ~2.5×) <a class="cite" href="#ref-57">[57]</a>, Falcon-H1(어텐션+SSM 병렬 결합) <a class="cite" href="#ref-58">[58]</a>가 이어졌습니다.</p>
   <p>
-    "왜 하이브리드인가"의 근거도 정리되어 있습니다. <em>Repeat After Me</em>(2024)<a class="cite" href="#app-b">[54]</a>는
-    복사·검색 과제에서 순수 SSM이 어텐션보다 열세임을 보였고, NVIDIA의 8B 규모 실증<a class="cite" href="#app-b">[43]</a>은
+    "왜 하이브리드인가"의 근거도 정리되어 있습니다. <em>Repeat After Me</em>(2024)<a class="cite" href="#ref-54">[54]</a>는
+    복사·검색 과제에서 순수 SSM이 어텐션보다 열세임을 보였고, NVIDIA의 8B 규모 실증<a class="cite" href="#ref-53">[53]</a>은
     <strong>28개 층 중 어텐션 4개만 남겨도(약 14%) recall 약점이 해소되어 평균 +2.65점으로 트랜스포머를 상회</strong>,
     128K 생성 시 최대 8배 빠르다고 보고했습니다 — "소수 어텐션 유지"가 관례가 된 표준 근거입니다.
   </p>
@@ -1358,10 +1358,10 @@ canvas{display:block;max-width:100%}
     훈련하는 네이티브 스파스</strong>가 등장했습니다 — 사후 근사가 아니라 구조 자체가 희소하므로 훈련과 추론이 일치합니다.
   </p>
   <ul>
-    <li><strong>NSA (DeepSeek, 2025-02)</strong><a class="cite" href="#app-b">[30]</a>: 압축·선택·슬라이딩 세 경로를 하드웨어 친화적으로 결합한 <strong>훈련 가능한 네이티브 스파스 어텐션</strong> — FlashAttention-2 대비 64K 디코딩 최대 <strong>11.6×</strong> 가속 보고.</li>
-    <li><strong>MoBA (Moonshot, 2025-02)</strong><a class="cite" href="#app-b">[31]</a>: 블록 단위로 "어느 블록을 볼지"를 <em>어텐션의 MoE처럼</em> 라우팅 — 희소가 어려운 상황에서는 풀 어텐션으로 자동 폴백.</li>
-    <li><strong>DSA 계열 (DeepSeek, 2025-09~)</strong><a class="cite" href="#app-b">[49]</a>: DeepSeek Sparse Attention — <strong>V3.2-Exp(2025-09)에서 데뷔 → V3.2(2025-12) 정식화</strong>되었고, <strong>GLM-5(2026-02, MLA+DSA 결합)</strong>까지 확산됐습니다. 사전학습 구조에 희소 어텐션이 스며든 사례.</li>
-    <li><strong>네이티브 스파스 체크포인트</strong>: DeepSeek-V4.1-Flash(552B MoE — 프리필 활성 8B/디코드 활성 16B, FP4 KV 캐시)와 Tencent HY4 계열(2026)은 top-k 희소 어텐션 인덱스를 <strong>모델의 일부로 배포</strong> — 시리즈 1권 6.3절 DFly2가 이 인덱스를 재활용했던 이유입니다.</li>
+    <li><strong>NSA (DeepSeek, 2025-02)</strong><a class="cite" href="#ref-30">[30]</a>: 압축·선택·슬라이딩 세 경로를 하드웨어 친화적으로 결합한 <strong>훈련 가능한 네이티브 스파스 어텐션</strong> — FlashAttention-2 대비 64K 디코딩 최대 <strong>11.6×</strong> 가속 보고.</li>
+    <li><strong>MoBA (Moonshot, 2025-02)</strong><a class="cite" href="#ref-31">[31]</a>: 블록 단위로 "어느 블록을 볼지"를 <em>어텐션의 MoE처럼</em> 라우팅 — 희소가 어려운 상황에서는 풀 어텐션으로 자동 폴백.</li>
+    <li><strong>DSA 계열 (DeepSeek, 2025-09~)</strong><a class="cite" href="#ref-49">[49]</a>: DeepSeek Sparse Attention — <strong>V3.2-Exp(2025-09)에서 데뷔 → V3.2(2025-12) 정식화</strong>되었고, <strong>GLM-5(2026-02, MLA+DSA 결합)</strong>까지 확산됐습니다. 사전학습 구조에 희소 어텐션이 스며든 사례.</li>
+    <li><strong>네이티브 스파스 체크포인트</strong>: DeepSeek-V4.1-Flash <a class="cite" href="#ref-39">[39]</a>(552B MoE — 프리필 활성 8B/디코드 활성 16B, FP4 KV 캐시)와 Tencent HY4 계열(2026)은 top-k 희소 어텐션 인덱스를 <strong>모델의 일부로 배포</strong> — 시리즈 1권 6.3절 DFly2가 이 인덱스를 재활용했던 이유입니다.</li>
   </ul>
   <p>
     Gemma 2/3의 <strong>local:global 교차 배치</strong>(대부분 슬라이딩 윈도 층 + 몇 개의 전역 층)는 이 흐름의
@@ -1431,15 +1431,15 @@ canvas{display:block;max-width:100%}
     <div class="co-title">📚 계보 — 2018년의 낡은 아이디어가 2026년에 주류로</div>
     <p>
       같은 블록을 반복하는 아이디어는 <strong>Universal Transformers</strong>(Dehghani et al. 2018, ICLR 2019
-      <a class="cite" href="#app-b">[32]</a>)까지 거슬러 올라갑니다 — 동일 블록을 여러 번 통과시키고 필요 시 적응적으로
+      <a class="cite" href="#ref-32">[32]</a>)까지 거슬러 올라갑니다 — 동일 블록을 여러 번 통과시키고 필요 시 적응적으로
       멈추는(adaptive computation time 계열) 구조였습니다. 당시엔 "언제나 더 나은 것은 아니었다"로 잊혔지만,
       <strong>루프의 학습 특성 연구</strong>(Looped Transformers are Better at Learning Learning Algorithms, ICLR 2024
-      <a class="cite" href="#app-b">[46]</a>)가 가능성을 다시 열고, <strong>잠재 추론</strong> 시도(Coconut, Meta 2024
-      <a class="cite" href="#app-b">[44]</a>), <strong>수십억 규모 최초의 재귀 깊이 모델</strong>(Geiping et al. 2025
-      <a class="cite" href="#app-b">[45]</a>), <strong>7M 파라미터 재귀 모델로 ARC-AGI를 풀어낸 TRM</strong>(2025
-      <a class="cite" href="#app-b">[47]</a>)을 거쳐 <strong>2026년 Thinking Machines Lab의 Inkling-2-Mini</strong>로
+      <a class="cite" href="#ref-46">[46]</a>)가 가능성을 다시 열고, <strong>잠재 추론</strong> 시도(Coconut, Meta 2024
+      <a class="cite" href="#ref-44">[44]</a>), <strong>수십억 규모 최초의 재귀 깊이 모델</strong>(Geiping et al. 2025
+      <a class="cite" href="#ref-45">[45]</a>), <strong>7M 파라미터 재귀 모델로 ARC-AGI를 풀어낸 TRM</strong>(2025
+      <a class="cite" href="#ref-47">[47]</a>)을 거쳐 <strong>2026년 Thinking Machines Lab의 Inkling-2-Mini</strong>로
       이어지며 처음으로 "실전 프론티어급" 구조가 되었습니다. 같은 해 오픈웨이트 루프 모델 SenseNova-Loop-9B
-      <a class="cite" href="#app-b">[50]</a>도 등장했습니다.
+      <a class="cite" href="#ref-50">[50]</a>도 등장했습니다.
     </p>
   </div>
 
@@ -1483,11 +1483,11 @@ canvas{display:block;max-width:100%}
     <g font-size="11.5" fill="#5d626c">
       <text x="44" y="228">· 총 24개 저장 층(4블록×6) · MoE 128 전문가 / 8 활성 · 총 26.4B / 활성 3.4B(루프 포함 유효 ~5.4B)</text>
       <text x="44" y="250">· 어텐션: 블록당 SWA(창 1,024) 5개 + 풀 어텐션 1개 · 24Q/8KV · 컨텍스트 1M · 멀티모달</text>
-      <text x="44" y="272">· Attention Residuals: 각 층이 이전 블록 출력들을 자기 비율로 혼합(Kimi 논문 기반, 단일 누적 합 대신)</text>
+      <text x="44" y="272">· Attention Residuals: 각 층이 이전 블록 출력들을 자기 비율로 혼합(Kimi 논문 기반 <a class="cite" href="#ref-48">[48]</a>, 단일 누적 합 대신)</text>
       <text x="44" y="294">· 가변 루프(varloop) 학습 1~5패스(주로 3) · <tspan font-weight="700" fill="#4f46e5">체크포인트에 DSpark 3층 드래프터 내장</tspan> — 추측 디코딩 기본 지원(시리즈 1권 6.3절!)</text>
     </g>
   </svg>
-  <figcaption><b>그림 9-1.</b> Inkling-2-Mini의 루프 구조 (공식 공개 정보 기준 <a class="cite" href="#app-b">[33]</a>). "저장된 층"과 "적용된 층"이 분리된 것이 핵심 — 파일 크기는 24층인데 연산 깊이는 루프 수로 자유롭게 조절됩니다.</figcaption>
+  <figcaption><b>그림 9-1.</b> Inkling-2-Mini의 루프 구조 (공식 공개 정보 기준 <a class="cite" href="#ref-33">[33]</a>). "저장된 층"과 "적용된 층"이 분리된 것이 핵심 — 파일 크기는 24층인데 연산 깊이는 루프 수로 자유롭게 조절됩니다.</figcaption>
   </figure>
 
   <h2><span class="secno">9.3</span>루프의 경제학 — 무엇을 사고 무엇을 잃나</h2>
@@ -1524,7 +1524,7 @@ canvas{display:block;max-width:100%}
       루프가 사는 것은 <em>정확도</em>입니다 — "같은 정답 품질 기준"으로 비교해야 이득이고, 어려운 문제일수록
       이득 구간이 넓어집니다(쉬운 문제는 루프를 줄이는 적응형이 필수 — varloop가 그 이유). 또
       <strong>KV 캐시가 루프마다 증가</strong>(Recurrent 층의 K/V 재생성)하고, 잠재 추론은 모니터링이 어렵다는
-      실무 단점도 있습니다. 채널톡 기술블로그의 독립 벤치마크 분석<a class="cite" href="#app-b">[34]</a>는
+      실무 단점도 있습니다. 채널톡 기술블로그의 독립 벤치마크 분석<a class="cite" href="#ref-34">[34]</a>는
       이 구조가 Qwen3.8-27B급 대비 약 2.8배 적은 연산으로 동급 품질을 냈다고 평가했지만, 수치는 공식 재검증이
       이어지고 있다는 점을 감안해야 합니다.
     </p>
@@ -1601,9 +1601,9 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">10.3</span>시리즈 연결 — 다음 학습으로</h2>
   <ul>
-    <li><strong>축⑥의 전체 이야기</strong>(토큰 예측·드래프터·수용률 수학)는 시리즈 1권 <a href="speculative-decoding-book.html">«투기적 디코딩 완전 정복»</a>이 담당합니다 — 본 책 6.3절·9장과 정확히 맞물립니다.</li>
+    <li><strong>축⑥의 전체 이야기</strong>(토큰 예측·드래프터·수용률 수학)는 시리즈 1권 <a href="speculative-decoding-book.html">«투기적 디코딩 완전 정복»</a><a class="cite" href="#ref-40">[40]</a>이 담당합니다 — 본 책 6.3절·9장과 정확히 맞물립니다.</li>
     <li>축①③의 <strong>시스템·서빙 관점</strong>(KV 캐시 실전 관리, 스케줄링, 양자화)은 추론 최적화 심화 주제로 이어집니다.</li>
-    <li>이 책의 참고 자료(Raschka 갤러리 <a class="cite" href="#app-b">[41]</a>·비교 글 <a class="cite" href="#app-b">[42]</a>·Inside LLMs <a class="cite" href="#app-b">[43]</a>)는 모델별 구조를 더 파고들 때의 1차 참고입니다.</li>
+    <li>이 책의 참고 자료(Raschka 갤러리 <a class="cite" href="#ref-41">[41]</a>·비교 글 <a class="cite" href="#ref-42">[42]</a>·Inside LLMs <a class="cite" href="#ref-43">[43]</a>)는 모델별 구조를 더 파고들 때의 1차 참고입니다.</li>
   </ul>
 
   <div class="co intuition">
