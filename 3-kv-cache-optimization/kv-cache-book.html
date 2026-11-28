@@ -1545,10 +1545,10 @@ function fit(cv){
     ctx.clearRect(0,0,W,H);
     var lens = [];
     for (var i=0;i<nReq;i++) lens.push(Math.max(UNIT, Math.round(avgLen * (0.7 + Math.random() * 0.6))));
-    // 연속 할당: 최대 길이로 예약, 실제 사용만 채움
-    var reserve = maxLen * nReq * UNIT, used = lens.reduce(function(a,b){return a+b;},0) * UNIT;
-    var cell = 10, cols = Math.floor((W-40)/cell), rows = 14, cells = cols*rows;
-    // grid: 페이징 — used만 초록 채움
+    // 연속 할당: 최대 길이로 예약, 실제 사용만 채움 (단위: 토큰)
+    var reserve = maxLen * nReq, used = lens.reduce(function(a,b){return a+b;},0);
+    var cell = 10, cols = Math.floor((W-40)/cell), rows = 16, cells = cols*rows;
+    // grid: 페이징 — 필요 블록 수 = ceil(토큰 / 16)
     var pageCells = Math.ceil(used / UNIT);
     var contUsed = Math.round(used/reserve*100);
     // 제목 1줄 (연속 할당 낭비 강조)
@@ -1565,14 +1565,14 @@ function fit(cv){
     // 그리드 아래 요약 2줄
     ctx.font = "12px 'Noto Sans KR', sans-serif";
     ctx.fillStyle = "#115e59";
-    ctx.fillText("페이징 활용률: ~100% (테이블 오버헤드 제외)", 20, Math.min(30 + rows*cell + 24, H - 26));
+    ctx.fillText("페이징 활용률: " + Math.round(used / (pageCells*UNIT) * 100) + "% (테이블 오버헤드 제외)", 20, Math.min(30 + rows*cell + 24, H - 26));
     ctx.font = "11px 'Noto Sans KR', sans-serif"; ctx.fillStyle = "#87909a";
     ctx.fillText("요청별 실제 길이: " + lens.join(" · "), 20, H - 8);
     // KPI 갱신
     var perReqPages = Math.max(1, Math.ceil(pageCells / nReq));
     var freeCells = Math.max(0, cells - pageCells);
     document.getElementById("pg-util-cont").textContent = contUsed + "%";
-    document.getElementById("pg-util-page").textContent = "100%";
+    document.getElementById("pg-util-page").textContent = Math.round(used / (pageCells*UNIT) * 100) + "%";
     document.getElementById("pg-fit").textContent = "+" + Math.max(0, Math.floor(freeCells / perReqPages)) + "개";
   }
   function update(){
