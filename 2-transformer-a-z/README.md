@@ -59,5 +59,5 @@
 ## 시리즈 1권과의 연결
 
 축⑥(토큰 예측)의 전체 이야기 — 드래프터·수용률 수학·서빙 — 는
-[시리즈 1권 «투기적 디코딩 완전 정복»](../speculative-decoding/speculative-decoding-book.html)이 담당합니다.
+[시리즈 1권 «투기적 디코딩 완전 정복»](../1-speculative-decoding/speculative-decoding-book.html)이 담당합니다.
 본 책 6.3절(DFlash2·DSpark·DFly2)·9장(MTP 내장화·Inkling의 DSpark 내장)과 정확히 맞물립니다.

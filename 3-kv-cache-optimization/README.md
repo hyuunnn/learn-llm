@@ -38,5 +38,5 @@ API prompt caching 문서(OpenAI·Anthropic·DeepSeek).
 
 ## 함께 읽기
 
-- [시리즈 1권 · 투기적 디코딩 완전 정복](../speculative-decoding/)
-- [시리즈 2권 · 트랜스포머 A-Z](../transformer-a-z/)
+- [시리즈 1권 · 투기적 디코딩 완전 정복](../1-speculative-decoding/)
+- [시리즈 2권 · 트랜스포머 A-Z](../2-transformer-a-z/)
