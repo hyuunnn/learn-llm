@@ -1919,7 +1919,8 @@ canvas{display:block;max-width:100%}
   <p>
     EAGLE 계열(7장)이 남긴 마지막 병목은 <strong>드래프트 자체의 직렬성</strong>입니다. γ개 토큰을 뽑으려면
     소형 forward를 <span class="m">γ</span>회 돌아야 하고, 드래프트를 길게 할수록 드래프트 비용 <span class="m">γc</span>가
-    검증 이득을 침식합니다(3장). 2025~26년의 해답은 두 갈래로 응집되었습니다.
+    검증 이득을 침식합니다(3장). 시간순으로는 7장의 EAGLE(2024) 이후의 발전이지만, "모델에 얹는 드래프터" 계열이라
+    이 장에서 함께 정리합니다. 2025~26년의 해답은 두 갈래로 응집되었습니다.
   </p>
   <ul>
     <li><strong>(a) 블록 병렬 드래프터</strong> — vLLM <code>speculators</code> 생태계(DFlash·DFlash2·DSpark·XPress): 드래프트 γ개를 <em>한 번의 forward</em>로 동시에 예측해 드래프트 지연을 γ회 → 1회로 압축합니다.</li>
@@ -1954,51 +1955,38 @@ canvas{display:block;max-width:100%}
   <div class="method m-orange">
     <div class="m-head"><span class="m-name">DFlash2</span><span class="badge lossless">무손실</span><span class="m-meta">Inco 블로그 <a class="cite" href="#ref-48">[48]</a> · SpecForge 문서 <a class="cite" href="#ref-49">[49]</a></span></div>
     <p>
-      DFlash의 약점은 <strong>후미 감쇠(suffix decay)</strong>입니다 — 병렬 예측이라 블록 안에서 앵커에서 멀어질수록
-      정확도가 떨어집니다(실험: 블록 내 4~5층 어텐션이 전체의 9.4%만 사용). DFlash2는 이를 두 개의 초경량 모듈로 고칩니다.
-    </p>
-    <ol>
-      <li><strong>투탭(two-tap) 동적 깊이별 합성곤:</strong> 모든 어텐션·MLP 하위층 앞뒤에 <span class="m">Conv(x)<sub>t</sub> = k<sub>t,0</sub>⊙x<sub>t</sub> + k<sub>t,1</sub>⊙x<sub>t−1</sub></span> 형태의 인접 토큰 교환 경로를 삽입합니다(커널은 학습된 기저 + 히든 스테이트 기반 소형 보정, 16채널당 1회). 파라미터 +16.5M(3%), 사이클 지연 +0.7% — 대신 층 15개를 추가한 대안(+15.2% 지연)과 거의 같은 정확도를 냅니다.</li>
-      <li><strong>저랭크 경로 선택기(selector):</strong> 각 위치 top-16 후보를 유지하고 인접 후보 쌍을 <span class="m">S<sub>t</sub>(a,b) = U<sub>t</sub>(b) + ⟨A(a)⊙H(h<sub>t</sub>), B(b)⟩</span>로 병렬 채점합니다 — 후보 자체의 로짓 + "선행 토큰과의 궁합" 저랭크 점수. 최종 걷기(greedy/샘플링)만 순차입니다. +2.0M 파라미터·+0.6% 지연으로, DSpark의 보정 모듈(+77.8M·+9.6%) 대비 <strong>40× 적은 파라미터·16× 낮은 지연 오버헤드</strong>를 주장합니다.</li>
-    </ol>
-    <p>
-      출력은 표준 거절 샘플링으로 <em>증명 가능하게 불변</em>(무손실)입니다. 성능: 자기회귀 대비 <strong>약 3×</strong>
-      (같은 출력), 검증 1회당 출력 +20%를 오버헤드 ~1%로 달성, 벤치마크 평균 수용 길이는
-      Qwen3.5-4B에서 <strong>MTP 4.54 → DFlash 4.92 → DSpark 5.49 → <u>DFlash2 5.97</u></strong>
-      (DFlash 대비 +21%), SGLang 배치 1에서 Qwen3.8-27B 2.7~3.4×. 공개 드래프터:
-      <code>incoai/Qwen3.8-27B-DFlash2</code>, <code>incoai/Muse-Glimmer-30B-DFlash2</code>.
-      학습은 SGLang <strong>SpecForge</strong>가 공식 지원하고(온라인/오프라인 히든 스테이트 캡처), SGLang PR #35371 이상에서
-      <code>DFlash2DraftModel</code>로 서빙됩니다 <a class="cite" href="#ref-49">[49]</a>.
+      DFlash의 약점은 <strong>후미 감쇠(suffix decay)</strong>입니다 — 병렬 예측이라 앵커에서 멀어질수록 정확도가 떨어지고,
+      슬롯별 top-1을 이어 붙이면 문장이 어긋납니다. DFlash2는 두 개의 초경량 보정으로 이를 고칩니다 —
+      ① 모든 하위층 앞뒤의 <strong>투탭 동적 합성곤</strong>(인접 토큰 정보 교환, 지연 +0.7%),
+      ② top-16 후보에 <strong>저랭크 경로 선택기</strong>("선행 토큰과의 궁합"까지 점수화, +2.0M — DSpark의 보정 대비 40× 작음).
+      출력은 표준 거절 샘플링 검증으로 <em>무손실</em>이 유지됩니다.
     </p>
     <div class="spec-strip">
-      <span class="s">vLLM: method <b>"dflash"</b> (모델 config로 DFlash2 구현 선택)</span>
-      <span class="s">SGLang: --speculative-algorithm DFLASH</span>
-      <span class="s">후미 감쇠 해소: 블록 끝 어텐션 9.4% → 0.5%</span>
-      <span class="s">수용 길이: DFlash 4.92 → <b>5.97</b> (+21%)</span>
+      <span class="s">수용 길이: MTP 4.54 → DFlash 4.92 → DSpark 5.49 → <b>DFlash2 5.97</b> (+21%)</span>
+      <span class="s">후미 감쇠: 블록 끝 어텐션 9.4% → 0.5%</span>
+      <span class="s">자기회귀 대비 <b>약 3×</b> (같은 출력)</span>
     </div>
     <p>
-      <small>정밀 주의: 선택기는 top-k 후보 집합 <em>안에서만</em> 경로를 고를 수 있습니다 — 커버리지(후보에 정답이 있을 확률,
-      Recall@16 99.5%)와 수용률은 별개 지표이며, SpecForge 문서도 Inco의 수치를 "다른 타깃·배치·런타임에 대한 보증이 아님"으로 규정합니다.</small>
+      서빙·학습: SGLang(<code>--speculative-algorithm DFLASH</code>)·vLLM(<code>method:"dflash"</code> — 이 구현은 검증 전체
+      어휘·비양자화 LM 헤드 필요)·TensorRT-LLM·llama.cpp. 학습은 SGLang <strong>SpecForge</strong>가 공식 지원 <a class="cite" href="#ref-49">[49]</a>.
+      주의: 선택기는 top-k 후보 <em>집합 안에서만</em> 경로를 고릅니다 — 커버리지와 수용률은 별개 지표입니다.
+      <a href="detail-drafters.html#dflash2"><strong>→ 심화: 합성곤·선택기 수식과 ON/OFF 데모 (별첨 ②)</strong></a>
     </p>
   </div>
 
   <div class="method m-orange">
     <div class="m-head"><span class="m-name">DSpark</span><span class="badge lossless">무손실</span><span class="m-meta">arXiv:2607.05147 (2026-07) <a class="cite" href="#ref-47">[47]</a> · vLLM 적응형 검증 <a class="cite" href="#ref-34">[34]</a></span></div>
     <p>
-      DSpark 논문은 병렬 드래프터의 두 가지 병리를 정확히 짚습니다 — 블록 내 상호 의존이 없어
-      <strong>수용률이 블록 뒤쪽에서 급락(suffix decay)</strong>하고, 그 결과 긴 블록을 검증하면
-      <em>"거절 위험이 높은 토큰에 배치 용량을 낭비"</em>합니다. 해법은 두 층위입니다.
+      병렬 드래프터의 두 병리 — <strong>블록 뒤쪽 수용률 급락</strong>과 <strong>"거절 위험이 높은 토큰에 배치 낭비"</strong> — 에 대해,
+      병렬 백본에 <strong>가벼운 순차 모듈</strong>(마르코프 헤드)을 결합해 후미 감쇠를 완화하고, <strong>confidence 헤드</strong>가
+      보고하는 "접두사 생존 확률"로 <strong>요청별 검증 길이를 다르게 배정</strong>합니다(confidence-scheduled 검증 —
+      8.1절 동적 γ의 시스템 버전이며, vLLM 적응형 검증이 DSpark만 지원하는 이유입니다 <a class="cite" href="#ref-36">[36]</a>).
     </p>
-    <ol>
-      <li><strong>준자기회귀(semi-autoregressive) 구조:</strong> 병렬 백본에 <em>가벼운 순차 모듈</em>(블록 내 의존성 모델링)을 결합해 후미 감쇠를 완화합니다.</li>
-      <li><strong>confidence-scheduled 검증:</strong> 각 요청의 "접두사 생존 확률" 추정치와 엔진 스루풋 프로파일을 근거로 <em>요청별 검증 길이를 다르게</em> 설정합니다 — 8.1절(동적 γ)의 시스템 버전이며, vLLM의 적응형 검증이 현재 DSpark만 지원하는 이유입니다.</li>
-    </ol>
     <p>
-      성능은 프로덕션 규모에서 보고되었습니다 — <strong>DeepSeek-V4 서빙 시스템의 실제 트래픽에서,
-      기본값인 MTP-1 대비 동일 스루풋 조건에서 사용자별 생성 속도 60~85% 향상</strong>, 엄격한 인터랙티브 제약에서도
-      스루풋 저하 없이 파레토 경계를 이동시켰다고 주장합니다. 저자진에 DeepSeek 계열 인물들이 포함되어 있어
-      사실상 "DeepSeek 생태계의 다음 세대 드래프터"로 읽을 수 있습니다. vLLM speculators에서는
-      DFlash + 마르코프 헤드 + 수용률 예측 헤드 조합으로 구현되어 있습니다 <a class="cite" href="#ref-36">[36]</a>.
+      DeepSeek-V4 서빙의 실제 트래픽에서 <strong>MTP-1 대비 동일 스루풋 조건으로 사용자별 생성 속도 +60~85%</strong>,
+      인터랙티브 제약에서도 스루풋 저하 없이 파레토 경계를 이동시켰다고 주장합니다 — 사실상 DeepSeek 생태계의
+      다음 세대 드래프터입니다.
+      <a href="detail-drafters.html#dspark"><strong>→ 심화: 구조 그림과 검증 스케줄링 해설 (별첨 ③)</strong></a>
     </p>
   </div>
 
@@ -2025,28 +2013,19 @@ canvas{display:block;max-width:100%}
   <div class="method m-purple">
     <div class="m-head"><span class="m-name">DFly2 (Tencent)</span><span class="badge lossless">무손실 (표준 검증)</span><span class="m-meta">AngelSpec · arXiv:2611.34776 <a class="cite" href="#ref-45">[45]</a></span></div>
     <p>
-      가장 최근의 발상 전환입니다 — <strong>"체크포인트 네이티브"</strong> 스페큘레이티브 디코더.
-      EAGLE·DFlash 계열이 "타깃 위에 드래프터를 얹는" 후치(add-on) 설계라면, DFly2는
-      <strong>모델 배포 체크포인트 자체에 드래프트 가중치와 설정이 포함</strong>되어 나옵니다. 대상은
-      네이티브 스파스 LLM(HY4·HY4 Flash 등) 전용입니다.
-    </p>
-    <p>
-      메커니즘: 타깃의 <strong>히든 스테이트 + top-k 희소 어텐션 인덱스 + 공유 KV 저장소</strong>를 재활용해
-      토큰 여러 개를 병렬 드래프트합니다. 드래프트 전용 KV 캐시가 없어(타깃 KV 공유) 메모리 부담이 상수 수준이고,
-      분리형 서빙(prefill/decode 분리)에서 전송된 KV만으로 드래프트가 가능합니다.
-      HY4 Flash용 드래프터는 약 0.85B·5층 규모입니다. 보고된 수치로는 <strong>최대 4.2×, 64K 문맥에서 스루풋 +81%</strong>
-      (논문·서드파티 분석 기준 — vLLM 문서는 워크로드별 측정을 권고합니다).
+      가장 최근의 발상 전환 — <strong>"체크포인트 네이티브"</strong>. 후치(add-on) 설계(EAGLE·DFlash)와 달리
+      <strong>모델 배포 체크포인트 자체에 드래프트 가중치·설정이 포함</strong>되어 나옵니다(네이티브 스파스 LLM
+      HY4 계열 전용). 드래프트 층(약 0.85B·5층)은 타깃의 <strong>히든 스테이트 + top-k 희소 어텐션 인덱스 +
+      공유 KV 저장소</strong>를 재활용해 토큰 여러 개를 병렬 제안합니다 — <strong>드래프트 전용 KV 캐시가 없어</strong>
+      메모리·롤백 부담이 구조적으로 사라집니다. MTP 내장(6.2절)이 시작한 "드래프터의 모델 흡수" 흐름을 완성하는 형태입니다.
     </p>
     <div class="spec-strip">
       <span class="s">vLLM: <b>method "dfly"</b>, num_speculative_tokens 5</span>
-      <span class="s">제약: 타깃·드래프트 TP 일치, 문맥 병렬 1</span>
-      <span class="s">미지원: LoRA · 마이크로배치 · 이기종 어휘 · 적응형 검증</span>
-      <span class="s">드래프트 샘플링: greedy / probabilistic(온도별)</span>
+      <span class="s">보고 수치: 최대 4.2× · 64K 문맥 스루풋 +81% (워크로드별 측정 권고)</span>
+      <span class="s">제약: 전용 체크포인트 · TP 일치 · LoRA 등 미지원</span>
     </div>
     <p>
-      이 계열의 의미는 구조적입니다. <strong>"모델과 드래프터가 한 체크포인트로 배포되는 시대"</strong>가 열리면
-      사용자는 드래프터를 고르고·학습하고·결합하는 일(4~7장) 자체가 서빙 설정으로 내려갑니다.
-      DeepSeek-V3의 MTP 내장(6.2절)이 그 전조였고, DFly2는 그것을 스파스 연산까지 활용해 확장한 형태입니다.
+      <a href="detail-drafters.html#dfly2"><strong>→ 심화: KV 공유·희소 인덱스 재활용 메커니즘 (별첨 ④)</strong></a>
     </p>
   </div>
 
@@ -2681,6 +2660,25 @@ vllm serve tencent/Hy4-flash-FP8 \
     </tbody>
   </table></div>
   <p class="tbl-note">표 10-1. 전체 요약 비교. "무엇을 쓸지"는 그림 9-1의 의사결정 트리로.</p>
+
+  <h3>같은 조건에서의 정량 비교 — Spec-Bench (2024년 초 기준)</h3>
+  <p>
+    방법마다 측정 환경이 달라 수치를 나란히 놓기 어렵지만, 서베이 <a class="cite" href="#ref-3">[3]</a>는
+    <strong>동일 조건</strong>(Vicuna-7B, RTX 3090, 배치 1)에서 초기 방법들을 통일 비교했습니다 —
+    "각 방법의 성격"을 읽는 용도로 참고하세요.
+  </p>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>방법</th><th class="num">T=0 가속</th><th class="num">T=1 가속</th><th>성격</th></tr></thead>
+    <tbody>
+      <tr><td>EAGLE</td><td class="num">2.08×</td><td class="num">1.74×</td><td>당시 최고 — 이후 EAGLE-2/3으로 계승(7장)</td></tr>
+      <tr><td>SpS (드래프트 모델)</td><td class="num">1.77×</td><td class="num">1.49×</td><td>3장의 표준 방식</td></tr>
+      <tr><td>PLD</td><td class="num">1.62×</td><td class="num">—</td><td>요약 태스크에서는 ~2.4×까지(5.1절)</td></tr>
+      <tr><td>Medusa</td><td class="num">1.48×</td><td class="num">—</td><td>T≠0에서 유손실 주의(6.1절)</td></tr>
+      <tr><td>REST</td><td class="num">1.39×</td><td class="num">1.35×</td><td>검색 기반(5.2절)</td></tr>
+      <tr><td>Lookahead</td><td class="num">1.11×</td><td class="num">—</td><td>FLOPs 대량 소모(5.3절)</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tbl-note">표 10-2. Spec-Bench 통일 조건 비교(서베이 [3], 2024 초). 이후 EAGLE-3(4~5×)·DFlash2(수용 길이 5.97)·DFly2(최대 4.2×) 등이 상한을 계속 올렸습니다 — 이 표는 상대적 성격 파악용이며, 최신 수치는 각 장의 실측값을 따릅니다.</p>
 
   <h2><span class="secno">10.2</span>FAQ — 책에서 아직 답하지 못한 질문들</h2>
   <div class="method m-orange">
