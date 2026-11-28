@@ -354,8 +354,8 @@ svg .lit{transition:opacity .3s}
       <rect x="312" y="200" width="90" height="14" rx="4" fill="#d97706"/><text x="372" y="229" text-anchor="middle" font-size="10.5" fill="#5d626c">슬롯2 · 중간</text>
       <rect x="456" y="200" width="60" height="14" rx="4" fill="#dc2626"/><text x="516" y="229" text-anchor="middle" font-size="10.5" fill="#5d626c">슬롯3 · 낮음</text>
     </g>
-    <text x="640" y="212" font-size="10.5" fill="#8b8f99">원인: 블록 내 4~5층 어텐션이</text>
-    <text x="640" y="228" font-size="10.5" fill="#8b8f99">전체의 9.4%만 사용(인코 블로그)</text>
+    <text x="766" y="212" text-anchor="end" font-size="10.5" fill="#8b8f99">원인: 블록 내 4~5층 어텐션이</text>
+    <text x="766" y="228" text-anchor="end" font-size="10.5" fill="#8b8f99">전체의 9.4%만 사용(인코 블로그)</text>
   </svg>
   <figcaption><b>그림 2-1.</b> DFlash의 구조와 약점. forward 1회로 블록 전체를 채우는 대신, 뒤쪽 슬롯일수록 "이웃 토큰의 정보"가 부족해 정확도가 떨어집니다 — DFlash2가 고치는 지점.</figcaption>
   </figure>
@@ -464,9 +464,10 @@ svg .lit{transition:opacity .3s}
     <text x="665" y="126" text-anchor="middle" font-size="10.5" fill="#b45309">→ 검증 스케줄러에 보고</text>
     <path d="M510,95 L566,95" stroke="#8b8f99" fill="none" marker-end="url(#ar4)"/>
     <!-- comparison note -->
-    <rect x="30" y="164" width="730" height="60" rx="12" fill="#f2efe6" stroke="#e4ddcb"/>
-    <text x="395" y="190" text-anchor="middle" font-size="12" fill="#26282e">DFlash2와 같은 문제(후미 감쇠)에 대한 <tspan font-weight="700" fill="#5b21b6">다른 해법</tspan> — DFlash2는 "합성곤+선택기"(보정 2.0M), DSpark는 "순차 모듈+검증 스케줄"(보정 +77.8M, +9.6% 지연)</text>
-    <text x="395" y="212" text-anchor="middle" font-size="11.5" fill="#5d626c">DSpark는 정확도 투자가 큰 대신, <tspan font-weight="700">검증 단계까지 제어</tspan>하는 시스템 통합이 강점</text>
+    <rect x="30" y="164" width="730" height="76" rx="12" fill="#f2efe6" stroke="#e4ddcb"/>
+    <text x="395" y="186" text-anchor="middle" font-size="12" fill="#26282e">DFlash2와 같은 문제(후미 감쇠)에 대한 <tspan font-weight="700" fill="#5b21b6">다른 해법</tspan> — 같은 목표, 다른 설계</text>
+    <text x="395" y="208" text-anchor="middle" font-size="11.5" fill="#5d626c">DFlash2 = 합성곤+선택기(보정 2.0M) · DSpark = 순차 모듈+검증 스케줄(보정 +77.8M, +9.6%)</text>
+    <text x="395" y="228" text-anchor="middle" font-size="11.5" fill="#5d626c">DSpark는 정확도 투자가 큰 대신, <tspan font-weight="700">검증 단계까지 제어</tspan>하는 시스템 통합이 강점</text>
   </svg>
   <figcaption><b>그림 3-1.</b> DSpark의 구성. 병렬 백본(빠름) 위에 가벼운 순차 모듈(정확)을 얹어 후미 감쇠를 완화하고, confidence 헤드로 검증 스케줄링까지 지원합니다.</figcaption>
   </figure>
@@ -568,13 +569,13 @@ svg .lit{transition:opacity .3s}
     <g font-size="12" text-anchor="middle">
       <rect x="24" y="40" width="230" height="66" rx="10" fill="#eceefc" stroke="#4f46e5"/>
       <text x="139" y="66" font-size="12" font-weight="800" fill="#3730a3">① 타깃 히든 스테이트</text>
-      <text x="139" y="88" font-size="10.5" fill="#4f46e5">본체가 방금 계산한 이해 상태 (EAGLE과 동일한 재료)</text>
+      <text x="139" y="88" font-size="10.5" fill="#4f46e5">본체가 계산한 이해 상태 (EAGLE과 동일)</text>
       <rect x="274" y="40" width="230" height="66" rx="10" fill="#fdf3e0" stroke="#d97706"/>
       <text x="389" y="66" font-size="12" font-weight="800" fill="#92400e">② top-k 희소 어텐션 인덱스</text>
-      <text x="389" y="88" font-size="10.5" fill="#b45309">"이 토큰이 중요했다"는 정보가 이미 계산돼 있음 — 드래프터가 재계산 없이 재사용</text>
+      <text x="389" y="88" font-size="10.5" fill="#b45309">중요 토큰 정보를 이미 계산·재사용</text>
       <rect x="524" y="40" width="232" height="66" rx="10" fill="#e6f4ee" stroke="#059669"/>
       <text x="640" y="66" font-size="12" font-weight="800" fill="#065f46">③ 공유 KV 저장소</text>
-      <text x="640" y="88" font-size="10.5" fill="#047857">과거 전체의 K/V를 새로 만들지 않고 참조</text>
+      <text x="640" y="88" font-size="10.5" fill="#047857">과거 K/V를 새로 만들지 않고 참조</text>
       <rect x="264" y="140" width="252" height="52" rx="10" fill="#d97706"/>
       <text x="390" y="162" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">드래프트 층 (약 0.85B · 5층)</text>
       <text x="390" y="182" text-anchor="middle" font-size="10.5" fill="#fdf3e0">세 자원을 입력으로 토큰 여러 개 병렬 제안</text>

@@ -108,13 +108,13 @@ small{color:var(--faint)}
 .formula{
   font-family:Georgia,'Times New Roman',serif;
   background:var(--card);border:1px solid var(--line);border-radius:12px;
-  padding:18px 20px;margin:22px 0;text-align:center;font-size:17.5px;
-  overflow-x:auto;line-height:2.1;
+  padding:16px 20px;margin:22px 0;text-align:center;font-size:17.5px;
+  overflow-x:auto;line-height:1.75;
 }
-.formula .note{display:block;font-family:var(--sans);font-size:12.5px;color:var(--faint);margin-top:8px}
-.frac{display:inline-flex;flex-direction:column;text-align:center;vertical-align:-0.9em;line-height:1.15;margin:0 3px}
-.frac .fn{border-bottom:1.3px solid var(--ink);padding:0 5px 1px}
-.frac .fd{padding:1px 5px 0}
+.formula .note{display:block;font-family:var(--sans);font-size:12.5px;color:var(--faint);margin-top:8px;line-height:1.6}
+.frac{display:inline-flex;flex-direction:column;text-align:center;vertical-align:middle;line-height:1.2;margin:0 5px}
+.frac .fn{border-bottom:1.3px solid var(--ink);padding:0 6px 2px}
+.frac .fd{padding:2px 6px 0}
 sup,sub{font-size:.72em}
 .op{padding:0 5px}
 .tag{font-family:var(--sans);font-size:11.5px;font-weight:700;background:var(--paper-deep);border:1px solid var(--line);border-radius:99px;padding:1px 10px;color:var(--soft);vertical-align:middle;white-space:nowrap}
@@ -528,7 +528,7 @@ canvas{display:block;max-width:100%}
   </p>
 
   <figure class="fig">
-  <svg viewBox="0 0 780 330" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
+  <svg viewBox="0 0 780 346" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
     <defs><marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker>
     <marker id="a3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs>
     <!-- left stack -->
@@ -555,7 +555,7 @@ canvas{display:block;max-width:100%}
     <path d="M266,140 L470,150" stroke="#d97706" stroke-width="1.5" fill="none" marker-end="url(#a3)"/>
     <text x="352" y="86" font-size="11.5" fill="#b45309">과거 K/V 읽기</text>
     <text x="330" y="228" font-size="11.5" fill="#b45309">새 K/V 쓰기</text>
-    <text x="390" y="322" text-anchor="middle" font-size="12.5" fill="#5d626c">어텐션은 "이번 토큰의 질문(Q) × 과거 토큰의 열쇠(K)"로 과거를 찾아 "내용(V)"을 가져온다</text>
+    <text x="390" y="336" text-anchor="middle" font-size="12.5" fill="#5d626c">어텐션은 "이번 토큰의 질문(Q) × 과거 토큰의 열쇠(K)"로 과거를 찾아 "내용(V)"을 가져온다</text>
   </svg>
   <figcaption><b>그림 1-2.</b> 디코딩 스텝 한 번의 구조. 매 스텝 모든 블록을 통과하며, KV 캐시에 새 K/V를 쓰고 과거 K/V를 읽습니다. 어텐션 계산량은 문맥 길이에 비례해 늘어납니다.</figcaption>
   </figure>
