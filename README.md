@@ -22,6 +22,12 @@ Attention의 정의 한 줄(2017)에서 2026년 구조 진화까지를 **6개 �
 (Inkling-2-Mini)·네이티브 스파스까지 — "어떤 모델이 어떤 구조를 채택했고 왜 바뀌었나"의 서사.
 자세한 소개: [transformer-a-z/README.md](transformer-a-z/README.md)
 
+### 시리즈 3권 · [KV 캐시 & 어텐션 최적화](kv-cache-optimization/kv-cache-book.html)
+LLM 추론의 진짜 메모리 병목인 **KV 캐시를 다섯 계층으로 절약**하는 책 — 어텐션 구조(GQA·MLA),
+PagedAttention, prefix caching, KV 양자화(FP8·KIVI·FP4), 희소화·퇴출(StreamingLLM·H2O·SnapKV·
+Quest·NSA)까지, P/D 분리·KV 스토어(Mooncake) 등 2025-26 서빙 아키텍처의 최전선을 포함합니다.
+인터랙티브 3종(KV 계산기·페이징 데모·prefix 히트 데모). 자세한 소개: [kv-cache-optimization/README.md](kv-cache-optimization/README.md)
+
 ---
 
 ## 📁 저장소 구조
@@ -35,24 +41,29 @@ learn-llm/
 ├── transformer-a-z/
 │   ├── transformer-a2z.html             # 시리즈 2권 본책
 │   └── README.md                        # 2권 소개·구성
+├── kv-cache-optimization/
+│   ├── kv-cache-book.html               # 시리즈 3권 본책
+│   └── README.md                        # 3권 소개·구성
 └── README.md                            # 이 파일 (저장소 인덱스)
 ```
 
 ## 🎯 학습 순서 추천
 
 ```
-1권 1~3장 (왜 느린가 + 무손실 수학)
-  → 2권 1~2장 (트랜스포머 정의·디코더 전용 — 시리즈 1권의 배경 지식)
+2권 1~2장 (트랜스포머 정의·디코더 전용 — 전 시리즈의 배경 지식)
+  → 1권 1~3장 (왜 느린가 + 무손실 수학)
+  → 3권 1~3장 (KV 캐시 원론 + PagedAttention)
   → 1권 4~7장 (방법론) ↔ 2권 3~6장 (구조 축별 심화)
-  → 1권 8~9장 (최신 동향·실전) ↔ 2권 8~9장 (하이브리드·루프·희소)
+  → 3권 4~6장 (재사용·양자화·희소) ↔ 2권 8장 (하이브리드·네이티브 스파스)
+  → 3권 7~9장 (P/D 분리·실전·정리) ↔ 1권 8~9장 (최신 동향·실전)
 ```
 
-두 책은 서로 링크로 연결되어 있습니다 — 1권 6.3절(DSpark·DFly2)은 2권 7장의 채택 지도와,
-2권 9장(Inkling의 DSpark 내장)은 1권의 DSpark 해설과 맞물립니다.
+세 책은 서로 링크로 연결되어 있습니다 — 1권 6.3절(DSpark·DFly2)은 2권 7장의 채택 지도와,
+2권 9장(Inkling의 DSpark 내장)은 1권의 DSpark 해설과, 3권 5장(양자화×투기 디코딩)은 1권의
+검증·수용률 이론과 맞물립니다.
 
 ## 🔭 향후 주제 (예정)
 
-- KV 캐시 & 어텐션 최적화 (PagedAttention·MLA·KV 양자화·prefix caching)
-- 양자화 (FP8/INT4·GPTQ·AWQ)
-- 서빙 시스템 (continuous batching·chunked prefill·P/D 분리)
+- 양자화 (FP8/INT4·GPTQ·AWQ — 가중치 중심, 3권 5장의 KV와 구별)
+- 서빙 시스템 심화 (continuous batching·chunked prefill — 3권 7장에서 다룬 P/D 분리의 확장)
 - 추론 모델은 어떻게 만들어지나 (RL·GRPO·test-time compute)
