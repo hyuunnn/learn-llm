@@ -2314,7 +2314,7 @@ canvas{display:block;max-width:100%}
   </p>
   <div class="method m-green">
     <div class="m-head"><span class="m-name">사고 과정용 스페큘레이티브 디코딩 3가지 응답</span></div>
-    <p><strong>① 드래프트 자기 검증 (EMNLP 2025, arXiv:2411.18462):</strong> 거절 지점에서 드래프트의 엔트로피가 치솟는 것을 활용해
+    <p><strong>① 드래프트 자기 검증 (EMNLP 2025 <a class="cite" href="#ref-25">[25]</a>, arXiv:2411.18462):</strong> 거절 지점에서 드래프트의 엔트로피가 치솟는 것을 활용해
     드래프트가 스스로 "여기서부터는 확실치 않다"고 판단·조기 중단합니다.</p>
     <p><strong>② 스텝 레벨 투기 — SpecReason (NeurIPS 2025, arXiv:2504.07891):</strong> 토큰이 아니라 <em>추론 스텝</em>을 드래프트·검증합니다.
     가벼운 모델이 중간 사고 단계를 제안하면 큰 모델이 검증·수정하는 구조로, <strong>1.4~3.0× 가속에 정확도까지 최대 ~9.9% 개선</strong>을
@@ -2572,7 +2572,7 @@ vllm serve tencent/Hy4-flash-FP8 \
   --speculative-config '{"method": "ngram", "num_speculative_tokens": 3,
                          "prompt_lookup_min": 1, "prompt_lookup_max": 3}' \
   --per-request-spec-decode-metrics summary   <span class="c"># 또는 detailed</span></code></pre>
-  <p>응답의 <code>metrics.speculative_decoding</code> 필드에 다음 값들이 실립니다 (문서 예시 그대로):</p>
+  <p>응답의 <code>metrics.speculative_decoding</code> 필드에 다음 값들이 실립니다 (vLLM 공식 문서 <a class="cite" href="#ref-35">[35]</a>의 예시 그대로):</p>
   <pre><code>{
   "mean_acceptance_length": 1.2326,   <span class="c">// 1 + 수용된_드래프트/스텝수  → 스텝당 생성 토큰 (보너스 포함)</span>
   "draft_acceptance_rate": 0.0775,    <span class="c">// 수용된_드래프트 / 제안된_드래프트</span>
