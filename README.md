@@ -41,6 +41,12 @@ FP8·MXFP4·NVFP4 포맷, QAT·BitNet 1.58비트, 커널·서빙 실전(Marlin·
 선점·공정성, P/D 분리의 용량 산정과 KV 인식 라우팅(llm-d·Dynamo), 지연 목표에 맞춘 goodput 측정까지.
 인터랙티브 2종(continuous batching 타임라인·chunked prefill 시뮬레이터). 자세한 소개: [5-serving/README.md](5-serving/README.md)
 
+### 시리즈 6권 · [추론 모델은 어떻게 만들어지나](6-reasoning-models/reasoning-book.html)
+SFT·DPO·검증 가능한 보상(RLVR)부터 GRPO 계산, DeepSeek-R1의 후학습과 증류,
+요청마다 더 생성하거나 검증하는 test-time compute까지 다룹니다.
+인터랙티브 2종(GRPO 그룹 통계·후보 수와 추론 예산)과 GPU 없이 실행하는 채점 예제를 포함합니다.
+자세한 소개: [6-reasoning-models/README.md](6-reasoning-models/README.md)
+
 ---
 
 ## 📁 저장소 구조
@@ -63,6 +69,9 @@ learn-llm/
 ├── 5-serving/
 │   ├── serving-book.html                # 시리즈 5권 본책
 │   └── README.md                        # 5권 소개·구성
+├── 6-reasoning-models/
+│   ├── reasoning-book.html              # 시리즈 6권 본책
+│   └── README.md                        # 6권 소개·구성
 └── README.md                            # 이 파일 (저장소 인덱스)
 ```
 
@@ -78,13 +87,11 @@ learn-llm/
   → 4권 1~7장 (양자화 원리·방법론·포맷) — 3권 5장(KV 양자화)을 읽었다면 대비가 완성
   → 4권 8~9장 (커널·서빙 실전·정리)
   → 5권 전체 (continuous batching·chunked prefill·P/D 스케줄링) — 3권 7장의 시스템 관점 확장
+  → 6권 전체 (추론 모델의 후학습과 토큰 예산) — 2권 1장의 디코더와 5권 6장의 측정에서 이어짐
 ```
 
-다섯 책은 서로 링크로 연결되어 있습니다 — 1권 6.3절(DSpark·DFly2)은 2권 7장의 채택 지도와,
+여섯 책은 서로 링크로 연결되어 있습니다 — 1권 6.3절(DSpark·DFly2)은 2권 7장의 채택 지도와,
 2권 9장(Inkling의 DSpark 내장)은 1권의 DSpark 해설과, 3권 5장(양자화×투기 디코딩)은 1권의
 검증·수용률 이론과, 4권의 가중치 양자화는 3권 5장의 KV 양자화와 연결됩니다.
 5권 4장은 3권 7장의 P/D 분리를 풀 규모 산정과 요청 배정으로 이어갑니다.
-
-## 🔭 향후 주제 (예정)
-
-- 추론 모델은 어떻게 만들어지나 (RL·GRPO·test-time compute)
+6권 5~6장은 더 많은 후보를 생성·검증할 때 3권의 캐시와 5권의 지연 측정이 어떻게 연결되는지 설명합니다.

@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="검증 가능한 보상, GRPO, DeepSeek-R1의 학습 단계와 test-time compute를 예제로 설명하는 인터랙티브 학습서.">
+<title>추론 모델은 어떻게 만들어지나 — LLM 학습 시리즈 6권</title>
+<style>
+:root{
+  --paper:#f4f5f8; --paper-deep:#e8ecf6; --card:#fcfcfe;
+  --ink:#22262a; --soft:#565c63; --faint:#87909a;
+  --line:#e2dfe9; --line-soft:#e9ede8;
+  --target:#374da2; --target-deep:#293c83; --target-soft:#eef0fa;
+  --draft:#d97706; --draft-deep:#92400e; --draft-soft:#fdf3e0;
+  --ok:#059669; --ok-soft:#e6f4ee;
+  --bad:#dc2626; --bad-soft:#fdeaea;
+  --code-bg:#2a2733; --code-ink:#e6e8e2;
+  --serif:'Noto Serif KR','Noto Serif CJK KR','Apple SD Gothic Neo','Malgun Gothic',serif;
+  --sans:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  --mono:'SF Mono','Menlo','Consolas','Noto Sans Mono KR',monospace;
+  --sidebar-w:306px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:var(--serif); font-size:16.5px; line-height:1.9;
+  word-break:keep-all; overflow-wrap:break-word;
+}
+::selection{background:#c9ece7}
+
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--draft),var(--target));z-index:99;transition:width .1s linear}
+
+#sidebar{
+  position:fixed;top:0;left:0;bottom:0;width:var(--sidebar-w);
+  background:#f9faff;border-right:1px solid var(--line);
+  overflow-y:auto;z-index:50;padding:26px 20px 40px;
+}
+#sidebar .brand{font-family:var(--sans);font-weight:800;font-size:16.5px;line-height:1.4;margin-bottom:2px;color:var(--ink)}
+#sidebar .brand-sub{font-family:var(--sans);font-size:12px;color:var(--faint);margin-bottom:20px}
+#sidebar nav a{
+  display:flex;gap:9px;align-items:baseline;text-decoration:none;color:var(--soft);
+  font-family:var(--sans);font-size:13px;padding:5px 9px;border-radius:8px;line-height:1.45;
+  transition:background .15s,color .15s;
+}
+#sidebar nav a:hover{background:var(--target-soft);color:var(--target-deep)}
+#sidebar nav a.active{background:var(--target);color:#fff}
+#sidebar nav a .n{flex:none;width:30px;text-align:center;font-weight:700;font-size:12px;color:var(--faint)}
+#sidebar nav a.active .n{color:#fff}
+.reading-controls{display:contents}
+#menu-btn{display:none;font-family:var(--sans);font-size:13px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
+
+main{margin-left:var(--sidebar-w);padding:0 40px 80px}
+.page{max-width:860px;margin:0 auto}
+section.chapter{padding-top:88px}
+.ch-head{border-bottom:3px double var(--line);padding-bottom:26px;margin-bottom:38px}
+.kicker{font-family:var(--sans);font-weight:800;color:var(--target);font-size:14px;letter-spacing:.14em;margin-bottom:6px}
+.ch-title{font-family:var(--sans);font-weight:900;font-size:32px;line-height:1.35;margin:0 0 14px;letter-spacing:-.01em}
+.ch-lead{font-size:17px;color:var(--soft);line-height:1.95}
+h2{font-family:var(--sans);font-weight:800;font-size:23px;margin:52px 0 16px;letter-spacing:-.01em}
+h2 .secno{color:var(--target);margin-right:10px}
+h3{font-family:var(--sans);font-weight:700;font-size:18.5px;margin:34px 0 12px}
+p{margin:0 0 16px}
+strong{font-weight:700;color:var(--ink)}
+em{font-style:normal;background:linear-gradient(transparent 62%,#c9e8e1 62%);padding:0 1px}
+a{color:var(--target)}
+a:hover{text-decoration:none}
+ul,ol{margin:0 0 16px;padding-left:24px}
+li{margin:5px 0}
+
+.co{border-radius:12px;padding:17px 21px;margin:25px 0;border:1px solid;position:relative}
+.co .co-title{font-family:var(--sans);font-weight:800;font-size:14.5px;margin-bottom:8px;display:flex;align-items:center;gap:7px}
+.co p:last-child{margin-bottom:0}
+.co.intuition{background:#f0fbf8;border-color:#bfe3db}.co.intuition .co-title{color:var(--target-deep)}
+.co.math{background:var(--target-soft);border-color:#b8ddd7}.co.math .co-title{color:var(--target-deep)}
+.co.warn{background:var(--bad-soft);border-color:#f3caca}.co.warn .co-title{color:#991b1b}
+
+.formula{
+  font-family:Georgia,'Times New Roman',serif;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:16px 20px;margin:22px 0;text-align:center;font-size:17.5px;
+  overflow-x:auto;line-height:1.75;
+}
+.formula .note{display:block;font-family:var(--sans);font-size:12.5px;color:var(--faint);margin-top:8px;line-height:1.6}
+sup,sub{font-size:.72em}
+
+.cite{font-family:var(--sans);font-size:11.5px;font-weight:600;color:var(--target);background:var(--target-soft);border-radius:6px;padding:1px 6px;text-decoration:none;white-space:nowrap;margin:0 1px}
+.cite:hover{background:var(--target);color:#fff}
+
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:20px 22px;overflow-x:auto;font-family:var(--mono);font-size:13.5px;line-height:1.75;margin:22px 0}
+code{font-family:var(--mono);font-size:.88em;background:#e5ebe4;border-radius:5px;padding:1.5px 6px}
+pre code{background:none;padding:0;font-size:1em}
+
+.tbl-wrap{margin:24px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:13.5px;line-height:1.6}
+th{background:var(--paper-deep);text-align:left;padding:10px 13px;font-weight:700;border-bottom:2px solid var(--line);vertical-align:bottom}
+td{padding:9px 13px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+tr:last-child td{border-bottom:none}
+
+figure.fig{margin:30px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 18px 12px}
+figcaption{font-family:var(--sans);font-size:13px;color:var(--soft);padding:12px 6px 4px;border-top:1px dashed var(--line);margin-top:14px;line-height:1.7}
+figcaption b{color:var(--ink)}
+
+.widget{margin:32px 0;background:linear-gradient(180deg,#fbfcff,#f1f3fa);border:1.5px solid #cad2e8;border-radius:16px;overflow:hidden;box-shadow:0 2px 14px rgba(40,90,60,.07)}
+.w-head{font-family:var(--sans);font-weight:800;font-size:15px;padding:14px 22px;background:#e9edf8;border-bottom:1px solid #dbe1f0;display:flex;align-items:center;gap:9px}
+.w-body{padding:20px 22px 24px}
+.w-controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:16px;font-family:var(--sans);font-size:13px}
+.w-controls label{display:grid;gap:4px;flex:1 1 150px}
+.w-controls input{width:100%;margin:0;accent-color:var(--target)}
+.w-readout{font-family:var(--sans);font-size:14px;display:flex;flex-wrap:wrap;gap:10px 24px;margin:12px 0}
+.w-readout .kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-width:130px}
+.w-readout .kpi .v{font-size:21px;font-weight:800;color:var(--target);font-variant-numeric:tabular-nums}
+.w-readout .kpi .l{font-size:12px;color:var(--faint)}
+.w-note{font-family:var(--sans);font-size:13px;color:var(--soft);background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 16px;margin-top:12px;line-height:1.75}
+
+
+#cover{min-height:85vh;display:flex;flex-direction:column;justify-content:center;padding-top:60px}
+.cover-kicker{font-family:var(--sans);font-weight:700;color:var(--target);letter-spacing:.3em;font-size:14px;margin-bottom:18px}
+.cover-title{font-family:var(--sans);font-weight:900;font-size:52px;line-height:1.25;letter-spacing:-.02em;margin:0 0 8px}
+.cover-sub{font-size:20px;color:var(--soft);margin:14px 0 34px;line-height:1.9}
+.cover-start{margin-top:24px;font-family:var(--sans)}
+.cover-start a{display:inline-block;padding:8px 15px;border-radius:8px;background:var(--target);color:#fff;text-decoration:none}
+.cover-start a:hover{background:var(--target-deep)}
+.cover-meta{font-family:var(--sans);font-size:13.5px;color:var(--faint);line-height:2}
+
+.footnav{display:flex;justify-content:space-between;gap:14px;margin:70px 0 20px;font-family:var(--sans)}
+.footnav a{flex:1;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:14px 18px;background:var(--card);color:var(--soft);font-size:13px;line-height:1.5}
+.footnav a:hover{border-color:var(--target);color:var(--target-deep)}
+.footnav .dir{display:block;font-size:11px;letter-spacing:.15em;color:var(--faint);margin-bottom:3px}
+.footnav .next{text-align:right}
+
+.refs{font-family:var(--sans);font-size:14px}
+.refs .ref{display:flex;gap:14px;padding:13px 4px;border-bottom:1px solid var(--line-soft);line-height:1.7}
+.refs .ref .rid{flex:none;font-weight:800;color:var(--target);min-width:44px}
+.refs .ref > span:last-child{min-width:0;overflow-wrap:anywhere}
+.refs .ref .t{font-weight:700}
+.refs .ref .a{color:var(--soft);font-size:13px}
+.refs .ref .u{color:var(--target);font-size:12.5px;word-break:break-all}
+
+.glossary dt{font-family:var(--sans);font-weight:800;margin-top:18px;color:var(--target-deep)}
+.glossary dd{margin:6px 0 0;padding-left:16px;border-left:3px solid var(--line)}
+.toc-back{position:fixed;right:22px;bottom:22px;z-index:60;font-family:var(--sans);font-size:13px;background:#fff;border:1px solid var(--line);border-radius:99px;padding:9px 16px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.toc-back:hover{border-color:var(--target);color:var(--target)}
+
+@media(max-width:1080px){
+  html{scroll-padding-top:58px}
+  .reading-controls{display:flex;position:sticky;top:0;z-index:60;align-items:center;justify-content:space-between;padding:9px 14px;background:var(--paper);border-bottom:1px solid var(--line)}
+  .reading-controls .toc-back{position:static;padding:4px 10px;box-shadow:none;text-decoration:none}
+  #sidebar{visibility:hidden;transform:translateX(-100%);transition:transform .25s;box-shadow:0 0 40px rgba(0,0,0,.15)}
+  #sidebar.open{visibility:visible;transform:none;padding-top:64px}
+  #menu-btn{display:block}
+  main{margin-left:0;padding:0 20px 60px}
+  .cover-title{font-size:36px}
+}
+@media print{
+  #sidebar,#progress,.reading-controls,.footnav,.w-controls{display:none!important}
+  main{margin:0;padding:0}
+  section.chapter{page-break-before:always;padding-top:20px}
+  body{font-size:12px}
+}
+/* Wide figures and tables keep readable proportions on narrow screens. */
+.tbl-wrap{overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:var(--faint) var(--card)}
+.tbl-wrap:focus-visible{outline:2px solid var(--target);outline-offset:2px}
+.tbl-wrap table:where(:has(thead th:nth-child(3))){min-width:21rem}
+.tbl-wrap table:where(:has(thead th:nth-child(4))){min-width:29rem}
+.tbl-wrap th,.tbl-wrap td{overflow-wrap:anywhere}
+.tbl-wrap[data-scrollable]{margin-bottom:0}
+.scroll-hint{font:600 12px/1.5 var(--sans);color:var(--soft);margin:8px 0 0}
+.tbl-wrap + .scroll-hint{margin:8px 4px 24px}
+@media(max-width:600px){
+  figure.fig{padding:12px 10px 8px}
+  .tbl-wrap th,.tbl-wrap td{padding:8px 10px}
+}
+@media print{
+  .tbl-wrap{overflow:visible}
+  .tbl-wrap table{min-width:0}
+  .scroll-hint{display:none}
+}
+:focus-visible{outline:2px solid var(--target);outline-offset:3px}
+.cover-desc{max-width:680px}
+.cover-meta{color:var(--soft)}
+#sidebar .brand a{color:inherit;text-decoration:none}
+#sidebar nav a{padding:7px 9px}
+.formula{overflow-wrap:anywhere}
+.formula .note{color:var(--soft)}
+figure.fig{break-inside:avoid}
+.step-flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));list-style:none;padding:0;margin:0;gap:22px;font:500 13px/1.6 var(--sans);counter-reset:flow}
+.step-flow li{position:relative;margin:0;padding:14px 12px;border:1px solid var(--line);border-radius:10px;background:var(--target-soft);counter-increment:flow}
+.step-flow li::before{content:counter(flow);display:block;color:var(--target-deep);font-weight:800;margin-bottom:2px}
+.step-flow li:not(:last-child)::after{content:"→";position:absolute;right:-19px;top:50%;transform:translateY(-50%);color:var(--target-deep);font-weight:800}
+.step-flow strong{display:block;margin-bottom:4px;line-height:1.35}
+.widget .w-head{margin:0;letter-spacing:normal;line-height:1.5}
+.widget .w-body{container-type:inline-size}
+.widget output{font-variant-numeric:tabular-nums}
+.w-controls input{min-width:0}
+.w-controls output{color:var(--target-deep);font-weight:800}
+.reward-inputs{margin:0 0 16px;padding:0;border:0;min-width:0;font:500 13px/1.6 var(--sans)}
+.reward-inputs legend{font-weight:700;margin-bottom:10px}
+.reward-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.reward-grid label{display:flex;align-items:center;gap:6px;min-height:44px;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:9px;cursor:pointer}
+.reward-grid input{accent-color:var(--target);flex:none;width:16px;height:16px;margin:0}
+.reward-grid label:has(input:checked){background:var(--ok-soft);border-color:#badacc}
+.reward-results{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0;font:500 13px/1.6 var(--sans);text-align:center}
+.reward-results>div{background:var(--card);padding:9px 4px;border:1px solid var(--line);border-radius:9px}
+.reward-results output{display:block;font-size:17px;font-weight:800;color:var(--target-deep)}
+.w-readout .kpi .l{color:var(--soft)}
+.chart{display:grid;gap:12px;font:600 13px/1.5 var(--sans)}
+.chart label{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.chart progress{grid-column:1/-1;display:block;width:100%;height:9px;appearance:none;border:0;border-radius:5px;overflow:hidden;background:var(--paper-deep);--bar-color:var(--target)}
+.chart progress::-webkit-progress-bar{background:var(--paper-deep)}
+.chart progress::-webkit-progress-value{background:var(--bar-color)}
+.chart progress::-moz-progress-bar{background:var(--bar-color)}
+.chart .oracle progress{--bar-color:var(--ok)}
+.chart .vote progress{--bar-color:var(--draft)}
+@media(forced-colors:active){.chart progress{appearance:auto}}
+@media(max-width:620px){
+  .step-flow{grid-template-columns:1fr;gap:17px}
+  .step-flow li:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-17px;transform:none;line-height:16px}
+  .w-body{padding:16px}
+  .w-head{padding:12px 16px}
+}
+@container(max-width:320px){
+  .reward-grid,.reward-results{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .w-readout .kpi{min-width:0;flex:1 1 95px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body id="page-start">
+<div id="progress" aria-hidden="true"></div>
+<div class="reading-controls">
+  <button id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">☰ 목차</button>
+  <a class="toc-back" id="top-btn" href="#page-start" hidden>맨 위로 ↑</a>
+</div>
+<aside id="sidebar">
+  <div class="brand"><a href="../index.html">LLM 학습 시리즈</a></div>
+  <div class="brand-sub">6권 · 추론 모델</div>
+  <nav id="toc" aria-label="6권 목차">
+    <a href="#cover"><span class="n">—</span>표지</a>
+    <a href="#ch0"><span class="n">0</span>학습과 추론의 두 예산</a>
+    <a href="#ch1"><span class="n">1</span>좋은 풀이를 어떻게 가르치나</a>
+    <a href="#ch2"><span class="n">2</span>검증 가능한 보상</a>
+    <a href="#ch3"><span class="n">3</span>GRPO 계산하기</a>
+    <a href="#ch4"><span class="n">4</span>R1-Zero에서 R1까지</a>
+    <a href="#ch5"><span class="n">5</span>Test-time compute</a>
+    <a href="#ch6"><span class="n">6</span>토큰을 적게 써서 비교하기</a>
+    <a href="#app-a"><span class="n">A</span>용어집</a>
+    <a href="#app-b"><span class="n">B</span>참고문헌</a>
+  </nav>
+</aside>
+<main>
+<div class="page">
+<section class="chapter" id="cover" tabindex="-1">
+  <div class="cover-kicker">LLM 학습 시리즈 · 6권</div>
+  <h1 class="cover-title">추론 모델은<br>어떻게 만들어지나</h1>
+  <p class="cover-sub">검증 가능한 보상 · GRPO · test-time compute</p>
+  <p class="cover-desc">같은 문제에 여러 풀이를 생성하고 정답을 판정하면, 모델은 어떤 풀이를 더 자주 내도록 학습할 수 있을까요? 같은 체크포인트로도 답변 토큰이나 후보 수를 늘려 더 잘 풀 수 있을까요? 예제 하나를 가지고 학습의 보상부터 추론의 비용까지 따라갑니다.</p>
+  <p class="cover-meta">버전 1.0 · 2026년 11월 · 그림 2종 · 인터랙티브 2종 · 참고문헌 24건<br>
+    <a href="../index.html">시리즈 전체</a> · <a href="../5-serving/serving-book.html">이전 권 · 서빙 시스템 심화</a>
+  </p>
+  <div class="cover-start"><a href="#ch0">읽기 시작 →</a></div>
+</section>
+
+<section class="chapter" id="ch0" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제0장 · 학습과 추론</div>
+    <h2 class="ch-title">두 예산이 바꾸는 것</h2>
+    <p class="ch-lead">사용자에게서 “7/12 − 1/12” 같은 문제를 받으면 모델은 풀이와 답을 토큰 단위로 생성합니다. 이 과정을 개선하는 방법은 어느 시점에 계산을 쓰는지에 따라 달라집니다.</p>
+  </div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th scope="col">언제 계산하나</th><th scope="col">무엇을 하나</th><th scope="col">무엇이 달라지나</th></tr></thead>
+    <tbody>
+      <tr><td><strong>사전학습과 후학습</strong></td><td>문서를 학습하거나, 풀이 예시를 모방하거나, 생성한 답변을 채점해 업데이트</td><td>체크포인트의 가중치와 다음 토큰 확률</td></tr>
+      <tr><td><strong>요청을 처리할 때</strong></td><td>한 풀이를 더 길게 생성하거나, 여러 풀이를 뽑아 검증</td><td>해당 요청의 생성 토큰 수, 지연, 최종 답</td></tr>
+    </tbody>
+  </table></div>
+  <p>OpenAI의 o1 소개는 연구진이 사용한 설정에서 <em>강화학습에 들이는 계산</em>과 <em>요청마다 들이는 계산</em>을 늘릴 때 각각 성능이 개선되는 곡선을 보고했습니다. 곡선은 두 축의 존재를 보여 줍니다. 세부 학습법과 보상 설계는 공개된 범위까지만 알 수 있습니다. 이 책은 수식과 학습 절차가 공개된 DeepSeekMath와 R1을 주로 따라갑니다. <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-2">[2]</a><a class="cite" href="#ref-3">[3]</a></p>
+  <div class="co intuition">
+    <div class="co-title">시리즈에서 어느 부분이 이어지나</div>
+    <p><a href="../2-transformer-a-z/transformer-a2z.html#ch1">2권 1장</a>의 디코더가 다음 토큰을 예측하고, 여기서는 후학습이 그 확률을 어떻게 바꾸는지 봅니다. <a href="../1-speculative-decoding/speculative-decoding-book.html#ch3">1권의 무손실 투기적 디코딩</a>은 타깃 분포를 보존하면서 토큰을 빠르게 생성합니다. 이번 권에서 다룰 후보 선택은 여러 답 중 하나를 골라 최종 답변의 분포를 바꿉니다.</p>
+  </div>
+  <div class="footnav">
+    <a href="../5-serving/serving-book.html"><span class="dir">← 이전 권</span>서빙 시스템 심화</a>
+    <a class="next" href="#ch1"><span class="dir">다음 →</span>좋은 풀이를 어떻게 가르치나</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch1" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제1장 · 후학습</div>
+    <h2 class="ch-title">좋은 풀이를 어떻게 가르치나</h2>
+    <p class="ch-lead">사전학습 모델은 텍스트에서 수학 표현과 풀이 패턴을 익힙니다. 후학습에서는 어떤 풀이를 자주 생성하도록 만들지 정합니다.</p>
+  </div>
+  <h3>모범 풀이가 있다면 SFT</h3>
+  <p>지도 미세조정(SFT)은 문제와 모범 응답을 짝지어 놓고, 모범 응답의 다음 토큰 확률을 높입니다. “분모가 같으니 분자만 빼고 약분한다”처럼 사람이 읽을 수 있는 풀이와 답의 형식을 함께 익힙니다. 예제에는 사람의 풀이, 더 큰 모델이 생성하고 선별한 풀이, 현재 모델에서 채점해 통과한 풀이를 쓸 수 있습니다.</p>
+  <p>STaR는 현재 모델이 만든 풀이를 정답 여부로 선별해 다시 학습하는 과정을 반복했습니다. 처음에 틀린 문제에는 정답을 알려 준 상태에서 근거를 다시 생성하는 단계도 사용했습니다. 이 사례에서 업데이트 방식은 모방 학습입니다. 생성하고 검증하는 절차만 보고 RL이라고 부르면 실제 가중치 업데이트를 놓치게 됩니다. <a class="cite" href="#ref-5">[5]</a></p>
+  <h3>고정된 선호 쌍과 온라인 채점</h3>
+  <p>직접 선호 최적화(DPO)는 같은 질문에 대한 선호 응답과 비선호 응답의 쌍으로 정책을 조정합니다. 이 책에서 다루는 온라인 RL은 현재 정책의 스냅샷으로 새 응답을 만들고, 점수를 매겨 다음 업데이트에 씁니다. 사전에 같은 모델이 한 번 생성해 둔 데이터로 DPO를 할 수도 있고, 여러 번 새로 생성한 데이터를 SFT에 쓸 수도 있습니다. 구분 기준은 데이터를 모은 시점과 업데이트 방식입니다. <a class="cite" href="#ref-6">[6]</a><a class="cite" href="#ref-2">[2]</a></p>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th scope="col">업데이트</th><th scope="col">주로 필요한 신호</th><th scope="col">분수 문제의 예</th></tr></thead>
+    <tbody>
+      <tr><td>SFT</td><td>모방할 응답</td><td>약분 과정과 최종 답이 담긴 풀이</td></tr>
+      <tr><td>DPO</td><td>선호 응답과 비선호 응답의 쌍</td><td>정확하고 짧은 풀이를 오류가 있는 풀이보다 선호</td></tr>
+      <tr><td>검증 가능한 보상으로 RL(RLVR)</td><td>생성한 응답에 매긴 점수</td><td>최종 값이 정확히 1/2이면 1점</td></tr>
+    </tbody>
+  </table></div>
+  <p>공개된 Tülu 3는 SFT와 DPO 뒤에 RLVR을 적용했습니다. Olmo 3-Think도 풀이를 포함한 SFT, 선호 데이터로 DPO, 검증 가능한 보상으로 RL을 순서대로 실행했습니다. 두 사례는 공개 데이터와 체크포인트를 통해 각 단계를 비교할 수 있는 출발점입니다. <a class="cite" href="#ref-7">[7]</a><a class="cite" href="#ref-8">[8]</a></p>
+  <div class="footnav">
+    <a href="#ch0"><span class="dir">← 이전</span>두 예산이 바꾸는 것</a>
+    <a class="next" href="#ch2"><span class="dir">다음 →</span>검증 가능한 보상</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch2" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제2장 · RLVR</div>
+    <h2 class="ch-title">무엇을 정답으로 검증할 수 있나</h2>
+    <p class="ch-lead">정답을 적어 둔 수학 문제나 단위 테스트가 있는 코드 과제에서는 모델이 생성한 응답을 프로그램으로 채점할 수 있습니다. 이 점수가 강화학습의 보상입니다.</p>
+  </div>
+  <figure class="fig">
+    <ol class="step-flow" aria-label="검증 가능한 보상을 쓰는 강화학습의 네 단계">
+      <li><strong>문제와 기준</strong>질문, 정답 또는 테스트를 준비합니다.</li>
+      <li><strong>롤아웃</strong>같은 정책으로 질문마다 여러 응답을 생성합니다.</li>
+      <li><strong>검증과 비교</strong>응답마다 점수를 매기고 같은 질문의 응답끼리 비교합니다.</li>
+      <li><strong>정책 갱신</strong>응답 토큰의 확률을 조정하고 다음 롤아웃으로 넘어갑니다.</li>
+    </ol>
+    <figcaption><b>그림 2-1.</b> 온라인 RLVR 루프. GRPO에서는 같은 질문의 여러 점수로 학습에 쓸 상대적 이점을 계산합니다. <a class="cite" href="#ref-2">[2]</a></figcaption>
+  </figure>
+  <h3>결과 보상과 과정 보상</h3>
+  <p><strong>결과 보상</strong>은 최종 답만 판정합니다. 분수 예제에서는 <code>1/2</code>, <code>0.5</code>, <code>6/12</code>를 같은 값으로 처리할 수 있습니다. 운 좋게 맞거나, 잘못된 중간 계산이 상쇄된 풀이도 통과할 수 있습니다. 반대로 <strong>과정 보상</strong>은 중간 단계마다 정확성 등의 신호를 줍니다. 수학 증명처럼 각 단계가 타당해야 하는 과제에 유용하지만, 단계 경계와 채점 기준을 준비해야 합니다.</p>
+  <p><i>Let’s Verify Step by Step</i>은 사람이 풀이의 각 단계를 판정한 데이터로 과정 보상 모델을 학습하고, 같은 생성 모델의 수학 풀이 후보를 고르는 실험에서 결과 보상 모델보다 높은 성능을 보고했습니다. 이는 후보 선택 실험의 결과입니다. GRPO에 과정 보상을 넣으면 항상 더 잘 학습된다는 근거로 쓰려면 별도 비교가 필요합니다. DeepSeekMath-V2는 증명 생성과 검증 모델을 함께 개선하는 별도 사례입니다. <a class="cite" href="#ref-9">[9]</a><a class="cite" href="#ref-10">[10]</a></p>
+  <div class="co warn">
+    <div class="co-title">보상함수를 먼저 시험한다</div>
+    <p>문자열에 정답이 포함됐는지만 보면 <code>1/2은 틀렸고 답은 2/3</code>도 통과합니다. 마지막 답의 위치와 형식을 먼저 정하고, 동치 표현·누락·잘못된 약분을 각각 테스트합니다. 코드 과제도 공개 예제만 맞히는 후보를 걸러내도록 별도 테스트가 필요합니다. 보상에 형식 점수를 더한다면 정답률과 형식 통과율을 따로 기록해야 둘 중 무엇이 개선됐는지 알 수 있습니다.</p>
+  </div>
+  <p><strong>채점 결과가 하나로 몰리면</strong> 같은 문제 안에서 좋은 답을 골라내기 어렵습니다. 모든 응답이 틀리면 더 섞인 난이도의 문제나 더 나은 초기 정책이 필요할 수 있고, 모든 응답이 맞으면 이미 풀 줄 아는 문제에 생성 예산을 쓰고 있는 셈입니다. 다음 장에서 이 경우 이점이 어떻게 계산되는지 확인합니다.</p>
+  <div class="footnav">
+    <a href="#ch1"><span class="dir">← 이전</span>좋은 풀이를 어떻게 가르치나</a>
+    <a class="next" href="#ch3"><span class="dir">다음 →</span>GRPO 계산하기</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch3" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제3장 · GRPO</div>
+    <h2 class="ch-title">한 문제에 답을 여러 개 뽑는 이유</h2>
+    <p class="ch-lead">그룹 상대 정책 최적화(GRPO)는 같은 문제에서 생성한 응답들의 점수를 비교합니다. PPO에서 이점을 계산할 때 쓰던 별도의 학습된 가치 모델(critic) 대신, 롤아웃 그룹의 보상으로 기준선을 만듭니다. <a class="cite" href="#ref-2">[2]</a><a class="cite" href="#ref-4">[4]</a></p>
+  </div>
+  <h3>정답 두 개, 오답 두 개</h3>
+  <p>문제 <i>q</i> 하나에 대한 응답 <i>o</i><sub>1</sub>, …, <i>o</i><sub>G</sub>를 이전 정책 π<sub>old</sub>에서 생성했다고 합시다. 보상이 [1, 0, 1, 0]이면 평균 μ는 0.5, 모집단 표준편차 σ는 0.5입니다. 그럼 각 응답의 이점은 [+1, −1, +1, −1]입니다. 예제는 모집단 표준편차를 씁니다. 구현에 따라 표준편차의 정의나 안정화 상수가 달라질 수 있습니다. <a class="cite" href="#ref-2">[2]</a><a class="cite" href="#ref-18">[18]</a></p>
+  <div class="formula">
+    A<sub>i</sub> = (r<sub>i</sub> − μ) / (σ + δ)
+    <span class="note">r<sub>i</sub>는 응답의 보상, μ와 σ는 같은 문제의 그룹 통계입니다. δ는 0에 가까운 값으로 나눌 때 쓰는 안정화 상수입니다. σ가 0이면 여기서는 모든 A<sub>i</sub>를 0으로 둡니다.</span>
+  </div>
+  <section class="widget" aria-labelledby="grpo-demo">
+    <h3 class="w-head" id="grpo-demo">데모 ① · 같은 문제의 보상으로 이점 계산하기</h3>
+    <div class="w-body">
+      <fieldset class="reward-inputs">
+        <legend>정답으로 판정할 응답을 체크하세요.</legend>
+        <div class="reward-grid">
+          <label><input type="checkbox" name="reward" checked> 응답 1</label>
+          <label><input type="checkbox" name="reward"> 응답 2</label>
+          <label><input type="checkbox" name="reward" checked> 응답 3</label>
+          <label><input type="checkbox" name="reward"> 응답 4</label>
+        </div>
+      </fieldset>
+      <div class="w-readout" aria-label="그룹 보상 통계">
+        <div class="kpi"><div class="v"><output id="reward-mean">0.50</output></div><div class="l">평균 μ</div></div>
+        <div class="kpi"><div class="v"><output id="reward-std">0.50</output></div><div class="l">모집단 표준편차 σ</div></div>
+      </div>
+      <div class="reward-results" aria-label="응답별 이점">
+        <div><label for="adv-1">응답 1의 이점</label><output id="adv-1">+1.00</output></div>
+        <div><label for="adv-2">응답 2의 이점</label><output id="adv-2">−1.00</output></div>
+        <div><label for="adv-3">응답 3의 이점</label><output id="adv-3">+1.00</output></div>
+        <div><label for="adv-4">응답 4의 이점</label><output id="adv-4">−1.00</output></div>
+      </div>
+      <p class="w-note" id="reward-note" role="status">정답은 평균보다 높은 보상, 오답은 평균보다 낮은 보상을 받았습니다.</p>
+    </div>
+  </section>
+  <p>정답이 하나뿐이면 평균은 0.25이고 이점은 정답 +√3, 오답 −1/√3입니다. 점수가 모두 같으면 보상에서 오는 상대적 신호가 사라집니다. KL 페널티를 켰다면 그 항의 영향은 별도로 남을 수 있습니다. 결과 보상을 쓰는 원형 GRPO에서는 응답 안의 모든 생성 토큰에 같은 이점 값을 씁니다. 어느 풀이 단계에서 실수가 났는지는 이 값 하나로 알 수 없습니다.</p>
+  <p>각 시도가 독립이고 한 번에 맞을 확률이 <i>p</i>인 이진 보상 예제에서는, 응답 <i>G</i>개 사이에 정답과 오답이 섞일 확률이 1 − <i>p</i><sup>G</sup> − (1 − <i>p</i>)<sup>G</sup>입니다. 그룹을 키우면 섞인 보상을 볼 가능성이 높아지지만 생성 비용도 늘어납니다. 실제 학습에서는 문제별 정답률이 달라지므로 <strong>롤아웃 토큰당 유효 그룹 수</strong>와 검증 정답률을 함께 봅니다.</p>
+
+  <h3>이점을 토큰 확률의 업데이트로 바꾸기</h3>
+  <p>학습 중인 정책 π<sub>θ</sub>에서 각 생성 토큰의 확률을 다시 계산합니다. 현재 확률을 롤아웃에 사용한 π<sub>old</sub>의 확률로 나눈 ρ<sub>i,t</sub>를 쓰면, 이미 확률이 얼마나 달라졌는지 알 수 있습니다. <i>s</i><sub>i,t</sub>는 질문과 <i>t</i> 앞의 응답 토큰까지 합친 문맥입니다. <a class="cite" href="#ref-2">[2]</a><a class="cite" href="#ref-4">[4]</a></p>
+  <div class="formula">
+    ρ<sub>i,t</sub> = π<sub>θ</sub>(o<sub>i,t</sub> | s<sub>i,t</sub>) / π<sub>old</sub>(o<sub>i,t</sub> | s<sub>i,t</sub>)
+    <br>
+    L<sub>i,t</sub> = min(ρ<sub>i,t</sub>A<sub>i</sub>, clip(ρ<sub>i,t</sub>, 1 − ε, 1 + ε) A<sub>i</sub>) − β D<sub>KL</sub>
+    <span class="note">원형 GRPO는 응답별 토큰 평균을 먼저 내고, 이를 그룹 안에서 평균 냅니다. 이 값의 기댓값을 최대화합니다. 실제 코드는 보통 로그 확률의 차를 지수화해 비율을 구합니다.</span>
+  </div>
+  <ul>
+    <li><strong>이점의 부호.</strong> ρ가 1에 가깝고 클리핑이 작동하지 않는 구간에서는, 양의 이점이 있는 응답의 토큰 확률을 높이는 방향으로 기여합니다. 음의 이점은 반대 방향으로 기여합니다. 파라미터를 공유하므로 개별 토큰 확률이 반드시 그 방향으로 달라진다는 뜻은 아닙니다.</li>
+    <li><strong>클리핑.</strong> ε가 0.2, 이점이 +1, ρ가 1.3이면 보상 항은 min(1.3, 1.2) = 1.2입니다. 유리한 방향으로 비율을 과도하게 밀어붙이는 이득을 제한하는 대리 목적함수입니다. 모든 토큰의 실제 확률 변화에 하드 상한을 거는 장치는 아닙니다.</li>
+    <li><strong>두 비교 대상.</strong> 분모의 π<sub>old</sub>는 방금 데이터를 만든 정책입니다. KL 항의 π<sub>ref</sub>는 현재 정책이 얼마나 멀어졌는지 재는 참조 정책입니다. 원형 논문은 관측 토큰에서 참조 확률을 현재 확률로 나눈 <i>u</i>로 <i>u</i> − log <i>u</i> − 1을 계산합니다. β가 0이면 KL 항은 빠지고, 참조 정책을 고르는 방법은 레시피마다 다릅니다.</li>
+  </ul>
+  <h3>후속 구현은 어디를 바꿨나</h3>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th scope="col">방법</th><th scope="col">바꾼 지점</th><th scope="col">비교할 지표</th></tr></thead>
+    <tbody>
+      <tr><td><strong>DAPO</strong> <a class="cite" href="#ref-15">[15]</a></td><td>정답과 오답이 섞인 그룹을 모으는 동적 샘플링과 전체 유효 토큰 기준의 손실 평균을 적용합니다. 상·하 클립과 길이 상한 처리도 조정합니다.</td><td>유효 그룹 비율, 실제로 생성한 토큰, 잘린 응답 비율</td></tr>
+      <tr><td><strong>Dr. GRPO</strong> <a class="cite" href="#ref-16">[16]</a></td><td>그룹 표준편차로 나누는 항을 빼고, 응답마다 자기 길이로 나누는 대신 고정된 분모를 씁니다.</td><td>길이 구간별 정답률, 특히 오답 길이의 증가</td></tr>
+      <tr><td><strong>GSPO</strong> <a class="cite" href="#ref-17">[17]</a></td><td>응답 전체에서 토큰별 로그 확률비를 평균 낸 뒤 지수화합니다. 이 시퀀스 비율로 클리핑과 업데이트를 구성합니다.</td><td>시퀀스 클립 비율, 롤아웃·학습 간 로그 확률 차이</td></tr>
+    </tbody>
+  </table></div>
+  <p>TRL에서 <code>loss_type</code>은 손실 집계 방식을 선택합니다. 논문의 설정을 재현하려면 보상 표준화, 롤아웃 그룹 크기, KL 계수, 생성 상한도 각각 확인하고 기록합니다. <a class="cite" href="#ref-18">[18]</a></p>
+  <div class="footnav">
+    <a href="#ch2"><span class="dir">← 이전</span>검증 가능한 보상</a>
+    <a class="next" href="#ch4"><span class="dir">다음 →</span>R1-Zero에서 R1까지</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch4" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제4장 · DeepSeek-R1</div>
+    <h2 class="ch-title">R1-Zero에서 R1까지</h2>
+    <p class="ch-lead">R1-Zero의 첫 후학습 단계는 기초 모델에 직접 적용하는 RL입니다. 공개된 R1은 풀이 품질과 사용성을 위해 지도학습과 RL을 여러 단계로 조합했습니다. <a class="cite" href="#ref-3">[3]</a></p>
+  </div>
+  <h3>R1-Zero가 보여 준 것</h3>
+  <p>2025년 1월 프리프린트(v1)의 보고입니다. DeepSeek-V3-Base에서 출발해 정확도와 출력 형식에 보상을 주자 AIME 2024의 평균 pass@1이 학습 초기에 <strong>15.6%</strong>에서 종료 시 <strong>71.0%</strong>로 올랐습니다. 최종 모델에서 여러 답을 투표한 지표(cons@64)는 <strong>86.7%</strong>였습니다. 마지막 증가는 같은 모델에 후보를 더 쓰는 추론 결과입니다. 초판의 수치와 평가 방식을 함께 읽어야 다른 판본이나 체크포인트의 값과 혼동하지 않습니다. <a class="cite" href="#ref-3">[3]</a></p>
+  <p>논문은 학습 중 응답이 길어지고 풀이를 재검토하는 예를 소개합니다. 한편 언어가 섞이거나 읽기 어려운 응답도 보고합니다. 재검토 문구나 길이만으로 새 추론 능력이 생겼다고 판단하기는 어렵습니다. 후속 연구는 기초 모델에서도 비슷한 행동을 관찰했고, 특정 손실 정규화가 오답 길이까지 늘리는 효과를 측정했습니다. <a class="cite" href="#ref-3">[3]</a><a class="cite" href="#ref-16">[16]</a></p>
+  <figure class="fig">
+    <ol class="step-flow" aria-label="공개 DeepSeek-R1의 후학습 네 단계">
+      <li><strong>콜드 스타트 SFT</strong>읽기 쉬운 긴 풀이 소량으로 초기 정책을 준비.</li>
+      <li><strong>추론 RL</strong>답을 검증할 수 있는 과제에서 풀이 능력을 강화.</li>
+      <li><strong>선별과 SFT</strong>정답 풀이와 일반 과제 데이터를 모아 베이스를 다시 지도 미세조정.</li>
+      <li><strong>전 범위 RL</strong>추론 정확도와 일반 응답의 유용성 등 여러 목표를 반영.</li>
+    </ol>
+    <figcaption><b>그림 4-1.</b> R1의 공개 후학습 절차. 3단계는 2단계 모델에서 데이터를 모으고, 그 데이터로 DeepSeek-V3-Base를 지도 미세조정합니다. <a class="cite" href="#ref-3">[3]</a></figcaption>
+  </figure>
+  <p>2단계에서는 언어가 섞이는 현상을 줄이기 위해 풀이에서 목표 언어 단어가 차지하는 비율을 정확도 보상에 더했습니다. 논문은 이 보상이 읽기 쉬운 풀이를 얻는 대신 일부 성능을 떨어뜨렸다고 보고합니다. 4단계는 수학·코드 등에는 규칙 기반 보상을, 일반 과제에는 사람의 선호를 반영하는 보상 모델을 사용했습니다. <a class="cite" href="#ref-3">[3]</a></p>
+  <p>공개 보고서는 3단계에 약 60만 개의 추론 샘플과 20만 개의 비추론 샘플을 사용했다고 설명합니다. R1-Distill 계열은 이렇게 정제한 응답을 Qwen·Llama 계열 모델에 SFT로 가르쳤습니다. 이 문맥에서 <strong>증류</strong>는 교사 모델의 응답 텍스트를 학생이 학습한다는 뜻입니다. 교사의 모든 토큰별 확률을 전달하거나 학생이 R1과 같은 RL 절차를 밟아야 하는 것은 아닙니다. <a class="cite" href="#ref-3">[3]</a></p>
+  <h3>다른 공개 구현에서 비교할 점</h3>
+  <ul>
+    <li><strong>Open-R1.</strong> 공개 레시피와 데이터 준비 과정을 읽기 좋습니다. R1 응답을 수집해 학생에게 가르치는 실험과 검증 보상으로 정책을 갱신하는 실험을 구분해 따라갈 수 있습니다. <a class="cite" href="#ref-22">[22]</a></li>
+    <li><strong>Qwen3.</strong> 긴 풀이 SFT와 추론 RL을 적용한 뒤, 추가 SFT로 생각하는 모드와 빠르게 답하는 모드를 한 모델에 합치는 사례입니다. 기술 보고서는 이 모드 통합과 이후 범용 RL이 일부 어려운 벤치마크에서는 점수를 떨어뜨린 결과도 공개했습니다. <a class="cite" href="#ref-20">[20]</a></li>
+    <li><strong>Olmo 3-Think.</strong> 데이터 구성, 베이스와 단계별 체크포인트, 후학습 흐름을 공개해 어느 단계에서 행동이 얼마나 달라지는지 비교하기에 적합합니다. <a class="cite" href="#ref-8">[8]</a></li>
+  </ul>
+  <div class="footnav">
+    <a href="#ch3"><span class="dir">← 이전</span>GRPO 계산하기</a>
+    <a class="next" href="#ch5"><span class="dir">다음 →</span>Test-time compute</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch5" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제5장 · 추론 예산</div>
+    <h2 class="ch-title">Test-time compute를 어디에 쓸까</h2>
+    <p class="ch-lead">같은 가중치를 유지한 채 요청에 계산을 더 쓸 수 있습니다. 어디에 쓰는지에 따라 필요한 검증기, 걸리는 시간, 얻는 이득이 달라집니다.</p>
+  </div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th scope="col">방식</th><th scope="col">계산을 더 쓰는 곳</th><th scope="col">잘 맞는 경우</th><th scope="col">한계</th></tr></thead>
+    <tbody>
+      <tr><td><strong>순차적 풀이·수정</strong></td><td>한 풀이를 이어서 생성하거나 앞선 답을 보고 다시 풉니다.</td><td>첫 풀이를 점검하거나 고칠 수 있는 문제</td><td>추가 단계가 앞 단계에 의존하므로 응답 시간이 늘 수 있습니다.</td></tr>
+      <tr><td><strong>Self-consistency</strong> <a class="cite" href="#ref-11">[11]</a></td><td>여러 풀이를 독립적으로 뽑고 정규화된 최종 답의 최빈값을 고릅니다.</td><td>답을 숫자 등으로 비교할 수 있고, 정답이 자주 나오는 문제</td><td>같은 오답을 반복하면 투표도 오답을 강화할 수 있습니다.</td></tr>
+      <tr><td><strong>Best-of-N</strong> <a class="cite" href="#ref-9">[9]</a></td><td>후보를 여러 개 뽑고 검증기 점수로 하나를 고릅니다.</td><td>테스트나 정확한 채점기가 있는 과제</td><td>후보 생성 외에 검증 비용이 들고 검증기를 속이는 후보가 선택될 수 있습니다.</td></tr>
+      <tr><td><strong>단계별 탐색</strong> <a class="cite" href="#ref-12">[12]</a></td><td>부분 풀이를 여러 갈래로 분기하고 점수가 높은 가지에 예산을 더 줍니다.</td><td>풀이 중간에 진척을 판정하거나 잘못된 가지를 제거할 수 있는 문제</td><td>중간 채점이 틀리면 정답으로 가는 가지를 일찍 잃을 수 있습니다.</td></tr>
+    </tbody>
+  </table></div>
+  <p><i>s1</i>은 1,000개의 선별된 풀이로 SFT한 모델에서, 생각을 멈추려는 시점에 생성을 연장하는 budget forcing을 실험했습니다. R1과는 다른 학습 접근입니다. Snell 등은 수학 데이터셋에서 문제 난이도에 따라 검증 기반 탐색과 응답을 다시 고치는 방식의 효율이 달라진다고 보고했습니다. 각 결과는 해당 모델과 예산에서의 비교입니다. 같은 예산을 모든 질문에 할당하기보다 짧게 푸는 경로와 추가 검증 경로를 비교할 근거가 됩니다. <a class="cite" href="#ref-13">[13]</a><a class="cite" href="#ref-14">[14]</a></p>
+  <h3>정답 후보가 존재해도 골라낼 수 있어야 한다</h3>
+  <p>한 문제에서 한 번 뽑은 답이 맞을 확률을 <i>p</i>라고 합시다. 생성 결과가 서로 독립이고 <i>p</i>가 일정하면 <i>k</i>번 중 적어도 한 번 맞을 확률은 <strong>1 − (1 − <i>p</i>)<sup>k</sup></strong>입니다. 정답을 언제나 알아보는 완벽한 선택기라면 이 값을 달성할 수 있습니다. 이 예제의 이진 투표는 모든 후보 답이 정답 한 종류와 오답 한 종류로만 나뉘고, <i>k</i>가 홀수라는 별도의 가정으로 계산합니다. 실제 풀이의 최빈값 투표에서는 여러 오답으로 표가 갈릴 수 있습니다.</p>
+  <section class="widget" aria-labelledby="budget-demo">
+    <h3 class="w-head" id="budget-demo">데모 ② · 후보 수를 늘릴 때 정확도와 생성 비용</h3>
+    <div class="w-body">
+      <div class="w-controls">
+        <label for="budget-p"><span>후보 1개의 정답 확률 <output id="budget-p-label" for="budget-p">40%</output></span><input id="budget-p" type="range" min="0" max="100" step="5" value="40"></label>
+        <label for="budget-k"><span>후보 수 <output id="budget-k-label" for="budget-k">5개</output></span><input id="budget-k" type="range" min="1" max="15" step="2" value="5"></label>
+        <label for="budget-length"><span>후보당 생성 <output id="budget-length-label" for="budget-length">256토큰</output></span><input id="budget-length" type="range" min="64" max="1024" step="64" value="256"></label>
+      </div>
+      <div class="chart">
+        <label for="budget-single"><span>한 번 생성</span><output id="budget-single-label">40.0%</output><progress id="budget-single" max="1" value=".4"></progress></label>
+        <label class="oracle" for="budget-oracle"><span>정답이 하나 이상 존재</span><output id="budget-oracle-label">92.2%</output><progress id="budget-oracle" max="1" value=".92224"></progress></label>
+        <label class="vote" for="budget-vote"><span>이진 다수결로 정답 선택</span><output id="budget-vote-label">31.7%</output><progress id="budget-vote" max="1" value=".31744"></progress></label>
+      </div>
+      <div class="w-readout">
+        <div class="kpi"><div class="v"><output id="budget-tokens">1,280</output></div><div class="l">전체 생성 토큰</div></div>
+      </div>
+      <p class="w-note">이 모형에서는 오답이 더 자주 나오면 후보를 늘릴수록 다수결이 불리해집니다. 토큰 집계는 각 후보의 생성 토큰을 합한 값입니다.</p>
+    </div>
+  </section>
+  <p>후보를 한 배치에서 생성해도 디코드 연산과 각 시퀀스의 KV 캐시가 필요합니다. 반대로 같은 입력 접두어를 재사용하면 프리필을 일부 절약할 수 있습니다. 생성 토큰 수로 비용의 첫 근사를 하고, 실제 서비스의 완료 지연과 부하에서는 <a href="../3-kv-cache-optimization/kv-cache-book.html#ch4">3권 4장의 prefix caching</a>과 <a href="../5-serving/serving-book.html#ch6">5권 6장의 지연·goodput 측정</a>을 함께 봅니다.</p>
+  <div class="footnav">
+    <a href="#ch4"><span class="dir">← 이전</span>R1-Zero에서 R1까지</a>
+    <a class="next" href="#ch6"><span class="dir">다음 →</span>토큰을 적게 써서 비교하기</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch6" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제6장 · 적은 예산으로 검증</div>
+    <h2 class="ch-title">토큰을 적게 써서 비교하기</h2>
+    <p class="ch-lead">먼저 채점기를 검증하고, 같은 문제와 생성 예산에서 한 가지 조건만 바꿉니다. 채점과 통계 계산은 모델 호출 없이 시험할 수 있습니다.</p>
+  </div>
+  <h3>모델 없이 먼저 해 보는 분수 채점</h3>
+  <p>이 예제는 응답의 마지막 줄을 <code>답: 1/2</code>처럼 받습니다. 파이썬 표준 라이브러리로 정수·유한소수·분수를 같은 방식으로 비교하고, 오답과 잘못된 형식도 함께 검사합니다. 이 검증기의 1점은 최종 값이 맞았다는 뜻이며, 중간 풀이의 타당성은 별도 검사 대상입니다.</p>
+  <pre tabindex="0" aria-label="파이썬 분수 보상 함수와 테스트"><code id="sample-reward">from fractions import Fraction
+import re
+
+ANSWER = re.compile(r"답:\s*([+-]?[0-9]+(?:/[0-9]+|\.[0-9]+)?)")
+
+def reward(completion, target):
+    lines = completion.strip().splitlines()
+    if not lines or len(lines[-1]) &gt; 100:
+        return 0
+    match = ANSWER.fullmatch(lines[-1])
+    if match is None:
+        return 0
+    try:
+        return int(Fraction(match[1]) == target)
+    except (ValueError, ZeroDivisionError):
+        return 0
+
+target = Fraction(1, 2)
+examples = [
+    ("7/12 - 1/12 = 6/12\n답: 6/12", 1),
+    ("답: 0.5", 1),
+    ("1/2은 틀렸다고 가정\n답: 2/3", 0),
+    ("답: 1/0", 0),
+    ("답: 1/2 또는 2/3", 0),
+    ("", 0),
+]
+for completion, expected in examples:
+    assert reward(completion, target) == expected
+print("채점 테스트 통과")</code></pre>
+  <h3>생성 모델을 쓸 때 같은 예산 맞추기</h3>
+  <ol>
+    <li><strong>문제와 채점기를 고정합니다.</strong> 개발용 문제에서 형식·난이도를 점검하고, 비교에 쓸 문제는 별도로 둡니다. 같은 문제의 변형이 양쪽에 중복되지 않도록 확인합니다. 모델·토크나이저·프롬프트와 샘플링 설정도 기록합니다. <a class="cite" href="#ref-7">[7]</a></li>
+    <li><strong>예를 들어 문제당 출력 상한을 512토큰으로 둡니다.</strong> 한 후보에 최대 512토큰을 쓰는 방법과, 네 후보에 각각 최대 128토큰을 쓰는 방법을 비교합니다. 후자는 각 풀이가 잘릴 수 있어 같은 후보 정확도를 가정할 수 없습니다. 후보 예산에는 풀이와 최종 답을 모두 포함합니다.</li>
+    <li><strong>같은 기준으로 채점합니다.</strong> 정답률, 최종 답을 추출하지 못한 비율, 실제로 쓴 총 출력 토큰, 검증 비용을 함께 적습니다. 실제 요청을 측정한다면 완료 지연의 중앙값과 p95도 기록합니다. 샘플링 변동이 크면 같은 문제를 여러 시드로 반복합니다.</li>
+    <li><strong>추론 예산을 배정합니다.</strong> 짧게 한 번 풀어 검증을 통과하면 끝내고, 실패했을 때만 후보를 더 생성할 수 있습니다. 평균 비용은 작아질 수 있지만 어려운 요청의 꼬리 지연은 별도로 확인해야 합니다. 비교할 때는 실패해 재시도한 토큰도 합산합니다. <a class="cite" href="#ref-14">[14]</a></li>
+  </ol>
+  <div class="co math">
+    <div class="co-title">pass@k와 실제 선택 정확도</div>
+    <p>한 문제에서 <i>n</i>개를 뽑아 <i>c</i>개가 맞았다면, 그중 <i>k</i>개를 중복 없이 뽑을 때 정답이 하나 이상 들어 있을 비율은 <strong>1 − C(n − c, k) / C(n, k)</strong>입니다. C는 조합의 수이고, <i>n</i> ≥ <i>k</i>여야 합니다. 이 값을 문제별로 계산해 평균하면 HumanEval 논문의 pass@k 추정량이 됩니다. 예를 들어 8개 중 2개가 맞았다면 pass@2 추정치는 1 − 15/28 ≈ 46.4%입니다. 실제로 하나를 골라 제출하는 시스템은 고른 답의 정확도를 따로 측정합니다. <a class="cite" href="#ref-19">[19]</a></p>
+  </div>
+  <h3>RL이 모델의 추론 능력 범위를 넓히나</h3>
+  <p>Yue 등은 조사한 모델과 RLVR 레시피에서 작은 <i>k</i>의 성능이 개선돼도 큰 <i>k</i>에서는 베이스가 따라잡거나 앞서는 사례를 보고했습니다. Nath 등의 실험에서는 제한된 후보 수로 베이스가 풀지 못한 문제를 후학습 모델이 푼 경우도 있었지만, 관찰된 이득의 대부분은 베이스가 드물게 내던 정답을 더 자주 내는 쪽이었습니다. 별도의 교사 힌트와 커리큘럼을 쓴 2026년 프리프린트는 자신들의 설정에서 pass@256 개선도 보고했습니다. 모델·훈련 데이터·힌트·토큰 상한을 맞추지 않으면 결과를 직접 비교하기 어렵고, 유한 횟수의 샘플에서 정답을 못 봤다는 사실만으로 정답 확률이 0이었다고 결론 내릴 수 없습니다. <a class="cite" href="#ref-21">[21]</a><a class="cite" href="#ref-23">[23]</a><a class="cite" href="#ref-24">[24]</a></p>
+  <div class="footnav">
+    <a href="#ch5"><span class="dir">← 이전</span>Test-time compute</a>
+    <a class="next" href="#app-a"><span class="dir">다음 →</span>용어집</a>
+  </div>
+</section>
+
+<section class="chapter" id="app-a" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">부록 A · 찾아보기</div>
+    <h2 class="ch-title">용어집</h2>
+  </div>
+  <dl class="glossary">
+    <dt>SFT</dt><dd>질문에 붙은 모범 응답 토큰을 모방하는 지도 미세조정.</dd>
+    <dt>정책과 롤아웃</dt><dd>정책은 문맥에 따른 다음 토큰 확률 분포입니다. 롤아웃은 그 정책을 실행해 생성한 응답입니다.</dd>
+    <dt>RLVR</dt><dd>정답, 테스트 등 검증 가능한 기준으로 계산한 보상을 사용하는 강화학습.</dd>
+    <dt>이점(advantage)</dt><dd>선택한 행동이 기준선보다 얼마나 나았는지 나타내는 값. 결과 보상의 원형 GRPO에서는 같은 질문의 그룹 통계로 구합니다.</dd>
+    <dt>Critic</dt><dd>상태에서 앞으로 받을 보상 등을 추정하는 학습된 가치 모델. 답을 채점하는 검증기와 역할이 다릅니다.</dd>
+    <dt>GRPO</dt><dd>같은 질문의 복수 응답을 비교해 이점을 구하고, 클리핑된 목적함수로 정책을 업데이트하는 방식.</dd>
+    <dt>참조 정책</dt><dd>KL 페널티로 현재 정책의 변화를 재는 기준 정책. 롤아웃을 생성한 이전 정책과는 별도로 지정할 수 있습니다.</dd>
+    <dt>과정 보상 모델(PRM)</dt><dd>풀이가 진행되는 중간 단계에도 점수를 주는 모델. 최종 답만 보는 결과 보상 모델(ORM)과 채점 단위가 다릅니다.</dd>
+    <dt>Test-time compute</dt><dd>요청 처리 중 추가 풀이, 후보 생성, 검증 등에 쓰는 계산.</dd>
+    <dt>Pass@k</dt><dd>후보 k개 중 하나라도 평가를 통과하는 비율. 후보를 실제로 골라 제출하는 시스템에는 선택 정확도도 필요합니다.</dd>
+  </dl>
+  <div class="footnav">
+    <a href="#ch6"><span class="dir">← 이전</span>토큰을 적게 써서 비교하기</a>
+    <a class="next" href="#app-b"><span class="dir">다음 →</span>참고문헌</a>
+  </div>
+</section>
+
+<section class="chapter" id="app-b" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">부록 B · 원자료</div>
+    <h2 class="ch-title">참고문헌</h2>
+  </div>
+  <div class="refs">
+    <div class="ref" id="ref-1"><span class="rid">[1]</span><span><span class="t">Learning to reason with LLMs</span><br><span class="a">OpenAI · 2024 · o1의 학습·추론 계산에 따른 결과.</span><br><a class="u" href="https://openai.com/index/learning-to-reason-with-llms/">원문 보기</a></span></div>
+    <div class="ref" id="ref-2"><span class="rid">[2]</span><span><span class="t">DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models</span><br><span class="a">Shao et al. · 2024 · 원형 GRPO 목적함수와 결과·과정 보상.</span><br><a class="u" href="https://arxiv.org/html/2402.03300">원문 보기</a></span></div>
+    <div class="ref" id="ref-3"><span class="rid">[3]</span><span><span class="t">DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</span><br><span class="a">DeepSeek-AI · 2025년 1월 v1 · R1-Zero, R1 후학습, 증류, AIME 평가.</span><br><a class="u" href="https://arxiv.org/html/2501.12948v1">원문 보기</a></span></div>
+    <div class="ref" id="ref-4"><span class="rid">[4]</span><span><span class="t">Proximal Policy Optimization Algorithms</span><br><span class="a">Schulman et al. · 2017 · 확률비와 클리핑을 쓰는 목적함수.</span><br><a class="u" href="https://arxiv.org/abs/1707.06347">원문 보기</a></span></div>
+    <div class="ref" id="ref-5"><span class="rid">[5]</span><span><span class="t">STaR: Bootstrapping Reasoning With Reasoning</span><br><span class="a">Zelikman et al. · 2022 · 검증한 풀이를 다시 학습하는 절차.</span><br><a class="u" href="https://arxiv.org/abs/2203.14465">원문 보기</a></span></div>
+    <div class="ref" id="ref-6"><span class="rid">[6]</span><span><span class="t">Direct Preference Optimization: Your Language Model is Secretly a Reward Model</span><br><span class="a">Rafailov et al. · 2023 · 선호 쌍으로 정책을 직접 조정.</span><br><a class="u" href="https://arxiv.org/abs/2305.18290">원문 보기</a></span></div>
+    <div class="ref" id="ref-7"><span class="rid">[7]</span><span><span class="t">Tülu 3: Pushing Frontiers in Open Language Model Post-Training</span><br><span class="a">Lambert et al. · 2024 · SFT·DPO·RLVR과 분리 평가 세트.</span><br><a class="u" href="https://arxiv.org/abs/2411.15124">원문 보기</a></span></div>
+    <div class="ref" id="ref-8"><span class="rid">[8]</span><span><span class="t">Olmo 3: Charting a path through the model flow</span><br><span class="a">Ai2 · 2025 · Olmo 3-Think의 데이터·체크포인트·후학습 흐름.</span><br><a class="u" href="https://allenai.org/blog/olmo3">원문 보기</a></span></div>
+    <div class="ref" id="ref-9"><span class="rid">[9]</span><span><span class="t">Let’s Verify Step by Step</span><br><span class="a">Lightman et al. · 2023 · 과정·결과 보상 모델의 수학 풀이 선택 비교.</span><br><a class="u" href="https://arxiv.org/abs/2305.20050">원문 보기</a></span></div>
+    <div class="ref" id="ref-10"><span class="rid">[10]</span><span><span class="t">DeepSeekMath-V2: Towards Self-Verifiable Mathematical Reasoning</span><br><span class="a">DeepSeek-AI · 2025 · 증명 생성과 검증기의 학습.</span><br><a class="u" href="https://arxiv.org/abs/2511.22570">원문 보기</a></span></div>
+    <div class="ref" id="ref-11"><span class="rid">[11]</span><span><span class="t">Self-Consistency Improves Chain of Thought Reasoning in Language Models</span><br><span class="a">Wang et al. · 2022 · 표본 풀이 사이의 최종 답 일치도 활용.</span><br><a class="u" href="https://arxiv.org/abs/2203.11171">원문 보기</a></span></div>
+    <div class="ref" id="ref-12"><span class="rid">[12]</span><span><span class="t">Tree of Thoughts: Deliberate Problem Solving with Large Language Models</span><br><span class="a">Yao et al. · 2023 · 풀이 상태를 분기시키고 평가하는 탐색.</span><br><a class="u" href="https://arxiv.org/abs/2305.10601">원문 보기</a></span></div>
+    <div class="ref" id="ref-13"><span class="rid">[13]</span><span><span class="t">s1: Simple test-time scaling</span><br><span class="a">Muennighoff et al. · 2025 · 소규모 SFT 데이터와 budget forcing.</span><br><a class="u" href="https://arxiv.org/html/2501.19393">원문 보기</a></span></div>
+    <div class="ref" id="ref-14"><span class="rid">[14]</span><span><span class="t">Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters</span><br><span class="a">Snell et al. · 2024 · 난이도에 따른 추론 계산 배정 실험.</span><br><a class="u" href="https://arxiv.org/abs/2408.03314">원문 보기</a></span></div>
+    <div class="ref" id="ref-15"><span class="rid">[15]</span><span><span class="t">DAPO: An Open-Source LLM Reinforcement Learning System at Scale</span><br><span class="a">Yu et al. · 2025 · 동적 샘플링, 토큰 단위 집계와 길이 처리.</span><br><a class="u" href="https://arxiv.org/html/2503.14476">원문 보기</a></span></div>
+    <div class="ref" id="ref-16"><span class="rid">[16]</span><span><span class="t">Understanding R1-Zero-Like Training: A Critical Perspective</span><br><span class="a">Liu et al. · 2025 · Dr. GRPO와 길이·난이도 편향 분석.</span><br><a class="u" href="https://arxiv.org/html/2503.20783">원문 보기</a></span></div>
+    <div class="ref" id="ref-17"><span class="rid">[17]</span><span><span class="t">Group Sequence Policy Optimization</span><br><span class="a">Zheng et al. · 2025 · 시퀀스 단위로 비율과 클리핑을 적용.</span><br><a class="u" href="https://arxiv.org/html/2507.18071">원문 보기</a></span></div>
+    <div class="ref" id="ref-18"><span class="rid">[18]</span><span><span class="t">GRPO Trainer</span><br><span class="a">Hugging Face TRL 공식 문서 · 구현별 손실 집계 및 보상 표준화 옵션.</span><br><a class="u" href="https://huggingface.co/docs/trl/grpo_trainer">원문 보기</a></span></div>
+    <div class="ref" id="ref-19"><span class="rid">[19]</span><span><span class="t">Evaluating Large Language Models Trained on Code</span><br><span class="a">Chen et al. · 2021 · HumanEval과 pass@k 추정량.</span><br><a class="u" href="https://arxiv.org/abs/2107.03374">원문 보기</a></span></div>
+    <div class="ref" id="ref-20"><span class="rid">[20]</span><span><span class="t">Qwen3 Technical Report</span><br><span class="a">Qwen Team · 2025 · 추론 모드 통합과 단계별 평가.</span><br><a class="u" href="https://arxiv.org/html/2505.09388">원문 보기</a></span></div>
+    <div class="ref" id="ref-21"><span class="rid">[21]</span><span><span class="t">Does Reinforcement Learning Really Incentivize Reasoning Capacity in LLMs Beyond the Base Model?</span><br><span class="a">Yue et al. · 2025 · 샘플 수와 모델별 pass@k 비교.</span><br><a class="u" href="https://arxiv.org/html/2504.13837">원문 보기</a></span></div>
+    <div class="ref" id="ref-22"><span class="rid">[22]</span><span><span class="t">Open-R1</span><br><span class="a">Hugging Face · 2025 · 증류와 RL의 공개 레시피 및 데이터.</span><br><a class="u" href="https://github.com/huggingface/open-r1">원문 보기</a></span></div>
+    <div class="ref" id="ref-23"><span class="rid">[23]</span><span><span class="t">Adaptive Guidance Accelerates Reinforcement Learning of Reasoning Models</span><br><span class="a">Nath et al. · 2025 · 주어진 후보 예산에서 새로 푼 문제와 기존 풀이 빈도 상승을 구분.</span><br><a class="u" href="https://arxiv.org/html/2506.13923">원문 보기</a></span></div>
+    <div class="ref" id="ref-24"><span class="rid">[24]</span><span><span class="t">Curriculum Reinforcement Learning Can Incentivize Reasoning Capacity in LLMs Beyond the Base Model</span><br><span class="a">Cai et al. · 2026년 6월 프리프린트 · 교사 힌트와 커리큘럼을 더한 실험.</span><br><a class="u" href="https://arxiv.org/abs/2606.22317">원문 보기</a></span></div>
+  </div>
+  <div class="footnav">
+    <a href="#app-a"><span class="dir">← 이전</span>용어집</a>
+    <a class="next" href="../index.html"><span class="dir">시리즈 →</span>전체 목록</a>
+  </div>
+</section>
+</div>
+</main>
+<script>
+{
+  const checks = [...document.querySelectorAll('input[name="reward"]')];
+  const advantages = checks.map((_, index) => document.getElementById('adv-' + (index + 1)));
+  const meanOutput = document.getElementById('reward-mean');
+  const stdOutput = document.getElementById('reward-std');
+  const note = document.getElementById('reward-note');
+
+  function updateRewards() {
+    const rewards = checks.map(check => Number(check.checked));
+    const mean = rewards.reduce((sum, value) => sum + value, 0) / rewards.length;
+    const variance = rewards.reduce((sum, value) => sum + (value - mean) ** 2, 0) / rewards.length;
+    const std = Math.sqrt(variance);
+    meanOutput.value = mean.toFixed(2);
+    stdOutput.value = std.toFixed(2);
+    rewards.forEach((reward, index) => {
+      const advantage = std === 0 ? 0 : (reward - mean) / std;
+      const sign = advantage > 0 ? '+' : advantage < 0 ? '−' : '';
+      advantages[index].value = sign + Math.abs(advantage).toFixed(2);
+    });
+    note.textContent = std === 0
+      ? '모든 보상이 같아 이점이 0입니다. 이번 그룹에서는 상대적 보상 신호가 없습니다.'
+      : '정답은 평균보다 높은 보상, 오답은 평균보다 낮은 보상을 받았습니다.';
+  }
+
+  checks.forEach(check => check.addEventListener('change', updateRewards));
+  updateRewards();
+}
+
+{
+  const probabilityInput = document.getElementById('budget-p');
+  const countInput = document.getElementById('budget-k');
+  const lengthInput = document.getElementById('budget-length');
+  const percent = new Intl.NumberFormat('ko-KR', {style: 'percent', maximumFractionDigits: 1, minimumFractionDigits: 1});
+  const integer = new Intl.NumberFormat('ko-KR');
+  const write = (name, value) => { document.getElementById('budget-' + name).value = value; };
+
+  function majorityProbability(p, count) {
+    let sum = 0;
+    let combinations = 1;
+    for (let correct = 0; correct <= count; correct += 1) {
+      if (correct > count / 2) sum += combinations * p ** correct * (1 - p) ** (count - correct);
+      combinations *= (count - correct) / (correct + 1);
+    }
+    return Math.min(1, sum);
+  }
+
+  function updateBudget() {
+    const p = probabilityInput.valueAsNumber / 100;
+    const count = countInput.valueAsNumber;
+    const length = lengthInput.valueAsNumber;
+    const oracle = 1 - (1 - p) ** count;
+    const majority = majorityProbability(p, count);
+    for (const [name, value] of [['single', p], ['oracle', oracle], ['vote', majority]]) {
+      write(name, value);
+      write(name + '-label', percent.format(value));
+    }
+    write('p-label', probabilityInput.value + '%');
+    write('k-label', count + '개');
+    write('length-label', integer.format(length) + '토큰');
+    write('tokens', integer.format(count * length));
+  }
+
+  for (const input of [probabilityInput, countInput, lengthInput]) input.addEventListener('input', updateBudget);
+  updateBudget();
+}
+
+const sidebar = document.getElementById("sidebar");
+const menuButton = document.getElementById("menu-btn");
+const progress = document.getElementById("progress");
+const topLink = document.getElementById("top-btn");
+const navLinks = [...document.querySelectorAll("#toc a")];
+const chapters = navLinks.map(link => document.querySelector(link.getAttribute("href")));
+function showMenu(open) {
+  sidebar.classList.toggle("open", open);
+  menuButton.setAttribute("aria-expanded", String(open));
+}
+menuButton.addEventListener("click", () => showMenu(!sidebar.classList.contains("open")));
+navLinks.forEach(link => link.addEventListener("click", () => {
+  showMenu(false);
+  if (menuButton.getClientRects().length > 0) {
+    document.querySelector(link.getAttribute("href")).focus({preventScroll: true});
+  }
+}));
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && sidebar.classList.contains("open")) {
+    showMenu(false);
+    menuButton.focus();
+  }
+});
+
+function updateReadingPosition() {
+  const distance = document.documentElement.scrollHeight - window.innerHeight;
+  progress.style.width = (distance > 0 ? window.scrollY / distance * 100 : 0) + "%";
+  topLink.hidden = window.scrollY < window.innerHeight;
+  let current = 0;
+  chapters.forEach((chapter, index) => {
+    if (chapter.getBoundingClientRect().top <= 140) current = index;
+  });
+  navLinks.forEach((link, index) => {
+    const active = index === current;
+    link.classList.toggle("active", active);
+    if (active) link.setAttribute("aria-current", "location");
+    else link.removeAttribute("aria-current");
+  });
+}
+window.addEventListener("scroll", updateReadingPosition, {passive: true});
+window.addEventListener("resize", updateReadingPosition);
+updateReadingPosition();
+
+document.querySelectorAll('.tbl-wrap').forEach(area => {
+  const hint = document.createElement('p');
+  hint.className = 'scroll-hint';
+  hint.setAttribute('aria-hidden', 'true');
+  hint.textContent = '← 좌우로 스크롤해 전체 표 보기 →';
+  area.after(hint);
+
+  function updateScrollArea() {
+    const overflows = area.scrollWidth > area.clientWidth + 1;
+    hint.hidden = !overflows;
+    area.toggleAttribute('data-scrollable', overflows);
+    if (overflows) {
+      area.tabIndex = 0;
+      area.setAttribute('role', 'group');
+      area.setAttribute('aria-label', '가로로 스크롤할 수 있는 표');
+    } else {
+      area.removeAttribute('tabindex');
+      area.removeAttribute('role');
+      area.removeAttribute('aria-label');
+    }
+  }
+
+  updateScrollArea();
+  const observer = new ResizeObserver(updateScrollArea);
+  observer.observe(area);
+  observer.observe(area.firstElementChild);
+});
+</script>
+</body>
+</html>
