@@ -1,0 +1,1569 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>양자화 완전 정복 — FP8·INT4·GPTQ·AWQ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700;900&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   양자화 완전 정복 & 어텐션 최적화 — 북 디자인 시스템 (시리즈 3권)
+   색 규칙: 인디고=원리/표준, 청록=절약·압축, 주황=비용·병목,
+           초록=성공·수용, 빨강=낭비·문제
+   ============================================================ */
+:root{
+  --paper:#f4f5f8; --paper-deep:#e8ede8; --card:#fbfcfa;
+  --ink:#22262a; --soft:#565c63; --faint:#87909a;
+  --line:#dcdfe6; --line-soft:#e9ede8;
+  --target:#2563eb; --target-deep:#1e40af; --target-soft:#e0f2ef;
+  --draft:#d97706; --draft-deep:#92400e; --draft-soft:#fdf3e0;
+  --ok:#059669; --ok-soft:#e6f4ee;
+  --bad:#dc2626; --bad-soft:#fdeaea;
+  --purple:#7c3aed; --purple-soft:#f3ecfe;
+  --code-bg:#262a33; --code-ink:#e6e8e2;
+  --serif:'Noto Serif KR','Noto Serif CJK KR','Apple SD Gothic Neo','Malgun Gothic',serif;
+  --sans:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  --mono:'SF Mono','Menlo','Consolas','Noto Sans Mono KR',monospace;
+  --sidebar-w:306px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:var(--serif); font-size:16.5px; line-height:1.9;
+  word-break:keep-all; overflow-wrap:break-word;
+}
+::selection{background:#c9ece7}
+
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--draft),var(--target));z-index:99;transition:width .1s linear}
+
+#sidebar{
+  position:fixed;top:0;left:0;bottom:0;width:var(--sidebar-w);
+  background:#f8faf8;border-right:1px solid var(--line);
+  overflow-y:auto;z-index:50;padding:26px 20px 40px;
+}
+#sidebar .brand{font-family:var(--sans);font-weight:800;font-size:16.5px;line-height:1.4;margin-bottom:2px;color:var(--ink)}
+#sidebar .brand-sub{font-family:var(--sans);font-size:12px;color:var(--faint);margin-bottom:20px}
+#sidebar nav a{
+  display:flex;gap:9px;align-items:baseline;text-decoration:none;color:var(--soft);
+  font-family:var(--sans);font-size:13px;padding:5px 9px;border-radius:8px;line-height:1.45;
+  transition:background .15s,color .15s;
+}
+#sidebar nav a:hover{background:var(--target-soft);color:var(--target-deep)}
+#sidebar nav a.active{background:var(--target);color:#fff}
+#sidebar nav a .n{flex:none;width:30px;text-align:center;font-weight:700;font-size:12px;color:var(--faint)}
+#sidebar nav a.active .n{color:#fff}
+#sidebar .legend{margin-top:22px;padding:14px;border:1px dashed var(--line);border-radius:10px;font-family:var(--sans);font-size:12px;color:var(--soft);background:#fff}
+#sidebar .legend b{display:block;margin-bottom:8px;font-size:12.5px;color:var(--ink)}
+#sidebar .legend .row{display:flex;align-items:center;gap:8px;margin:4px 0}
+.dot{width:11px;height:11px;border-radius:3px;flex:none}
+.dot.t{background:var(--target)} .dot.d{background:var(--draft)} .dot.a{background:var(--ok)} .dot.r{background:var(--bad)}
+#menu-btn{display:none;position:fixed;top:12px;left:12px;z-index:60;font-family:var(--sans);font-size:13px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
+
+main{margin-left:var(--sidebar-w);padding:0 40px 80px}
+.page{max-width:860px;margin:0 auto}
+section.chapter{padding-top:88px}
+.ch-head{border-bottom:3px double var(--line);padding-bottom:26px;margin-bottom:38px}
+.kicker{font-family:var(--sans);font-weight:800;color:var(--target);font-size:14px;letter-spacing:.14em;margin-bottom:6px}
+.ch-title{font-family:var(--sans);font-weight:900;font-size:32px;line-height:1.35;margin:0 0 14px;letter-spacing:-.01em}
+.ch-lead{font-size:17px;color:var(--soft);line-height:1.95}
+h2{font-family:var(--sans);font-weight:800;font-size:23px;margin:52px 0 16px;letter-spacing:-.01em}
+h2 .secno{color:var(--target);margin-right:10px}
+h3{font-family:var(--sans);font-weight:700;font-size:18.5px;margin:34px 0 12px}
+h3::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--draft);margin-right:9px;transform:translateY(-1px)}
+p{margin:0 0 16px}
+strong{font-weight:700;color:var(--ink)}
+em{font-style:normal;background:linear-gradient(transparent 62%,#c9e8e1 62%);padding:0 1px}
+a{color:var(--target)}
+a:hover{text-decoration:none}
+ul,ol{margin:0 0 16px;padding-left:24px}
+li{margin:5px 0}
+hr{border:none;border-top:1px solid var(--line);margin:40px 0}
+small{color:var(--faint)}
+
+.co{border-radius:12px;padding:17px 21px;margin:25px 0;border:1px solid;position:relative}
+.co .co-title{font-family:var(--sans);font-weight:800;font-size:14.5px;margin-bottom:8px;display:flex;align-items:center;gap:7px}
+.co p:last-child{margin-bottom:0}
+.co.intuition{background:#f0fbf8;border-color:#bfe3db}.co.intuition .co-title{color:#1d4ed8}
+.co.math{background:var(--target-soft);border-color:#b8ddd7}.co.math .co-title{color:var(--target-deep)}
+.co.warn{background:var(--bad-soft);border-color:#f3caca}.co.warn .co-title{color:#991b1b}
+.co.story{background:#f2f1ea;border-color:var(--line)}.co.story .co-title{color:#6b5d2f}
+.co.tip{background:var(--ok-soft);border-color:#bfe4d4}.co.tip .co-title{color:#065f46}
+.co.deep{background:var(--draft-soft);border-color:#f0d9b0}.co.deep .co-title{color:var(--draft-deep)}
+.co.deep p{font-size:15px;color:#3d3226}
+
+.m{font-family:Georgia,'Times New Roman','Noto Serif KR',serif;font-style:italic;white-space:nowrap}
+.formula{
+  font-family:Georgia,'Times New Roman',serif;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:16px 20px;margin:22px 0;text-align:center;font-size:17.5px;
+  overflow-x:auto;line-height:1.75;
+}
+.formula .note{display:block;font-family:var(--sans);font-size:12.5px;color:var(--faint);margin-top:8px;line-height:1.6}
+.frac{display:inline-flex;flex-direction:column;text-align:center;vertical-align:middle;line-height:1.2;margin:0 5px}
+.frac .fn{border-bottom:1.3px solid var(--ink);padding:0 6px 2px}
+.frac .fd{padding:2px 6px 0}
+sup,sub{font-size:.72em}
+
+.cite{font-family:var(--sans);font-size:11.5px;font-weight:600;color:var(--target);background:var(--target-soft);border-radius:6px;padding:1px 6px;text-decoration:none;white-space:nowrap;margin:0 1px}
+.cite:hover{background:var(--target);color:#fff}
+
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:20px 22px;overflow-x:auto;font-family:var(--mono);font-size:13.5px;line-height:1.75;margin:22px 0}
+pre .k{color:#8ad8c8} pre .s{color:#a5d6a7} pre .c{color:#8fa3a0;font-style:italic} pre .n{color:#f6c177}
+code{font-family:var(--mono);font-size:.88em;background:#e5ebe4;border-radius:5px;padding:1.5px 6px}
+pre code{background:none;padding:0;font-size:1em}
+
+.tbl-wrap{overflow-x:auto;margin:24px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:13.5px;line-height:1.6}
+th{background:var(--paper-deep);text-align:left;padding:10px 13px;font-weight:700;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:9px 13px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+tr:last-child td{border-bottom:none}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.tbl-note{font-family:var(--sans);font-size:12.5px;color:var(--faint);margin:-14px 4px 24px}
+
+figure.fig{margin:30px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 18px 12px}
+figure.fig svg{width:100%;height:auto;display:block}
+figcaption{font-family:var(--sans);font-size:13px;color:var(--soft);padding:12px 6px 4px;border-top:1px dashed var(--line);margin-top:14px;line-height:1.7}
+figcaption b{color:var(--ink)}
+
+.widget{margin:32px 0;background:linear-gradient(180deg,#fbfdfb,#f4f8f4);border:1.5px solid #c2d4c8;border-radius:16px;overflow:hidden;box-shadow:0 2px 14px rgba(40,90,60,.07)}
+.w-head{font-family:var(--sans);font-weight:800;font-size:15px;padding:14px 22px;background:#eaf2ec;border-bottom:1px solid #dbe5da;display:flex;align-items:center;gap:9px}
+.w-body{padding:20px 22px 24px}
+.w-controls{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px;font-family:var(--sans);font-size:13px}
+.w-btn{font-family:var(--sans);font-weight:700;font-size:13.5px;border:none;border-radius:9px;padding:9px 16px;cursor:pointer;background:var(--target);color:#fff;margin-right:6px}
+.w-btn:hover{background:var(--target-deep)}
+.w-btn.sub{background:#fff;color:var(--soft);border:1px solid var(--line)}
+.w-btn.sub:hover{background:var(--paper-deep)}
+.w-readout{font-family:var(--sans);font-size:14px;display:flex;flex-wrap:wrap;gap:10px 24px;margin:12px 0}
+.w-readout .kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-width:130px}
+.w-readout .kpi .v{font-size:21px;font-weight:800;color:var(--target);font-variant-numeric:tabular-nums}
+.w-readout .kpi .l{font-size:12px;color:var(--faint)}
+canvas{display:block;max-width:100%}
+.w-note{font-family:var(--sans);font-size:13px;color:var(--soft);background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 16px;margin-top:12px;line-height:1.75}
+.w-log{font-family:var(--mono);font-size:12.5px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 16px;max-height:190px;overflow-y:auto;margin-top:14px;line-height:1.8}
+.w-log .ok{color:var(--ok);font-weight:700} .w-log .no{color:var(--bad);font-weight:700}
+
+.method{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 25px;margin:25px 0;position:relative}
+.method::before{content:"";position:absolute;left:0;top:18px;bottom:18px;width:4px;border-radius:4px;background:var(--target)}
+.method.m-blue::before{background:var(--target)} .method.m-orange::before{background:var(--draft)} .method.m-purple::before{background:var(--purple)}
+.method .m-head{font-family:var(--sans);display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin-bottom:10px}
+.method .m-name{font-weight:800;font-size:18.5px}
+.method .m-meta{font-size:12.5px;color:var(--faint)}
+.badge{font-family:var(--sans);font-size:11px;font-weight:700;border-radius:99px;padding:2px 10px;white-space:nowrap}
+.badge.lossless{background:var(--ok-soft);color:#065f46;border:1px solid #bfe4d4}
+.badge.lossy{background:var(--bad-soft);color:#991b1b;border:1px solid #f3caca}
+.badge.conditional{background:var(--draft-soft);color:var(--draft-deep);border:1px solid #f0d9b0}
+.spec-strip{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;font-family:var(--sans);font-size:12px}
+.spec-strip .s{background:var(--paper-deep);border:1px solid var(--line);border-radius:7px;padding:3px 10px;color:var(--soft)}
+.spec-strip .s b{color:var(--ink)}
+
+#cover{min-height:96vh;display:flex;flex-direction:column;justify-content:center;padding-top:60px}
+.cover-kicker{font-family:var(--sans);font-weight:700;color:var(--target);letter-spacing:.3em;font-size:14px;margin-bottom:18px}
+.cover-title{font-family:var(--sans);font-weight:900;font-size:52px;line-height:1.25;letter-spacing:-.02em;margin:0 0 8px}
+.cover-title .accent{color:var(--target)}
+.cover-sub{font-size:20px;color:var(--soft);margin:14px 0 34px;line-height:1.9}
+.cover-rule{height:3px;width:120px;background:linear-gradient(90deg,var(--draft),var(--target));border-radius:3px;margin:0 0 34px}
+.cover-meta{font-family:var(--sans);font-size:13.5px;color:var(--faint);line-height:2}
+.cover-toc{margin-top:48px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px 34px}
+.cover-toc h4{font-family:var(--sans);font-size:14px;letter-spacing:.2em;color:var(--faint);margin:0 0 16px}
+.cover-toc ol{list-style:none;margin:0;padding:0;columns:2;column-gap:44px;font-family:var(--sans);font-size:14.5px}
+.cover-toc li{padding:7px 0;border-bottom:1px dotted var(--line);break-inside:avoid}
+.cover-toc a{text-decoration:none;color:var(--ink);display:flex;gap:10px}
+.cover-toc a:hover{color:var(--target)}
+.cover-toc .no{color:var(--target);font-weight:800;min-width:26px}
+
+.footnav{display:flex;justify-content:space-between;gap:14px;margin:70px 0 20px;font-family:var(--sans)}
+.footnav a{flex:1;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:14px 18px;background:var(--card);color:var(--soft);font-size:13px;line-height:1.5}
+.footnav a:hover{border-color:var(--target);color:var(--target-deep)}
+.footnav .dir{display:block;font-size:11px;letter-spacing:.15em;color:var(--faint);margin-bottom:3px}
+.footnav .next{text-align:right}
+
+.refs{font-family:var(--sans);font-size:14px}
+.refs .ref{display:flex;gap:14px;padding:13px 4px;border-bottom:1px solid var(--line-soft);line-height:1.7}
+.refs .ref .rid{flex:none;font-weight:800;color:var(--target);min-width:44px}
+.refs .ref .t{font-weight:700}
+.refs .ref .a{color:var(--soft);font-size:13px}
+.refs .ref .u{color:var(--target);font-size:12.5px;word-break:break-all}
+
+.glossary dt{font-family:var(--sans);font-weight:800;margin-top:18px;color:var(--target-deep)}
+.glossary dd{margin:6px 0 0;padding-left:16px;border-left:3px solid var(--line)}
+.toc-back{position:fixed;right:22px;bottom:22px;z-index:60;font-family:var(--sans);font-size:13px;background:#fff;border:1px solid var(--line);border-radius:99px;padding:9px 16px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.toc-back:hover{border-color:var(--target);color:var(--target)}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:24px 0}
+@media(max-width:760px){.two-col{grid-template-columns:1fr}}
+
+@media(max-width:1080px){
+  #sidebar{transform:translateX(-100%);transition:transform .25s;box-shadow:0 0 40px rgba(0,0,0,.15)}
+  #sidebar.open{transform:none}
+  #menu-btn{display:block}
+  main{margin-left:0;padding:0 20px 60px}
+  .cover-title{font-size:36px}
+  .cover-toc ol{columns:1}
+}
+@media print{
+  #sidebar,#progress,#menu-btn,.toc-back,.footnav,.w-controls{display:none!important}
+  main{margin:0;padding:0}
+  section.chapter{page-break-before:always;padding-top:20px}
+  body{font-size:12px}
+}
+</style>
+</head>
+<body>
+<div id="progress"></div>
+<button id="menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')">☰ 목차</button>
+
+<aside id="sidebar">
+  <div class="brand">양자화 완전 정복</div>
+  <div class="brand-sub">가중치를 4분의 1로 — 시리즈 4권</div>
+  <nav id="toc">
+    <a href="#cover"><span class="n">—</span>표지</a>
+    <a href="#ch0"><span class="n">0</span>이 책의 지도 — 가중치 양자화</a>
+    <a href="#ch1"><span class="n">1</span>수치 표현의 원리 — 비트·스케일·격자</a>
+    <a href="#ch2"><span class="n">2</span>RTN과 그 한계 — 4비트의 벽</a>
+    <a href="#ch3"><span class="n">3</span>GPTQ — 오차 보상의 수학</a>
+    <a href="#ch4"><span class="n">4</span>AWQ — 활성이 알려주는 중요도</a>
+    <a href="#ch5"><span class="n">5</span>아웃라이어 전쟁 — LLM.int8·SmoothQuant</a>
+    <a href="#ch6"><span class="n">6</span>FP8·FP4 시대 — MX·NV·gpt-oss</a>
+    <a href="#ch7"><span class="n">7</span>QAT·BitNet — 훈련으로 만드는 저비트</a>
+    <a href="#ch8"><span class="n">8</span>커널·서빙 실전 — Marlin·GGUF·QLoRA</a>
+    <a href="#ch9"><span class="n">9</span>정리 · FAQ · 미래</a>
+    <a href="#app-a"><span class="n">A</span>부록 — 용어집</a>
+    <a href="#app-b"><span class="n">B</span>부록 — 참고문헌</a>
+  </nav>
+  <div class="legend">
+    <b>🎨 전 책 공통 색 규칙</b>
+    <div class="row"><span class="dot t"></span>원리 · 표준 장치</div>
+    <div class="row"><span class="dot d"></span>비용 · 병목 · 메모리</div>
+    <div class="row"><span class="dot a"></span>절약 · 성공</div>
+    <div class="row"><span class="dot r"></span>낭비 · 문제</div>
+  </div>
+</aside>
+
+<main>
+<div class="page">
+
+<section class="chapter" id="cover">
+  <div class="cover-inner">
+    <div class="cover-kicker">LLM 학습 시리즈 · 4권</div>
+    <h1 class="cover-title">양자화 완전 정복</h1>
+    <p class="cover-sub">— FP8·INT4·GPTQ·AWQ, 가중치를 작게 저장하는 기술 —</p>
+    <p class="cover-desc">
+      7B 모델을 FP16으로 담으면 14GB, INT4로 담으면 4GB — <strong>4분의 1</strong>.
+      같은 GPU에 더 큰 모델·더 많은 배치를 올리는 가장 직접적인 레버, 양자화.
+      이 책은 <strong>가중치(weights) 양자화</strong>만 다룹니다 — KV 캐시는 시리즈 3권 5장에서 다뤘고,
+      두 대상은 원리도 실전도 다릅니다. RTN의 한계에서 GPTQ·AWQ의 오차 보상·활성 인식까지,
+      FP8·MXFP4·NVFP4·BitNet 1.58비트의 포맷 전쟁까지, 커널·서빙 실전까지.
+    </p>
+    <div class="cover-meta">
+      버전 1.0 · 2026년 11월 · 단일 HTML 파일 (그림 5, 인터랙티브 3종, 참고문헌 26)<br>
+      시리즈 4권 — <a href="../1-speculative-decoding/speculative-decoding-book.html">1권 «투기적 디코딩 완전 정복»</a> · <a href="../2-transformer-a-z/transformer-a2z.html">2권 «트랜스포머 A-Z»</a> · <a href="../3-kv-cache-optimization/kv-cache-book.html">3권 «KV 캐시 &amp; 어텐션 최적화»</a>와 이어집니다
+    </div>
+    <div class="cover-start"><a href="#ch0">읽기 시작 →</a></div>
+  </div>
+</section>
+
+<!-- ================= 제0장 ================= -->
+<section class="chapter" id="ch0">
+  <div class="ch-head">
+    <div class="kicker">제0장 · INTRODUCTION</div>
+    <h1 class="ch-title">이 책의 지도 — 가중치 양자화만 다룬다</h1>
+    <p class="ch-lead">
+      "양자화"는 하나의 기술이 아니라 <strong>대상(무엇을)·시점(언제)·포맷(어떻게)</strong>이 조합된 설계 공간입니다.
+      이 책은 그중 <strong>가중치(weights)</strong>에 집중합니다 — 시리즈 3권 5장에서 다룬 KV 캐시 양자화와
+      같은 단어를 쓰지만, 원리와 실전이 완전히 다른 기술입니다. 먼저 지도부터 그립니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">0.1</span>무엇을 양자화하나 — 세 가지 대상</h2>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>대상</th><th>특성</th><th>핵심 과제</th><th>대표 기술</th><th>책</th></tr></thead>
+    <tbody>
+      <tr><td><strong>가중치 (weights)</strong></td><td>정적 — 훈련 끝나면 고정</td><td>품질 보존하면서 포맷 전환</td><td><strong>GPTQ·AWQ·FP8/MXFP4·QAT</strong></td><td><em>이 책 (시리즈 4권)</em></td></tr>
+      <tr><td>KV 캐시</td><td>동적 — 매 토큰 생성·길이 무한</td><td>런타임 오차 누적·회상</td><td>FP8·KIVI(비대칭 축)</td><td><a href="../3-kv-cache-optimization/kv-cache-book.html#ch5">시리즈 3권 5장</a></td></tr>
+      <tr><td>활성 (activations)</td><td>동적 — 배치마다 분포 변동</td><td>아웃라이어 채널</td><td>SmoothQuant·W8A8</td><td>이 책 5장(가중치와 함께)</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tbl-note">표 0-1. 양자화 대상 3종. 같은 "FP8"이라도 가중치 FP8과 KV FP8은 다른 문제를 푼다 — 이 책과 3권 5장은 서로를 가정하지 않는다.</p>
+
+  <div class="co intuition">
+    <div class="co-title">💡 직관 — 가중치는 "도서관 전체를 줄여 옮기는" 작업</div>
+    <p>
+      가중치 양자화는 <strong>한 번만 신중하게 수행하면 되는 변환</strong>입니다 — 도서관 전체를
+      4분의 1 크기로 옮겨 적는 작업과 같습니다(훈련 후 한 번, 몇 시간). 반면 KV 캐시는
+      <strong>매 대화마다 새로 쌓이는 현장 노트</strong>라 쓰는 순간부터 압축이 유지되어야 하고
+      오차가 대화 내내 누적됩니다. 그래서 가중치는 <em>사전 캘리브레이션·정교한 보상</em>이 가능하고,
+      KV는 <em>런타임 규칙이 단순해야</em> 합니다. 같은 4비트라 난이도가 다른 이유입니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">0.2</span>왜 가중치 양자화인가 — 절약의 체감</h2>
+  <ul>
+    <li><strong>메모리:</strong> 7B = FP16 14GB → INT4 4GB(스케일 포함 ~4.5GB). 24GB 소비자 GPU에서 70B를 Q4로 구동 가능(35GB). 3권 1장의 "KV 320KiB/토큰"과 곱해지는 효과입니다 — 모델 4GB + KV 여유 20GB.</li>
+    <li><strong>다운로드·디스크:</strong> 체크포인트 파일 크기도 그대로 줄어듭니다(배포 비용).</li>
+    <li><strong>디코드 속도:</strong> 디코드는 메모리 대역폭 병목(1권 1장)이므로 가중치를 1/4로 읽으면 토큰당 읽기도 감소 — <strong>배치가 작을 때 4비트가 빠른</strong> 이유(8장에서 "항상 빨라지는 건 아니다"까지 다룹니다).</li>
+    <li><strong>에너지·비용:</strong> 메모리 접근이 줄면 전력도 줄어듭니다.</li>
+  </ul>
+
+  
+  <div class="w-box" id="w2-widget">
+    <div class="w-head">🧪 데모 ② 가중치 메모리 계산기 — 모델을 얼마나 줄일 수 있나</div>
+    <div class="w-body">
+      <div class="w-contr">
+        <button class="w-btn preset" id="qm-preset-8b">Llama 3 8B</button>
+        <button class="w-btn preset" id="qm-preset-70b">Llama 3 70B</button>
+        <button class="w-btn preset" id="qm-preset-120b">gpt-oss-120b</button>
+        <button class="w-btn preset" id="qm-preset-671b">DeepSeek-V3</button>
+        <span>파라미터 <output id="qm-b">8</output>B</span>
+        <input type="range" id="qm-bs" min="1" max="180" step="0.5" value="8">
+        <span>정밀도</span>
+        <select id="qm-dtype">
+          <option value="32">FP32</option>
+          <option value="16" selected>FP16/BF16</option>
+          <option value="8">FP8 / INT8</option>
+          <option value="4.5" selected>INT4 (그룹128)</option>
+          <option value="2">2비트</option>
+        </select>
+      </div>
+      <canvas id="qm-canvas" width="760" height="200" data-h="200"></canvas>
+      <div class="w-readout">
+        <div class="kpi"><div class="v" id="qm-gb">–</div><div class="l">가중치 메모리</div></div>
+        <div class="kpi"><div class="v" id="qm-ratio">–</div><div class="l">FP16 대비</div></div>
+        <div class="kpi"><div class="v" id="qm-free">–</div><div class="l">80GB HBM에서 KV로 남는 공간</div></div>
+      </div>
+      <div class="w-note">
+        파라미터 수 × 비트폭/8이 기본이고, 그룹 스케일(128당 2바이트) 오버헤드를 더해 실제 저장량을 계산합니다.
+        "80GB에서 KV로 남는 공간"은 3권 1장의 계산과 곱해집니다 — <b>가중치를 줄이면 같은 GPU에서
+        더 긴 컨텍스트·더 큰 배치</b>를 담을 수 있습니다(3권 5장의 KV 양자화와는 독립적인 레버).
+      </div>
+    </div>
+  </div>
+
+  <h2><span class="secno">0.3</span>언제 양자화하나 — PTQ vs QAT</h2>
+  <ul>
+    <li><strong>PTQ (Post-Training Quantization):</strong> 훈련된 체크포인트를 <strong>그대로 변환</strong> — GPTQ·AWQ·FP8 스토어. 데이터 몇백~몇천 샘플로 캘리브레이션. 실무 표준(비용이 작아서).</li>
+    <li><strong>QAT (Quantization-Aware Training):</strong> 훈련 중에 양자화를 <strong>시뮬레이션</strong>해 모델이 격자에 적응하게 만듦 — 4비트 이하·2비트·BitNet이 지나가는 길. 재훈련 비용이 대가(7장).</li>
+  </ul>
+  <p>
+    그리고 포맷의 선택 — <strong>INT4(정수 격자)</strong> vs <strong>FP8/FP4(부동소수점)</strong>는 단순 비트 수의 차이가
+    아니라 <em>분포를 다룬 방식</em>의 차이입니다(6장). 이 세 축 — 대상·시점·포맷 — 을 기억하면
+    모든 양자화 뉴스를 읽을 수 있습니다.
+  </p>
+
+  <h2><span class="secno">0.4</span>이 책의 구성</h2>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>장</th><th>내용</th><th>핵심 질문</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>수치 표현의 원리</td><td>비트·스케일·격자는 무엇인가</td></tr>
+      <tr><td>2</td><td>RTN과 그 한계</td><td>그냥 반올림하면 왜 깨지나</td></tr>
+      <tr><td>3</td><td>GPTQ</td><td>오차를 다른 가중치로 상쇄하려면</td></tr>
+      <tr><td>4</td><td>AWQ</td><td>어떤 가중치가 중요한지 어떻게 아나</td></tr>
+      <tr><td>5</td><td>아웃라이어 전쟁</td><td>몇 개의 큰 값이 왜 전체를 망치나</td></tr>
+      <tr><td>6</td><td>FP8·FP4 시대</td><td>정수가 아닌 포맷은 무엇이 다른가</td></tr>
+      <tr><td>7</td><td>QAT·BitNet</td><td>훈련으로 만드는 저비트는 무엇이 다른가</td></tr>
+      <tr><td>8</td><td>커널·서빙 실전</td><td>실제로 돌릴 때 무엇을 고르나</td></tr>
+      <tr><td>9</td><td>정리·FAQ·미래</td><td>—</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tbl-note">표 0-2. 책 구성. 1~2장 원리 → 3~5장 PTQ 방법론 → 6~7장 포맷·QAT → 8장 실전.</p>
+
+  <div class="footnav">
+    <a href="#cover"><span class="dir">← 이전</span>표지</a>
+    <a class="next" href="#ch1"><span class="dir">다음 →</span>제1장 수치 표현의 원리</a>
+  </div>
+</section>
+
+<!-- ================= 제1장 ================= -->
+<section class="chapter" id="ch1">
+  <div class="ch-head">
+    <div class="kicker">제1장 · FUNDAMENTALS</div>
+    <h1 class="ch-title">수치 표현의 원리 — 비트·스케일·격자</h1>
+    <p class="ch-lead">
+      양자화의 본질은 <strong>"연속적인 값을 유한한 격자에 매핑"</strong>하는 것입니다.
+      부동소수점과 정수는 격자를 만드는 방식이 다르고, 스케일·제로포인트·그룹화는 격자를
+      어떻게 배치할지 결정합니다. 이 장의 개념만 잡으면 이후 모든 방법론이 문법처럼 읽힙니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">1.1</span>부동소수점 형식의 지도</h2>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>형식</th><th>비트 (부호/지수/가수)</th><th>바이트</th><th>최대값</th><th>용도</th></tr></thead>
+    <tbody>
+      <tr><td>FP32</td><td>1/8/23</td><td>4</td><td>~3.4×10<sup>38</sup></td><td>훈련 마스터 가중치·누적</td></tr>
+      <tr><td>FP16</td><td>1/5/10</td><td>2</td><td>65,504</td><td>전통적인 추론 정밀도(범위 좁음)</td></tr>
+      <tr><td><strong>BF16</strong></td><td>1/8/7</td><td>2</td><td>~3.4×10<sup>38</sup> (FP32 동일)</td><td><strong>현대 훈련·추론 표준</strong> — 가수만 절반</td></tr>
+      <tr><td><strong>FP8 e4m3</strong></td><td>1/4/3</td><td>1</td><td>448</td><td>정밀도 우선 — 가중치·KV 표준</td></tr>
+      <tr><td>FP8 e5m2</td><td>1/5/2</td><td>1</td><td>57,344</td><td>범위 우선 — 활성·그래디언트</td></tr>
+      <tr><td>INT8</td><td>—</td><td>1</td><td>127 (대칭)</td><td>균등 격자 256단계</td></tr>
+      <tr><td>INT4</td><td>—</td><td>0.5</td><td>7 (대칭) · 15(비대칭)</td><td>균등 격자 16단계</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tbl-note">표 1-1. 수치 형식 지도. 부동소수점은 "지수(범위)+가수(정밀도)"를 분리 배분하고, 정수는 균등 격자다.</p>
+  <div class="co intuition">
+    <div class="co-title">💡 왜 BF16이 표준이 되었나</div>
+    <p>
+      FP16은 지수 5비트라 범위가 좁아(최대 65,504) 손실·지수 폭발에 취약합니다. BF16은 FP32의
+      지수 8비트를 그대로 가져오고 <strong>가수만 7비트로 줄여</strong> "범위는 FP32, 정밀도는 낮음"을 만들었습니다 —
+      정밀도는 누적 연산(FP32 어큐뮬레이터)으로 보완하면 되지만 범위는 줄이면 폭발합니다.
+      가중치 분포가 넓은 LLM에서 범위가 살아남는 것이 더 중요하다는 실용적 결론입니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">1.2</span>양자화의 기본 수식 — 스케일·제로포인트·격자</h2>
+  <p>
+    실수 <em>x</em>를 <em>b</em>비트 정수 격자에 양자화하는 기본 수식:
+  </p>
+  <div class="eq-box">
+    <div class="eq">q = round( x / s ) + z,&nbsp;&nbsp;&nbsp; x̂ = s · (q − z)</div>
+  </div>
+  <ul>
+    <li><strong>s (scale):</strong> 격자 한 칸의 실수 크기. 대칭 양자화에서 s = max|x| / (2<sup>b−1</sup>−1), 비대칭에서 s = (max−min)/(2<sup>b</sup>−1).</li>
+    <li><strong>z (zero-point):</strong> 실수 0이 격자의 어느 점에 대응하는가 — 비대칭 격자를 0에 맞추는 오프셋. 가중치는 대체로 0 중심이라 <strong>대칭(z=0)</strong>을 쓰고, 활성 등 비대칭 분포에 비대칭을 씁니다.</li>
+    <li><strong>오차의 성질:</strong> 격자 간격이 s이면 최대 오차는 s/2, 평균 오차(RMSE)는 s/√12 ≈ 0.289s. <strong>비트가 1 늘어나면 격자가 2배 촘촘해져 오차는 절반</strong> — 오차가 비트에 지수적으로 반응합니다.</li>
+  </ul>
+  <div class="co warn">
+    <div class="co-title">⚠️ 클리핑의 딜레마 — 격자를 어디에 배치할 것인가</div>
+    <p>
+      스케일을 결정하는 것은 "범위를 어디까지 잡을 것인가"입니다. min/max 그대로 잡으면
+      <strong>아웃라이어 하나가 격자 전체를 늘려</strong> 대다수 값의 오차가 커집니다. 반대로 범위를 좁게 잡으면
+      격자가 촘촘해지지만 <strong>범위 밖 값이 잘리고(clipping) 큰 오차</strong>가 생깁니다.
+      MSE 최소화·퍼센타일 캘리브레이션(예: 99.9%)이 이 딜레마의 정형화된 해법이며,
+      <strong>3장 GPTQ·4장 AWQ·5장 아웃라이어 기법은 전부 이 딜레마를 다른 방향으로 푸는 것</strong>입니다.
+    </p>
+  </div>
+
+  
+  <div class="w-box" id="w1-widget">
+    <div class="w-head">🧪 데모 ① 양자화 시뮬레이터 — 격자를 눈으로</div>
+    <div class="w-body">
+      <div class="w-contr">
+        <span>비트 <output id="qs-bv">4</output>bit</span>
+        <input type="range" id="qs-bits" min="2" max="16" value="4">
+        <span>클리핑 범위 <output id="qs-cv">100%</output></span>
+        <input type="range" id="qs-clips" min="50" max="100" value="100">
+        <span>아웃라이어 <output id="qs-ov">1%</output></span>
+        <input type="range" id="qs-outs" min="0" max="5" step="0.25" value="1">
+        <button class="w-btn" id="qs-run">🎲 다시 뽑기</button>
+      </div>
+      <canvas id="qs-canvas" width="760" height="260" data-h="260"></canvas>
+      <div class="w-readout">
+        <div class="kpi"><div class="v" id="qs-rmse">–</div><div class="l">RMSE (원본 스케일 대비 %)</div></div>
+        <div class="kpi"><div class="v" id="qs-maxerr">–</div><div class="l">최대 오차</div></div>
+        <div class="kpi"><div class="v" id="qs-clipped">–</div><div class="l">클리핑된 값</div></div>
+      </div>
+      <div class="w-note">
+        가중치 분포(정규분포 + 아웃라이어)를 격자에 반올림하는 과정을 시뮬레이션합니다.
+        <b>비트를 줄이면</b> 격자가 성기게 되고, <b>아웃라이어가 클수록</b> 격자가 넓어져 대다수 값의
+        오차가 커집니다 — <b>클리핑 범위를 줄이면</b> 격자는 촘촘해지지만 범위 밖 값이 잘립니다.
+        이 세 슬라이더의 딜레마가 3장(GPTQ)·4장(AWQ)·5장(아웃라이어 기법)이 푸는 문제입니다.
+      </div>
+    </div>
+  </div>
+
+  <h2><span class="secno">1.3</span>어디까지 함께 양자화하나 — 그룹화의 계층</h2>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>단위</th><th>스케일 개수</th><th>오버헤드</th><th>특성</th></tr></thead>
+    <tbody>
+      <tr><td>per-tensor</td><td>1개/텐서</td><td>~0%</td><td>가장 저렴·가장 무딤 — 활성·FP8 표준</td></tr>
+      <tr><td>per-channel</td><td>1개/출력 채널</td><td>미미(수천 개)</td><td>채널별 분포 차이 흡수 — 가중치 표준</td></tr>
+      <tr><td><strong>per-group (G=128)</strong></td><td>1개/128값</td><td>스케일·제로 2바이트/128 → ~12.5%</td><td><strong>4비트 가중치 표준</strong> — GPTQ·AWQ·GGUF</td></tr>
+      <tr><td>per-token (활성)</td><td>1개/토큰</td><td>런타임 계산</td><td>W8A8·FP8 활성</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tbl-note">표 1-2. 그룹화 단위. 그룹이 작아질수록 격자가 분포에 밀착해 품질이 좋아지지만 스케일 저장·연산 비용이 늘어난다. INT4에서 "4비트+그룹 128 스케일"의 실제 저장량은 4.5비트/값 정도.</p>
+
+  <h2><span class="secno">1.4</span>계산은 어떻게 하나 — dequant-on-the-fly</h2>
+  <p>
+    양자화된 가중치로 행렬곱을 할 때 격자 값 q를 실제로 변환(x̂ = s·q)하는 위치가 포인트입니다.
+    8장에서 다루겠지만 대표 패턴은 <strong>가중치를 압축 상태로 메모리에 유지하고, 커널 안에서
+    dequant 후 FP16/BF16으로 곱셈·누적</strong>하는 것 — 메모리 트래픽(디코드 병목)은 1/4로 줄고
+    연산 정밀도는 유지됩니다. 즉 <strong>양자화는 "저장·이동"의 기술</strong>이고, 계산 자체는
+    대체로 고정밀 누적을 씁니다. FP8/FP4 텐서코어는 이 경계를 한 단계 안으로 당겨온 것입니다.
+  </p>
+
+  <h2><span class="secno">1.5</span>1장 요약</h2>
+  <ul>
+    <li>부동소수점은 지수(범위)+가수(정밀도) 배분, 정수는 균등 격자 — BF16이 표준인 이유는 범위.</li>
+    <li>양자화 = 스케일·제로포인트로 정의된 격자 매핑 — 비트 1 증가 시 오차 절반.</li>
+    <li>클리핑 딜레마(아웃라이어 vs 오차)가 모든 방법론의 출발점.</li>
+    <li>그룹화(per-channel·G=128)가 4비트의 실용성을 만든다 — 오버헤드 ~12.5%.</li>
+  </ul>
+
+  <div class="footnav">
+    <a href="#ch0"><span class="dir">← 이전</span>제0장 이 책의 지도</a>
+    <a class="next" href="#ch2"><span class="dir">다음 →</span>제2장 RTN과 그 한계</a>
+  </div>
+</section>
+
+<!-- ================= 제2장 ================= -->
+<section class="chapter" id="ch2">
+  <div class="ch-head">
+    <div class="kicker">제2장 · BASELINE</div>
+    <h1 class="ch-title">RTN과 그 한계 — 4비트의 벽</h1>
+    <p class="ch-lead">
+      양자화의 가장 단순한 방법은 <strong>"그냥 반올림"</strong>입니다 — RTN(Round-To-Nearest).
+      이 기본기가 어디까지 버티는지를 정확히 아는 것이 방법론(3~5장)의 가치를 이해하는 전제입니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">2.1</span>RTN — 1.2장 수식을 그대로 적용</h2>
+  <p>
+    캘리브레이션 데이터도 2차 정보도 없이, 텐서의 min/max만으로 스케일을 정하고 각 값을
+    가장 가까운 격자에 반올림합니다. 특별한 알고리즘이 아니라 <strong>양자화의 정의 그 자체</strong>이며,
+    모든 방법론의 비교 기준(baseline)입니다.
+  </p>
+  <ul>
+    <li><strong>8비트:</strong> 격자가 충분히 촘촘해 RTN으로도 품질 손실이 사실상 관측되지 않습니다 — Nagel 화이트페이퍼(2021 <a class="cite" href="#ref-14">[14]</a>)가 W8A8 RTN이 FP32 대비 0.7% 이내로 유지됨을 보고하며, 8비트 양자화가 "공짜"로 여겨지는 근거이고 FP8(6장)이 표준 선택이 된 이유이기도 합니다.</li>
+    <li><strong>4비트 per-tensor:</strong> 격자가 16단계뿐인데 아웃라이어 하나가 스케일을 밀어붙이면 <strong>대다수 값이 최저 격자에 묶여</strong> 퍼플렉시티가 폭발합니다. GPTQ 논문의 실측(OPT-175B 4비트: RTN 10.54 vs FP16 8.34, 3비트 RTN은 7,300)이 그 증거이며(3.3절), 단일 그룹 4비트는 실전에서 쓰기 어렵습니다.</li>
+    <li><strong>4비트 per-group(128):</strong> 스케일을 128값마다 따로 잡으면 격자가 국소 분포에 밀착해 다시 쓸 만해집니다 — 그룹화가 "RTN이 4비트에서 생존"하는 조건이지만, 채널별 아웃라이어 문제는 남습니다(5장).</li>
+  </ul>
+
+  <h2><span class="secno">2.2</span>RTN의 구조적 한계 — 오차가 혼자 결괄</h2>
+  <p>
+    RTN의 진짜 문제는 격자 오차가 아니라 <strong>보상의 부재</strong>입니다. 행렬곱 y = Σ w·x에서
+    각 가중치의 오차 Δw는 활성 x와 곱해져 출력 오차로 누적됩니다. RTN은 각 Δw를 <em>독립적으로</em> 결정하므로:
+  </p>
+  <ul>
+    <li><strong>오차가 한 방향으로 쏠릴 수 있습니다</strong> — 16개 값이 전부 같은 방향으로 반올림되면 출력 오차가 그 방향으로 16배 누적됩니다.</li>
+    <li><strong>다른 가중치로 상쇄할 여지를 안 씁니다</strong> — w₁을 한 칸 <em>올려</em> 반올림하면 w₂를 한 칸 내려 상쇄할 수 있는데, RTN은 각자 최근접만 봅니다.</li>
+  </ul>
+  <div class="co intuition">
+    <div class="co-title">💡 직관 — 회계 감사에서의 반올림</div>
+    <p>
+      100만 개의 숫자를 각각 원 단위로 반올림하면(RTN) 합계 오차가 수만 원이 될 수 있습니다.
+      하지만 <strong>"이 항목은 올림하고 저 항목은 내림해서 합계를 맞춘다"</strong>면 오차가 0에 가까워집니다 —
+      각 항목은 최근접이 아니지만 <em>전체는 훨씬 정확</em>합니다. GPTQ(3장)가 하는 일이
+      정확히 이 "합계(출력)를 지키는 방향으로 반올림을 조정"하는 것이고,
+      AWQ(4장)는 "큰 숫자(중요 가중치)에 더 촘촘한 격자를 배정"하는 것입니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">2.3</span>왜 LLM 가중치는 특히 까다로운가</h2>
+  <ul>
+    <li><strong>아웃라이어 채널:</strong> LLM의 활성에는 몇 개의 차원이 나머지보다 수십~수백 배 큰 값(아웃라이어 특징)을 갖는 현상이 있고(5장), 이 채널과 <em>결합되는 가중치 행</em>의 값 분포도 넓어집니다.</li>
+    <li><strong>전파 깊이:</strong> 수십~수백 층을 거치며 작은 오차도 누적·증폭됩니다 — 각 층의 1% 오차가 40층을 거치면 무시 못 합니다.</li>
+    <li><strong>스케일의 계층 구조:</strong> 층별·채널별 가중치 분포 차이가 커서 per-tensor 스케일 하나로는 감당이 안 됩니다(1.3절 그룹화가 답).</li>
+  </ul>
+
+  <h2><span class="secno">2.4</span>2장 요약</h2>
+  <ul>
+    <li>RTN은 8비트에서 무료, 4비트는 그룹화가 있어야 생존 — per-tensor 4비트는 붕괴.</li>
+    <li>RTN의 한계는 오차 크기가 아니라 <strong>보상의 부재</strong> — 이 한계를 뚫는 두 방향이 3장(보상)·4장(중요도).</li>
+    <li>LLM 특유의 아웃라이어·전파 깊이가 방법론을 요구하는 이유.</li>
+  </ul>
+
+  <div class="footnav">
+    <a href="#ch1"><span class="dir">← 이전</span>제1장 수치 표현의 원리</a>
+    <a class="next" href="#ch3"><span class="dir">다음 →</span>제3장 GPTQ</a>
+  </div>
+</section>
+
+<!-- ================= 제3장 ================= -->
+<section class="chapter" id="ch3">
+  <div class="ch-head">
+    <div class="kicker">제3장 · PTQ I</div>
+    <h1 class="ch-title">GPTQ — 오차 보상의 수학</h1>
+    <p class="ch-lead">
+      2장의 직관을 알고리즘으로 만든 것이 GPTQ(Frantar et al., 2023)입니다 —
+      <strong>"각 가중치의 반올림 오차를 남은 가중치에 분배해 상쇄"</strong>하는 보상 체계.
+      4비트에서 RTN과 차이를 만드는 첫 실용 기술입니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">3.1</span>문제를 공식으로 — 출력 오차를 최소화하라</h2>
+  <p>
+    가중치 행 W를 양자화했을 때 우리가 진짜 지키고 싶은 것은 가중치 자체가 아니라
+    <strong>출력 W·X의 오차</strong>입니다. 캘리브레이션 입력 X(대표 샘플 몇백 토큰)를 고정하면
+    목표는 다음 최소화:
+  </p>
+  <div class="eq-box"><div class="eq">min<sub>Ŵ ∈ 격자</sub> ‖WX − ŴX‖² = min tr((W−Ŵ)<sup>T</sup> X X<sup>T</sup> (W−Ŵ))</div></div>
+  <p>
+    H = XX<sup>T</sup>가 <strong>헤시안(Hessian)</strong> — 활성의 공분산 — 입니다. 어떤 가중치의 오차가
+    크더라도 그 오차가 <em>자주 활성화되지 않는 방향</em>에 있으면 출력에 영향이 작고,
+    <em>자주 쓰이는 방향</em>에 있으면 치명적입니다. 이 가중치를 아는 것이 GPTQ의 출발점입니다.
+  </p>
+
+  <h2><span class="secno">3.2</span>보상 체계 — OBQ를 빠르게</h2>
+  <p>
+    GPTQ의 조상은 OBQ(Optimal Brain Quantization — Optimal Brain Surgeon 계열)입니다.
+    OBQ는 <strong>한 가중치를 양자화할 때마다 그 오차를 헤시안 역으로 나눠 남은 모든 가중치에
+    분배(보상)</strong>합니다 — "w₁을 4로 반올림하며 생긴 오차를 w₂·w₃에 미리 빼서 저장"하는 것.
+    하지만 OBQ는 가중치 하나당 행렬 갱신이 필요해 <strong>느립니다</strong>. GPTQ의 기여는 절차를
+    재구성해 <strong>대규모 모델에서도 실용적인 시간</strong>(가중치 GB당 수십 분~수십 분 단위)에
+    처리한 것입니다:
+  </p>
+  <ul>
+    <li><strong>열(채널) 순서 처리:</strong> 채널 하나를 양자화하면 그 오차를 남은 채널에 한 번에 갱신.</li>
+    <li><strong>지연 배치 갱신(lazy batch update):</strong> 실제 메모리 갱신은 주기적으로 묶어 처리 — 메모리 대역폭 지배를 피함.</li>
+    <li><strong>actorder(desc_act):</strong> 활성 크기가 큰 채널부터 양자화하도록 순서를 정렬해 보상 안정성을 높이는 옵션 — 논문 본문이 아니라 <strong>공식 구현·HF 문서의 옵션</strong>이며("OPT-66B 아웃라이어 모델의 정확도를 크게 개선"), 끄면 속도가 빨라지지만 퍼플렉시티가 소폭 나빠질 수 있습니다.</li>
+  </ul>
+  <div class="co intuition">
+    <div class="co-title">💡 직관 — 줄 세우기에서의 보상</div>
+    <p>
+      100명의 키를 센티미터 격자(정수)에 기록한다고 합시다. RTN은 각자 반올림 — 합계가 틀어집니다.
+      GPTQ는 <strong>"1번을 위로 반올림했으니 2번은 아래로 반올림해 합계를 맞춘다"</strong>를
+      수학적으로 수행합니다 — 어떤 사람의 보정이 다른 사람에게 가장 효과적인지를
+      헤시안(공분산)이 알려줍니다. 같은 양의 오차라도 출력에 덜 전달되는 방향으로 몰아붙이는 것입니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">3.3</span>GPTQ 품질 — 무엇이 검증되었나</h2>
+  <ul>
+    <li><strong>175B급 3~4비트에서 "무시할 수준"의 정확도 저하</strong> — GPTQ 논문의 헤드라인. 기존 원샷 양자화 대비 압축 이득 2배 이상, <strong>175B 모델을 단일 GPU에서 추론 가능한 최초의 방법</strong>이 되었습니다.</li>
+    <li><strong>속도:</strong> FP16 대비 엔드투엔드 생성 <strong>A100에서 ~3.25×, A6000에서 ~4.5×</strong> — 디코드가 메모리 대역폭 병목(1권 1장)이라는 구조 그대로, 가중치 읽기가 1/4이 되는 이득이 속도로 나온 실증입니다(8.3절의 배치별 조건 참고).</li>
+    <li><strong>비용:</strong> 175B 양자화에 <strong>약 4 GPU시간</strong> — "한 번 변환하면 계속 쓴다"는 PTQ의 경제성을 수치로 보여준 대표 사례.</li>
+    <li><strong>극단 영역:</strong> 2비트·ternary에서도 "reasonable accuracy"를 유지한다고 보고 — 다만 실무 표준은 4비트입니다(6.4절).</li>
+  </ul>
+
+  <h2><span class="secno">3.4</span>3장 요약</h2>
+  <ul>
+    <li>GPTQ는 <strong>출력 오차(헤시안 가중)</strong>를 최소화하며 격자에 매핑 — 오차 보상 체계.</li>
+    <li>OBQ의 보상 수학을 열 순서·지연 배치로 재구성해 실용화.</li>
+    <li>4비트에서 RTN 대비 명확한 품질 우위 — 캘리브레이션 데이터(대표 샘플)가 필요한 대가.</li>
+  </ul>
+
+  <div class="footnav">
+    <a href="#ch2"><span class="dir">← 이전</span>제2장 RTN과 그 한계</a>
+    <a class="next" href="#ch4"><span class="dir">다음 →</span>제4장 AWQ</a>
+  </div>
+</section>
+
+<!-- ================= 제4장 ================= -->
+<section class="chapter" id="ch4">
+  <div class="ch-head">
+    <div class="kicker">제4장 · PTQ II</div>
+    <h1 class="ch-title">AWQ — 활성이 알려주는 중요도</h1>
+    <p class="ch-lead">
+      GPTQ가 "오차를 상쇄"한다면 AWQ(Lin et al.)는 <strong>"중요한 가중치를 식별해 격자를 유리하게
+      재배치"</strong>합니다. 관찰은 단순하고 강력합니다 — <strong>1%도 안 되는 salient 가중치가
+      품질을 지배한다</strong>는 것.
+    </p>
+  </div>
+
+  <h2><span class="secno">4.1</span>관찰 — 1%가 품질을 지배한다</h2>
+  <p>
+    AWQ 논문의 출발점: 가중치의 크기는 중요도와 상관이 약하지만, <strong>활성(입력) 크기와 곱해지는
+    가중치</strong>가 출력을 지배합니다. 활성에서 큰 값을 받는 1% 미만의 채널(salient)을 FP16으로
+    유지하는 것만으로 4비트 양자화 품질이 크게 회복됩니다 — 논문의 핵심 실험(OPT-1.3B, INT3-g128):
+    RTN 퍼플렉시티 119.00 → 활성 크기 기준으로 상위 <strong>0.1%만</strong> FP16 유지하면 25.03, 1%면 16.91.
+    결정적으로 <strong>가중치 크기 기준 선택은 108.71로 거의 효과가 없고 랜덤은 119.76</strong> —
+    "salient는 가중치가 아니라 활성이 정의한다"는 AWQ 제목의 실증입니다 — 양자화를 "생략"하는 게 아니라
+    <strong>보호</strong>하는 두 가지 방법:
+  </p>
+  <ul>
+    <li><strong>혼합 정밀도(mixed precision):</strong> salient 채널만 FP16 — 가장 직접적이지만 커널이 가중치 형식을 섞어 처리해야 해 <strong>하드웨어 효율이 나빠집니다</strong>.</li>
+    <li><strong>더 큰 스케일:</strong> 격자 범위를 늘려 salient를 담아도 — <strong>나머지 99%의 격자가 성기게 되어</strong> 오히려 나빠집니다(1.2절 클리핑 딜레마).</li>
+  </ul>
+
+  <h2><span class="secno">4.2</span>해법 — 등가 스케일링(per-channel scaling)</h2>
+  <p>
+    AWQ의 답은 <strong>변환해도 출력이 같은 등가변환</strong>을 이용하는 것입니다. y = w·x에서
+    활성을 s로 나누고 가중치를 s로 곱하면 출력은 동일합니다:
+  </p>
+  <div class="eq-box"><div class="eq">y = (w · s) · (x / s)</div></div>
+  <p>
+    salient 채널의 활성이 크다는 것은 s를 <strong>크게</strong> 잡아야 한다는 뜻 — 그러면 그 채널의
+    가중치가 s로 곱해져 값이 커지고, <strong>같은 16단계 격자 안에서 상대적으로 더 정밀하게 표현</strong>됩니다.
+    반대로 나머지 채널의 활성이 s로 나눠져 작아지는 대가는 α 계수로 균형을 잡습니다
+    (논문 수식: s = s<sub>X</sub><sup>α</sup> — s<sub>X</sub>는 채널별 평균 활성 크기, α는 0~1 사이에서 <strong>그리드 서치로 자동 결정</strong>, 캘리브레이션 데이터 소량 필요).
+    결국 AWQ는 <strong>모든 가중치를 INT4로 유지하면서 격자만 재배치</strong>해 커널 효율을 지킵니다.
+  </p>
+  <div class="co intuition">
+    <div class="co-title">💡 직관 — 사진 리사이즈의 예산 재배분</div>
+    <p>
+      16색 팔레트로 사진을 압축한다고 합시다. RTN은 팔레트를 균등하게 배분하고 AWQ는
+      <strong>"인물 얼굴(중요 영역)에 팔레트를 몰아주고 하늘(덜 중요)은 굵게"</strong> 처리합니다.
+      AWQ가 특별한 점은 <strong>"무엇이 얼굴인지"를 가중치가 아니라 활성이 알려준다</strong>는 것 —
+      실제 입력 분포가 중요도의 진짜 근거입니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">4.3</span>AWQ vs GPTQ — 무엇이 다른가</h2>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th></th><th>GPTQ</th><th>AWQ</th></tr></thead>
+    <tbody>
+      <tr><td>핵심 아이디어</td><td>헤시안 기반 오차 보상</td><td>활성 인식 per-channel 스케일링</td></tr>
+      <tr><td>필요한 것</td><td>캘리브레이션 샘플(헤시안 추정)</td><td>캘리브레이션 샘플(활성 분포)</td></tr>
+      <tr><td>가중치 값 자체</td><td>보상에 의해 격자 밖 값으로 조정</td><td>등가변환으로 스케일 재분배</td></tr>
+      <tr><td>강점</td><td>낮은 비트(3~4비트) 품질</td><td>서빙 효율(전체 INT4·커널 친화)·분포 로버스트</td></tr>
+      <tr><td>서빙 커널</td><td>gptq·gptq_marlin</td><td>awq·awq_marlin</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tbl-note">표 4-1. GPTQ vs AWQ. 둘 다 4비트 PTQ 표준이며 실무에서는 커널 지원·체크포인트 가용성으로 고른다(8장).</p>
+  <p>
+    검증된 AWQ 수치(<a class="cite" href="#ref-2">[2]</a>, <strong>MLSys 2024 Best Paper</strong>): 캘리브레이션은
+    역전파·재구성 없이 <strong>오프라인 활성 통계만</strong>으로 이뤄져 도메인·모달리티에 걸쳐 일반화되고 —
+    instruct-tuned LM과 <strong>멀티모달 LM에 최초로 적용</strong>되었습니다. 코딩·수학 등 도메인 벤치마크에서
+    기존 방법 대비 우수하며, AWQ의 텐서코어 커널은 cuBLAS FP16 구현 대비 <strong>1.85×·GPTQ 대비 1.45×</strong>의 속도를 보고했고,
+    동반 추론 프레임워크 TinyChat은 커널 융합·weight packing으로 데스크톱·모바일
+    GPU 모두에서 HuggingFace FP16 구현 대비 <strong>3× 이상 가속</strong>(평균 3.2~3.3×, 4090 최대 3.9×)을 보고합니다. "70B Llama-2를
+    모바일 GPU에서 구동"하는 시연도 이 논문이 처음이었습니다.
+  </p>
+
+  <h2><span class="secno">4.4</span>4장 요약</h2>
+  <ul>
+    <li>1% 미만의 salient 채널이 품질을 지배 — 활성 크기가 중요도의 근거.</li>
+    <li>AWQ는 등가 스케일링으로 <strong>전체 INT4를 유지하며</strong> 중요 채널의 격자를 정밀하게.</li>
+    <li>GPTQ(보상)와 AWQ(재배치)는 상반된 접근이고, 둘 다 캘리브레이션이 필요.</li>
+  </ul>
+
+  <div class="footnav">
+    <a href="#ch3"><span class="dir">← 이전</span>제3장 GPTQ</a>
+    <a class="next" href="#ch5"><span class="dir">다음 →</span>제5장 아웃라이어 전쟁</a>
+  </div>
+</section>
+
+<!-- ================= 제5장 ================= -->
+<section class="chapter" id="ch5">
+  <div class="ch-head">
+    <div class="kicker">제5장 · OUTLIERS</div>
+    <h1 class="ch-title">아웃라이어 전쟁 — LLM.int8·SmoothQuant</h1>
+    <p class="ch-lead">
+      양자화를 어렵게 만드는 단 하나의 현상 — <strong>몇 개 차원의 비정상적으로 큰 활성(outlier feature)</strong>.
+      2·3장의 "4비트의 벽"과 W8A8(가중치·활성 모두 8비트)의 실패를 설명하는 핵심이며,
+      3권 5장의 KIVI(키=채널 축)와 같은 뿌리를 가집니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">5.1</span>현상 — 0.1%의 차원이 분포를 지배한다</h2>
+  <p>
+    LLM의 활성에는 <strong>특정 소수 차원이 나머지보다 최대 20배 큰 값</strong>을 반복적으로 갖는 현상이
+    있습니다(시리즈 2권 "Massive Activations"의 어텐션 sink와 같은 뿌리). LLM.int8 논문은 이 차원이
+    전체의 <strong>약 0.1%</strong>이고 나머지 차원이 보통 [−3.5, 3.5] 범위일 때 아웃라이어는 [−60, −6] 또는
+    [6, 60] 구간에 나타난다고 측정하며, SmoothQuant 논문은 <strong>6.7B를 넘기는 순간부터 체계적으로
+    나타나기 시작한다</strong>고 정의합니다.
+    이 아웃라이어가 존재하면:
+  </p>
+  <ul>
+    <li>활성의 per-tensor 스케일이 아웃라이어에 맞춰져 <strong>대다수 값의 격자가 성기게 됨</strong> — W8A8에서도 품질 붕괴.</li>
+    <li>가중치 쪽도 그 차원(열)의 분포가 넓어져 채널별 스케일 차이가 커짐.</li>
+  </ul>
+
+  <h2><span class="secno">5.2</span>LLM.int8() — 아웃라이어를 분리하라</h2>
+  <p>
+    LLM.int8()(Dettmers et al., 2022)의 해법은 <strong>아웃라이어 차원을 찾아 FP16 경로로 분리</strong>하는 것 —
+    대다수 차원은 INT8×INT8, 소수 아웃라이어 차원만 FP16으로 계산해 합산합니다.
+    대규모 모델(175B)에서 품질을 유지하는 것이 실증됐지만, <strong>두 경로를 분리 계산하는 오버헤드가
+    있습니다</strong> — BLOOM-176B 단일 요청에서 약 <strong>6% 감속</strong>(배치가 커지면 흡수되고, GPU 수를
+    줄이면 오히려 빨라지는 구간도 있음), 반대로 <strong>6.7B 미만 소형 모델에서는 양자화 오버헤드가
+    감속으로 돌아옵니다</strong>. 대형 행렬곱 자체는 최대 2× 빨라집니다. "아웃라이어를 양자화에서
+    제외하면 살 수 있다"는 첫 실용 증명이라는 의미가 큽니다.
+  </p>
+
+  <h2><span class="secno">5.3</span>SmoothQuant — 아웃라이어를 가중치로 이주</h2>
+  <p>
+    SmoothQuant(Xiao et al., 2022)의 발상: 활성은 런타임에 매번 새로 만들어지니 어렵지만
+    <strong>가중치는 정적</strong>입니다. 활성을 s로 나누고 가중치를 s로 곱하는 등가변환(AWQ 4.2절과 같은 원리)을
+    <strong>전체 행렬 균형이 맞도록</strong> 적용하면 — 활성의 아웃라이어가 가중치 쪽으로 "이주"해
+    양쪽 모두 다루기 쉬운 분포가 됩니다:
+  </p>
+  <div class="eq-box"><div class="eq">W′ = W·diag(s),&nbsp;&nbsp; X′ = X·diag(s)<sup>−1</sup>,&nbsp;&nbsp; s<sub>j</sub> = max|X<sub>j</sub>|<sup>α</sup> / max|W<sub>j</sub>|<sup>1−α</sup></div></div>
+  <p>
+    <strong>α(0~1)가 이주의 강도</strong>입니다 — α=0은 이주 없음, α=1은 완전 이주, 기본값은 균형점인
+    <strong>α=0.5</strong>(어려운 모델은 0.75). W8A8을 처음 실용화한 기법으로, OPT-175B zero-shot 평균에서
+    naive W8A8 <strong>35.5%</strong>(완전 붕괴) → SmoothQuant <strong>66.8%</strong>(FP16 66.9%)를 달성했고,
+    초록 기준 <strong>최대 1.56× 속도·2× 메모리 절감</strong>·530B 모델을 FP16 대비 절반 GPU(단일 노드)로
+    서빙하는 데까지 나아갔습니다.
+  </p>
+  <div class="co intuition">
+    <div class="co-title">💡 직관 — 물 이동 없이 수위를 맞추기</div>
+    <p>
+      두 물탱크(활성·가중치)의 수위가 한쪽으로 쏠려 있다고 합시다. 파이프로 물을 옮기는 대신
+      <strong>탱크 단면적을 바꿔</strong> 같은 물양으로 수위를 균형 잡는 것 — 출력은 그대로인데
+      각 탱크의 "측정 격자"는 균등해집니다. AWQ는 중요 채널에 유리하게, SmoothQuant는 양쪽이 균형에 가깝게 —
+      같은 등가변환 도구의 다른 조준점입니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">5.4</span>회전 — 아웃라이어를 퍼뜨리는 최신 해법</h2>
+  <p>
+    세 번째 접근은 <strong>아웃라이어를 양자화하기 쉬운 방향으로 "퍼뜨리는"</strong> 것입니다. QuaRot(2024
+    <a class="cite" href="#ref-13">[13]</a>)은 <strong>하다마드(Hadamard) 회전</strong>을 모델에 적용하는데 —
+    회전은 출력을 그대로 유지하면서(계산 불변성, computational invariance) 은닉 상태의 아웃라이어를
+    모든 차원에 균등하게 분산시킵니다. residual·FFN 활성·어텐션 일부·KV 캐시에 회전이 적용되어
+    <strong>가중치·활성·KV 전부 4비트(W4A4 + KV 4비트)</strong>가 가능해지고 — "높은 정밀도를
+    유지할 채널이 전혀 없는" 구성이 됩니다. 수치: 4비트 LLaMa2-70B에서 WikiText-2 퍼플렉시티
+    손실 <strong>최대 0.47</strong>·제로샷 성능 <strong>99% 유지</strong>. 캘리브레이션 없이 RTN으로
+    6·8비트 LLaMa2를 무손실로 만드는 것도 보고합니다.
+  </p>
+  <div class="co deep">
+    <div class="co-title">🔬 회전의 의미 — "아웃라이어를 지우는 게 아니라 재배치한다"</div>
+    <p>
+      LLM.int8은 아웃라이어를 <em>분리</em>, SmoothQuant는 <em>이주</em>, 회전은 <em>재배치</em>합니다.
+      하다마드 회전은 직교 변환이라 출력 분포가 변하지 않는다는 것이 수학적 핵심 — 이 아이디어는
+      8.2절의 NVFP4 서빙에서도 실제로 쓰입니다("Hadamard 입력 변환이 커널에 퓨즈됨"). vLLM 문서가
+      언급했던 QuIP 스타일 hadacard transform_config가 같은 계열입니다. 연구 계열로 SpinQuant 등이
+      있으며(회전 행렬을 학습), 활성 4비트(W4A4)의 실용성은 이 회전 계열이 열어준 영역입니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">5.5</span>5장 요약</h2>
+  <ul>
+    <li>소수 차원의 아웃라이어가 W8A8·4비트를 무너뜨린다 — 양자화 실패의 대부분이 여기서 시작.</li>
+    <li>해법 3계열: 분리(LLM.int8)·이주(SmoothQuant)·회전(QuaRot 계열).</li>
+    <li>3권 5장 KIVI의 "키=채널 축"과 같은 뿌리 — 대상이 다를 뿐 현상은 동일.</li>
+  </ul>
+
+  <div class="footnav">
+    <a href="#ch4"><span class="dir">← 이전</span>제4장 AWQ</a>
+    <a class="next" href="#ch6"><span class="dir">다음 →</span>제6장 FP8·FP4 시대</a>
+  </div>
+</section>
+
+<!-- ================= 제6장 ================= -->
+<section class="chapter" id="ch6">
+  <div class="ch-head">
+    <div class="kicker">제6장 · FORMATS</div>
+    <h1 class="ch-title">FP8·FP4 시대 — 정수가 아닌 포맷</h1>
+    <p class="ch-lead">
+      GPTQ·AWQ가 "정수 격자의 위치를 똑똑하게 고르는" 기술이라면, FP8·FP4는
+      <strong>격자 자체를 부동소수점으로 바꿔</strong> 분포에 자동 적응하게 만드는 길입니다.
+      하드웨어(텐서코어)와 포맷 표준(MX·NV)이 함께 발전한 2025-26의 최전선입니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">6.1</span>FP8 — 지수가 있는 8비트의 힘</h2>
+  <p>
+    INT8의 격자는 균등합니다 — 값이 크든 작든 오차가 같습니다. FP8은 지수 비트가 있어
+    <strong>값이 클수록 격자도 넓어지고 작을수록 촘촘해지는</strong> 자동 적응 격자입니다.
+    가중치 분포(대체로 0 중심·로그 스케일)에 이 구조가 잘 맞아, <strong>캘리브레이션 없이
+    min/max 스케일만으로도 품질 손실이 거의 없는</strong> 8비트가 됩니다(2장 RTN 8비트 관찰의 포맷 버전).
+  </p>
+  <ul>
+    <li><strong>가중치 FP8의 두 방식:</strong> ① <strong>온라인(dynamic) 양자화</strong> — FP16 체크포인트를 로드 시 FP8로 변환(vLLM <code>--quantization fp8</code>), 준비 없이 적용되지만 스케일 단위가 거침(per-tensor). ② <strong>체크포인트 저장형 FP8</strong> — 변환 시점에 채널별·블록별 스케일을 정밀 계산해 저장(Qwen 등 공식 FP8 체크포인트).</li>
+    <li><strong>W8A8과의 관계:</strong> FP8 활성까지 결합하면 텐서코어가 FP8 연산을 네이티브 수행 — INT8보다 커널이 단순하고 Hopper 이상에서 널리 쓰입니다(3권 5장의 KV FP8은 "저장" 쪽, 이쪽은 "연산까지").</li>
+  </ul>
+
+  <h2><span class="secno">6.2</span>MXFP4 vs NVFP4 — 블록 스케일의 두 표준</h2>
+  <p>
+    4비트 부동소수점(FP4)은 8비트보다 격자가 16단계뿐이라 <strong>블록 스케일</strong>이 필수입니다 —
+    값 16~32개마다 스케일을 하나 두어 국소 분포에 격자를 밀착시킵니다(1.3절 그룹화의 FP4 버전).
+    두 표준의 차이는 스케일의 표현:
+  </p>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th></th><th>MXFP4 (Microscaling)</th><th>NVFP4</th></tr></thead>
+    <tbody>
+      <tr><td>블록 크기</td><td>32 값</td><td>16 값</td></tr>
+      <tr><td>스케일</td><td>2의 거듭제곱(E8M0 — 곱셈만)</td><td>FP8(E4M3) + FP32 텐서 스케일</td></tr>
+      <tr><td>성격</td><td>하드웨어 구현 단순·산업 표준(OCP)</td><td>스케일이 유연해 품질 우위 경향</td></tr>
+      <tr><td>하드웨어</td><td>AMD 등 폭넓은 지원</td><td>Blackwell 텐서코어 네이티브</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tbl-note">표 6-1. FP4 블록 스케일 두 표준.</p>
+  <p>
+    실제 사례의 수치 — gpt-oss(2025-08 <a class="cite" href="#ref-12">[12]</a>)는 <strong>"네이티브 MXFP4로 양자화된
+    상태"</strong>로 공개됐고, 그 덕분에 <strong>117B 파라미터·토큰당 5.1B 활성 모델이 단일 80GB GPU 안에서
+    구동</strong>됩니다("This allows for the gpt-oss-120B model to run within 80GB of memory"). 20B 모델은
+    16GB로 엣지 디바이스를 겨냥합니다. 참고로 MXFP4는 이론적으로 4.25 bpw·NVFP4는 4.5 bpw(vLLM
+    문서 기준) — 스케일 구조의 차이가 그대로 저장량·품질의 트레이드오프가 됩니다.
+  </p>
+
+  <h2><span class="secno">6.3</span>gpt-oss — MXFP4 네이티브의 상징</h2>
+  <p>
+    OpenAI gpt-oss(2025-08)는 MoE 전문가 가중치를 <strong>MXFP4로 "처음부터" 저장</strong>해 배포한
+    대표 사례입니다 — 117B 파라미터 모델이 단일 80GB GPU에 들어가는 것이 포맷 덕분이라는 점에서
+    "양자화 친화적 설계"의 시대가 왔음을 보여줍니다(정확한 구성 — 어텐션 층은 bf16 유지 등 — 리서치 검증 대기).
+    체크포인트 자체가 저비트 포맷이면 <em>다운로드·로드·메모리가 전부 저비트</em> — 변환 파이프라인이 사라집니다.
+  </p>
+
+  <h2><span class="secno">6.4</span>2비트는 아직 특수 조건</h2>
+  <p>
+    가중치 2비트(격자 4단계)는 회전 기법(5.4절)·특수 캘리브레이션을 결합해도 품질 대가가
+    뚜렷합니다 — 대규모 평가(ACL 2024 <a class="cite" href="#ref-17">[17]</a>)에서 2비트 GPTQ는
+    Qwen-7B GSM8K가 <strong>0.51 → 0.04</strong>로 붕괴하며 "사용자 지시를 이해·따르는 능력을
+    잃는다"고 보고됩니다. 대화 열화의 순서도 정리돼 있습니다 — <em>문장 수준 반복 → 토큰 수준
+    반복 → 토큰 수준 무작위성</em>. GGUF Q2_K 계열 등 "극단 압축" 니즈(한정된 VRAM에서 가장
+    큰 모델)에서 선택지로 존재하며, 일반 서빙 표준은 아닙니다.
+  </p>
+
+  <h2><span class="secno">6.5</span>6장 요약</h2>
+  <ul>
+    <li>FP8은 "자동 적응 격자" — 캘리브레이션 부담이 정수 8비트보다 작아 표준 선택.</li>
+    <li>FP4는 블록 스케일(MX: 32값·2의 거듭제곱 / NV: 16값·FP8 스케일)이 품질을 결정.</li>
+    <li>체크포인트 네이티브 저비트(gpt-oss)가 "변환" 시대를 넘어서는 흐름.</li>
+    <li>2비트는 특수 니즈 전용.</li>
+  </ul>
+
+  <div class="footnav">
+    <a href="#ch5"><span class="dir">← 이전</span>제5장 아웃라이어 전쟁</a>
+    <a class="next" href="#ch7"><span class="dir">다음 →</span>제7장 QAT·BitNet</a>
+  </div>
+</section>
+
+<!-- ================= 제7장 ================= -->
+<section class="chapter" id="ch7">
+  <div class="ch-head">
+    <div class="kicker">제7장 · TRAINING-TIME</div>
+    <h1 class="ch-title">QAT·BitNet — 훈련으로 만드는 저비트</h1>
+    <p class="ch-lead">
+      PTQ가 "훈련된 모델을 격자에 맞추는" 작업이라면, QAT는 <strong>"훈련 도중부터 격자 위에서
+      살게 만드는"</strong> 작업입니다. 4비트 이하의 본격 진입은 이쪽 길이며, 그 극단이
+      1.58비트 BitNet입니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">7.1</span>QAT — 양자화를 훈련에 시뮬레이션</h2>
+  <p>
+    QAT(Quantization-Aware Training)는 forward pass에서 가중치를 <strong>가짜 양자화(fake quant)</strong> —
+    실제 격자로 스냅한 뒤 dequant한 값 — 으로 사용하고, backward는 straight-through estimator로
+    격자의 비연속성을 우회합니다. 모델이 훈련 내내 격자 위에서 학습하므로
+    <strong>최종 양자화가 "전환"이 아니라 "이미 익숙한 상태의 저장"</strong>이 됩니다.
+  </p>
+  <ul>
+    <li><strong>필요성:</strong> PTQ의 붕괴 지점(4비트 이하·2비트)에서 QAT는 훈련으로 회복합니다 — 근본적으로 "모델의 분포"를 격자에 맞게 바꾸는 유일한 방법.</li>
+    <li><strong>비용:</strong> 재훈련 데이터·컴퓨트·시간이 필요 — 실무에서는 "대형 모델의 전체 재훈련"이 어렵기 때문에 <strong>PTQ가 우세한 현실</strong>(8장 의사결정).</li>
+    <li><strong>학습된 스케일(LSQ):</strong> 스케일을 파라미터로 학습해 격자를 데이터에 맞게 조정하는 기법 계열.</li>
+  </ul>
+
+  <h2><span class="secno">7.2</span>하드웨어 벤더의 QAT·QAD — 4비트의 공식화</h2>
+  <p>
+    NVIDIA가 Model Optimizer에 QAT·<strong>QAD(Quantization-Aware Distillation)</strong>를 정식 제공하며
+    4비트를 "공식 경로"로 만들었습니다(<a class="cite" href="#ref-26">[26]</a>). 방식은 7.1절 그대로 —
+    사전학습 완료 후 <strong>fake quantization(STE)</strong>을 넣은 추가 학습 단계를 돌리고 backward는
+    BF16/FP16 고정밀로 계산합니다. 권장 학습량도 명시: <strong>"사전학습 시간의 1% 미만"</strong> 수준의
+    추가 학습으로 충분한 경우가 많습니다. QAD(양자화 모델을 고정밀 모델에 정렬하는 증류)는
+    추론형 모델에서 특히 효과가 큽니다 — Llama Nemotron Super(49B)에서 GPQA·LiveCodeBench·
+    Math-500·AIME 등 벤치마크의 <strong>4~22% 정확도 회복</strong>을 보고합니다(QAT는 PTQ와 QAD 사이
+    점수로 예상). "4비트 = 재훈련 비용이 감당 불가"라는 옛 정서가 "사전학습의 1%로 회복"으로
+    바뀌고 있음이 벤더의 공식 지침에서 확인됩니다.
+  </p>
+
+  <h2><span class="secno">7.3</span>BitNet — 1.58비트의 극단</h2>
+  <p>
+    BitNet(Microsoft Research 계열)은 가중치를 <strong>3개 값 {−1, 0, 1}</strong>로만 표현합니다 —
+    log₂3 ≈ <strong>1.58비트</strong>. 핵심은 <strong>"PTQ로 3값에 밀어 넣는" 것이 아니라 처음부터
+    ternary로 훈련</strong>하는 것입니다(2.7비트 이하로 PTQ가 불가능함을 보여주는 사례이기도 합니다).
+    논문의 결론: 같은 모델 크기·훈련 토큰 수 조건에서 FP16 Transformer LLM과 <strong>퍼플렉시티·
+    엔드태스크 성능 모두 동등</strong>하면서 지연·메모리·처리량·에너지에서
+    <strong>"현저히 비용 효율적(significantly more cost-effective)"</strong>입니다.
+  </p>
+
+  <h2><span class="secno">7.4</span>PTQ vs QAT — 선택 기준</h2>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th></th><th>PTQ (GPTQ·AWQ·FP8)</th><th>QAT</th></tr></thead>
+    <tbody>
+      <tr><td>비용</td><td>분~시간(변환)·캘리브레이션 샘플</td><td>재훈련(데이터·컴퓨트·시간)</td></tr>
+      <tr><td>적용 비트</td><td>8비트·4비트 표준</td><td>4비트 이하·2비트·ternary</td></tr>
+      <tr><td>누가 쓰나</td><td>서빙 실무 표준</td><td>모델 제작자·하드웨어 벤더</td></tr>
+      <tr><td>흐름 방향</td><td>기존 체크포인트 활용</td><td>훈련 파이프라인에 내장</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tbl-note">표 7-1. PTQ vs QAT. "기존 모델을 살려 쓴다"면 PTQ, "처음부터 만든다"면 QAT가 자연스러운 분기.</p>
+
+  <h2><span class="secno">7.5</span>7장 요약</h2>
+  <ul>
+    <li>QAT는 격자 위에서 훈련해 저비트 전환을 "익숙한 상태"로 만든다 — 4비트 이하의 길.</li>
+    <li>비용 때문에 서빙 실무는 PTQ 우세, QAT는 모델 제작자·벤더의 영역.</li>
+    <li>BitNet 1.58비트는 "훈련 없이는 도달 불가"의 극단 사례.</li>
+  </ul>
+
+  <div class="footnav">
+    <a href="#ch6"><span class="dir">← 이전</span>제6장 FP8·FP4 시대</a>
+    <a class="next" href="#ch8"><span class="dir">다음 →</span>제8장 커널·서빙 실전</a>
+  </div>
+</section>
+
+<!-- ================= 제8장 ================= -->
+<section class="chapter" id="ch8">
+  <div class="ch-head">
+    <div class="kicker">제8장 · PRACTICE</div>
+    <h1 class="ch-title">커널·서빙 실전 — Marlin·GGUF·QLoRA</h1>
+    <p class="ch-lead">
+      양자화된 가중치는 <strong>커널이 dequant하며 읽어야</strong> 연산이 됩니다(1.4절).
+      이 장은 실제로 돌릴 때의 전부 — 커널 생태계, 엔진 지원, "양자화하면 빨라지는가"의
+      정직한 답, 파인튜닝 맥락(QLoRA), 그리고 선택 체크리스트입니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">8.1</span>커널 생태계 — 형식마다 독자적 실행 경로</h2>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>라이브러리·커널</th><th>형식</th><th>특성</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Marlin</strong> <a class="cite" href="#ref-15">[15]</a></td><td>INT4(GPTQ/AWQ 변형)·FP8·FP4</td><td>혼합입력(FP16 활성×INT4 가중치) 커널 — 이론 최대 <strong>3.87×</strong>(스케일 오버헤드로 4× 아님), 이전 커널의 배치 1~2 한계를 <strong>배치 16~32까지</strong> 유지, vLLM 통합 최대 2.8×. Hopper는 미최적화 → 후속 Machete</td></tr>
+      <tr><td>ExLlamaV2→V3</td><td>EXL2(가변 2~8bpw)→EXL3(QTIP 계열)</td><td>로컬 추론 커뮤니티 표준 — 중요 열에 비트를 더 배분해 임의 평균 비트레이트. V2는 아카이브·개발은 V3로 이동</td></tr>
+      <tr><td>bitsandbytes</td><td>NF4·int8</td><td><strong>로드 시(on-the-fly)</strong> 양자화 — 체크포인트 변환 불필요, 메모리 절감·QLoRA 학습이 목적(속도 이득은 주장하지 않음)</td></tr>
+      <tr><td>llama.cpp GGUF</td><td>k-quants(Q4_K_M 등)</td><td>CPU/애플 실리콘 포괄 — 개인 하드웨어의 주류 형식</td></tr>
+      <tr><td>AutoGPTQ·AutoAWQ</td><td>GPTQ·AWQ</td><td>변환 도구 — <strong>2025년 봄 공식 아카이브</strong>(4월·5월). 후속은 GPTQModel·LLM Compressor(vLLM이 AutoAWQ 흡수). 기존 체크포인트는 vLLM·SGLang이 *_marlin 커널로 계속 실행</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tbl-note">표 8-1. 커널·라이브러리 지도. Marlin은 "dequant 후 FP16 연산"(1.4절)의 대표 구현 — <strong>활성을 16비트로 유지하는 W4A16</strong>이 서빙 표준 경로이며, 이는 "가중치 압축은 저장·이동의 기술, 계산은 고정밀"이라는 1장의 원칙과 정확히 일치합니다. Hopper에서는 Marlin이 구형 명령(약 37% peak 손실)을 써서 후속 <strong>Machete</strong>(wgmma·TMA, 4비트 70B에서 29~42% 향상)가 표준 커널로 이어집니다.</p>
+
+  <h2><span class="secno">8.2</span>엔진 지원 매트릭스 — vLLM 기준</h2>
+  <p>
+    vLLM 공식 문서(2026 기준)의 지원 현황 — <strong>"형식이 있어도 하드웨어 세대가 맞아야"</strong> 한다는
+    실무 포인트가 전체를 관통합니다:
+  </p>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>형식</th><th>하드웨어 요건</th><th>특징</th></tr></thead>
+    <tbody>
+      <tr><td><strong>FP8 (LLM Compressor W8A8)</strong></td><td>Ada(SM 8.9)·Hopper(SM 9.0) 이상·AMD</td><td>권장 시작점 — Volta~Ampere 미지원</td></tr>
+      <tr><td>INT4 W4A16 (GPTQ·AWQ·Marlin)</td><td>폭넓은 지원(GPTQ는 Volta 포함)</td><td>Marlin 커널은 <strong>활성을 항상 16비트로 유지</strong> — 8비트 활성 결합은 별도 경로(humming)</td></tr>
+      <tr><td>MXFP4</td><td>Marlin 기반 — Turing 미지원</td><td>gpt-oss류 체크포인트</td></tr>
+      <tr><td>NVFP4</td><td>compressed-tensors + Blackwell(컴퓨트 능력 10.0+)</td><td>Hadamard 입력 변환이 커널에 퓨즈됨(5.4절 회전의 서빙 구현)</td></tr>
+      <tr><td>bitsandbytes(NF4·int8)</td><td>Volta~Hopper NVIDIA</td><td>온라인 양자화 — 변환 파이프라인 불필요</td></tr>
+      <tr><td>온라인 양자화</td><td>서버 기동 시 FP16 → FP8 변환</td><td>체크포인트 변환 없이 적용(6.1절)</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tbl-note">표 8-1b. vLLM 양자화 지원 매트릭스(공식 문서 기준 — 버전·하드웨어는 현행 문서 확인 필수). W8A8 체크포인트라도 활성 양자화 커널이 없으면 <b>무손실 W8A16(16비트 활성)으로 자동 폴백</b>하므로 로그를 확인하세요.</p>
+
+  <h2><span class="secno">8.3</span>"양자화하면 항상 빨라지나?" — 정직한 답</h2>
+  <p>
+    디코드는 <strong>메모리 대역폭 병목</strong>(1권 1장)이므로 가중치가 1/4이 되면 토큰당 읽기도 줄어듭니다.
+    하지만 <strong>배치가 커지면</strong> 가중치 읽기가 아닌 KV·활성 접근이 지배해 4비트 이득이 희석되고,
+    <strong>프리필은 컴퓨트 병목</strong>이라 dequant 오버헤드가 이득을 상쇄할 수 있습니다. 이는 이론으로도
+    설명됩니다 — 현대 GPU의 FLOP:바이트 비율은 100~200 수준인데, 4비트 가중치 하나당
+    <strong>25~50회 미만의 텐서코어 곱셈</strong>만 수행되어야 이론 속도비(3.87×)가 성립합니다
+    (Marlin 논문 <a class="cite" href="#ref-15">[15]</a>). 배치가 커지면 이 조건이 깨져 dequant가 병목이 됩니다.
+    <strong>공식 데이터의 가장 깨끗한 데모</strong>는 llama.cpp 벤치(Llama-3.1-8B <a class="cite" href="#ref-10">[10]</a>)입니다 —
+    프롬프트 처리(프리필)는 F16 923 t/s vs Q4_K_M 822 t/s로 <em>오히려 11% 느리고</em>,
+    텍스트 생성(디코드)은 29.2 t/s vs 71.9 t/s로 <strong>2.5× 빠릅니다</strong>. vLLM 이슈의 정리 문구도
+    같습니다: "양자화는 <em>지연(latency)은 줄이지만 스루풋(throughput)은 줄이지 않는다</em>".
+    위 데모에서 직접 확인:
+  </p>
+  <div class="w-box" id="w3-widget">
+    <div class="w-head">🧪 데모 ③ 배치별 가속 데모 — 4비트는 언제 빠른가</div>
+    <div class="w-body">
+      <div class="w-contr">
+        <span>배치 <output id="q3-bv">1</output></span>
+        <input type="range" id="q3-batch" min="1" max="128" value="1">
+        <span>모델</span>
+        <select id="q3-model">
+          <option value="8">8B (Llama 3)</option>
+          <option value="70">70B (Llama 3)</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:6px;white-space:nowrap"><input type="checkbox" id="q3-kv"> KV FP8(3권 연결)</label>
+        <span style="white-space:nowrap">컨텍스트 4096 고정</span>
+      </div>
+      <canvas id="q3-canvas" width="760" height="240" data-h="240"></canvas>
+      <div class="w-readout">
+        <div class="kpi"><div class="v" id="q3-speed">–</div><div class="l">INT4 vs FP16 가속 배율</div></div>
+      </div>
+      <div class="w-note">
+        간단한 대역폭 모델로 배치 크기에 따른 4비트의 이득 변화를 시각화합니다.
+        <b>배치 1</b>(디코드·메모리 병목)에서는 가중치 읽기 절감이 그대로 속도가 되지만,
+        <b>배치가 커질수록</b> KV 접근이 지배해 이득이 축소됩니다. <b>KV FP8</b>을 체크하면
+        KV 쪽 절약(3권 5장)이 배치 큰 영역의 이득을 되살리는 것도 보입니다 —
+        <strong>가중치 양자화(이 책)와 KV 양자화(3권)는 서로를 보완하는 레버</strong>입니다.
+        프리필(컴퓨트 병목)에서는 이득이 미미하거나 역전될 수 있음을 기억하세요.
+      </div>
+    </div>
+  </div>
+  <div class="co warn">
+    <div class="co-title">⚠️ 요약 — 양자화가 확실히 주는 것과 조건부인 것</div>
+    <p>
+      <strong>확실:</strong> 메모리·디스크·다운로드 절감(비트 비율 그대로), 단일 유저 디코드 속도 개선.
+      <strong>조건부:</strong> 고동시성 서빙 스루풋(KV·활성이 지배하는 영역 — 커널·KV 양자화와 함께 검토),
+      프리필 지연(dequant 오버헤드 — FP8·네이티브 저비트 커널이 해법).
+      "4비트 = 4배 빠름"은 배치 1에서만 대략 맞는 문장입니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">8.4</span>파인튜닝의 관문 — QLoRA</h2>
+  <p>
+    QLoRA(arXiv 2305.14314)는 파인튜닝 맥락에서 양자화의 가치를 확장한 연구입니다 —
+    <strong>4비트로 양자화된 베이스 모델 위에 저랭크 어댑터(LoRA)를 학습</strong>해
+    단일 GPU에서 대형 모델 파인튜닝을 가능하게 했습니다. 핵심 구성:
+  </p>
+  <ul>
+    <li><strong>NF4 (NormalFloat4):</strong> 가중치 분포가 정규분포에 가깝다는 사실을 이용해 <strong>격자 자체를 정규분포 모양으로 배치</strong>한 4비트 포맷 — 균등 격자 INT4보다 효율적(1.2절의 "격자 배치" 문제의 데이터 기반 해법).</li>
+    <li><strong>Double quantization:</strong> 그룹 스케일까지 다시 양자화해 오버헤드를 0.5 → 0.127 bits/param으로 줄임(65B 기준 <strong>약 3GB 절감</strong>).</li>
+    <li><strong>효과:</strong> 65B 파인튜닝 메모리를 <strong>780GB 이상 → 48GB 미만</strong>으로 낮추면서 16비트 파인튜닝과 동등한 성능 유지 — 첫 시연 Guanaco(65B)는 Vicuna 벤치 기준 ChatGPT의 99.3% 수준까지 도달했습니다.</li>
+    <li>훈련 중 가중치는 4비트 저장·계산은 16비트로 dequant, optimizer 상태 스파이크는 <strong>페이징 오프로더</strong>로 처리 — <strong>파인튜닝용</strong>(서빙용과 목적이 다름).</li>
+    <li><strong>주의:</strong> NF4 격자는 "학습 최적형"이고 서빙 커널(vLLM Marlin 등)은 NF4 체크포인트를 읽지 않습니다 — 파인튜닝 결과를 서빙하려면 GPTQ/AWQ/FP8 변환이 <em>별도로</em> 필요합니다.</li>
+  </ul>
+
+  <h2><span class="secno">8.5</span>선택 체크리스트 — 내 상황에서 무엇을 고를까</h2>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>상황</th><th>추천</th><th>이유</th></tr></thead>
+    <tbody>
+      <tr><td>고품질 서빙·컴퓨트 여유</td><td><strong>FP8(BF16 체크포인트 → 온라인)</strong></td><td>캘리브레이션 부담 최소·텐서코어 지원</td></tr>
+      <tr><td>메모리 절감 우선·품질 유지</td><td><strong>GPTQ/AWQ 4비트(Marlin)</strong></td><td>4비트 PTQ 표준·체크포인트 풍부</td></tr>
+      <tr><td>최신 저비트 체크포인트</td><td><strong>MXFP4(gpt-oss류)</strong></td><td>네이티브 저비트 — 변환 불필요</td></tr>
+      <tr><td>개인 하드웨어·로컬</td><td><strong>GGUF Q4_K_M</strong></td><td>CPU/애플 실리콘 생태계</td></tr>
+      <tr><td>파인튜닝</td><td><strong>QLoRA(NF4)</strong></td><td>단일 GPU 대형 모델 학습</td></tr>
+      <tr><td>4비트 이하·신규 모델 설계</td><td><strong>QAT·ternary</strong></td><td>PTQ 붕괴 지점 — 훈련으로만 진입(7장)</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tbl-note">표 8-2. 상황별 선택 지도. 공통 원칙: <b>① 워크로드의 병목이 메모리인지 컴퓨트인지 먼저 판정</b>(8.3절) <b>② 품질 민감 능력(코드·수학)이 있으면 8비트부터</b>(9장 FAQ) <b>③ 체크포인트 가용성·GPU 세대가 종종 최종 결정 요인</b>. 대규모 평가 논문의 권고도 참고 — ICML 2024 평가(<a class="cite" href="#ref-18">[18]</a>): <strong>13B 미만은 W8, 13B 이상은 W4</strong>(2% 손실 기준), COLM 2025(<a class="cite" href="#ref-19">[19]</a>): <strong>4비트 weight-only는 거의 무손실·3비트부터 위험</strong>, 난이도 높은 태스크(AIME류)는 최대 4× 더 열화.</p>
+
+  <h2><span class="secno">8.6</span>8장 요약</h2>
+  <ul>
+    <li>형식마다 커널이 다르다 — Marlin(서빙)·GGUF(로컬)·NF4(파인튜닝).</li>
+    <li>"항상 빨라지는 것"이 아니다 — 배치·단계별로 이득이 다르고, 가중치 양자화와 KV 양자화는 보완.</li>
+    <li>QLoRA가 파인튜닝의 관문을 열었다 — NF4는 "격자 배치" 문제의 또 다른 답.</li>
+  </ul>
+
+  <div class="footnav">
+    <a href="#ch7"><span class="dir">← 이전</span>제7장 QAT·BitNet</a>
+    <a class="next" href="#ch9"><span class="dir">다음 →</span>제9장 정리·FAQ·미래</a>
+  </div>
+</section>
+
+<!-- ================= 제9장 ================= -->
+<section class="chapter" id="ch9">
+  <div class="ch-head">
+    <div class="kicker">제9장 · SYNTHESIS</div>
+    <h1 class="ch-title">정리 · FAQ · 미래</h1>
+    <p class="ch-lead">
+      가중치 양자화의 전체 지도를 돌아보고, 자주 묻는 질문을 정리한 뒤,
+      시리즈 전체에서 이 책이 차지하는 위치를 확정합니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">9.1</span>한 장 요약 — 방법론·포맷의 계층</h2>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>계층</th><th>방법</th><th>비트</th><th>핵심 아이디어</th><th>품질 위험</th></tr></thead>
+    <tbody>
+      <tr><td>포맷 표준</td><td>FP8 / MXFP4 / NVFP4</td><td>8 / 4</td><td>부동소수점 격자·블록 스케일</td><td>작음(8비트)·보통(4비트)</td></tr>
+      <tr><td>PTQ 보상</td><td>GPTQ</td><td>4~3</td><td>헤시안 가중 오차 보상</td><td>캘리브레이션 의존</td></tr>
+      <tr><td>PTQ 재배치</td><td>AWQ</td><td>4</td><td>활성 인식 스케일링</td><td>분포 시프트에 로버스트</td></tr>
+      <tr><td>아웃라이어 대응</td><td>LLM.int8·SmoothQuant·회전</td><td>8~4</td><td>분리·이주·퍼뜨리기</td><td>구현 복잡도</td></tr>
+      <tr><td>훈련 내장</td><td>QAT·BitNet 1.58b</td><td>4~1.58</td><td>격자 위에서 훈련</td><td>재훈련 비용</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tbl-note">표 9-1. 가중치 양자화 방법론 지도. 위로 갈수록 "포맷의 힘", 아래로 갈수록 "훈련의 힘"에 의존.</p>
+  <div class="co intuition">
+    <div class="co-title">💡 시리즈 3권과의 대비 — 같은 문제, 다른 대상</div>
+    <p>
+      <a href="../3-kv-cache-optimization/kv-cache-book.html#ch5">3권 5장(KV 양자화)</a>는 <strong>"런타임에 쌓이는 것을 실시간으로 압축"</strong>하는 문제 —
+      캘리브레이션 불가·오차 누적이라 <em>설계 규칙</em>(KIVI의 비대칭 축 등)이 해법이었습니다.
+      이 책(가중치)은 <strong>"고정된 것을 한 번 정성껏 변환"</strong>하는 문제 —
+      시간이 충분하므로 <em>계산(GPTQ 헤시안)·데이터(AWQ 활성)·훈련(QAT)을 쓸 수</em> 있습니다.
+      두 레버는 독립적이고 <strong>곱해집니다</strong> — 8장 데모 ③이 보여준 것처럼 함께 쓸 때
+      서로의 약점(배치 큰 영역·KV 용량)을 덮습니다.
+    </p>
+  </div>
+
+  <h2><span class="secno">9.2</span>FAQ</h2>
+  <div class="method m-orange">
+    <div class="m-head"><span class="m-name">Q. 4비트로 깎으면 품질은 얼마나 나빠지나?</span></div>
+    <p>
+      정답은 <strong>"측정 없이는 없다"</strong>이지만 경향은 검증돼 있습니다 — 8비트는 사실상 무료(Nagel
+      W8A8 0.7% 이내), 4비트 weight-only는 거의 무손실(Qwen-72B MMLU 74.33→73.81)이지만
+      <strong>수학·코드·다단계 추론 같은 정밀 능력에서 먼저 티가 납니다</strong>(ICML 2024: "수학 과제가
+      상식 과제보다 훨씬 민감", COLM 2025: AIME류에서 최대 4× 열화). 2비트는 명확한 대가가
+      있습니다(GSM8K 0.51→0.04). 실무 절차: 자기 워크로드 대표 샘플로 FP16 대비 다운스트림 비교
+      → 허용 가능하면 4비트 → 더 내려가면 회전·QAT 검토(9.1 표의 계층 순서).
+    </p>
+  </div>
+  <div class="method m-orange">
+    <div class="m-head"><span class="m-name">Q. GPTQ와 AWQ 중 무엇을 써야 하나?</span></div>
+    <p>
+      둘 다 4비트 표준이라 <strong>커널 지원·체크포인트 가용성으로 고르는 경우가 많습니다</strong>(8.1·8.2장).
+      정성적으로는 낮은 비트(3비트) 품질에 GPTQ 계열이 강점, 분포 로버스트성·서빙 효율(전체 INT4 유지)에
+      AWQ가 강점. COLM 2025 평가(<a class="cite" href="#ref-19">[19]</a>)의 방법별 권고는 weight-only 양자화에
+      <strong>AWQ</strong>를 권합니다. 동일 체크포인트가 둘 다 있으면 자기 워크로드 벤치로 결정하세요.
+    </p>
+  </div>
+  <div class="method m-orange">
+    <div class="m-head"><span class="m-name">Q. 양자화하면 <a href="../1-speculative-decoding/speculative-decoding-book.html">투기적 디코딩(1권)</a>에 영향이 있나?</span></div>
+    <p>
+      가중치 양자화는 <strong>드래프트·타깃 모델이 함께 쓰는 KV와 무관하게</strong> 모델 분포 자체가
+      소폭 변하는 것이라, KV 양자화(3권 5장의 QuantSpec 관찰 — 수용률 유지)와 달리
+      수용률에 미치는 영향은 워크로드별로 재측정이 필요합니다. 시리즈 관점: 1권의 무손실 수학은
+      "드래프트·타깃 분포가 같다"가 전제이므로, 두 모델의 양자화 조합이 다르면 수용률이 변합니다.
+    </p>
+  </div>
+  <div class="method m-orange">
+    <div class="m-head"><span class="m-name">Q. 퍼플렉시티로 품질을 비교하면 안 되나?</span></div>
+    <p>
+      안 됩니다 — 퍼플렉시티는 <strong>같은 모델·같은 데이터 내에서의 변화 감지</strong>에는 유용하지만
+      모델 간 비교 지표로는 한계가 있습니다: <em>토크나이저가 직접 영향을 주고</em>(HF 공식 문서),
+      창 전략만 바꿔도 GPT-2-large에서 19.44 → 16.44로 달라지는 함정이 있습니다. 다운스트림과도
+      불일치합니다(단일 벤치는 노이즈가 큼 — COLM 2025에서 4비트 GPTQ가 BF16보다 높은 AIME
+      점수를 기록한 사례). 양자화 평가 표준은 <strong>동일 토크나이저·코퍼스의 FP16 원본 대비
+      ppl/KLD</strong> 스크리닝 + <strong>자기 워크로드에 맞는 다운스트림 벤치</strong>(lm-eval 등) 조합입니다(8장 체크리스트).
+    </p>
+  </div>
+
+  <h2><span class="secno">9.3</span>미래 — 체크포인트가 포맷인 시대</h2>
+  <ul>
+    <li><strong>네이티브 저비트 체크포인트의 표준화:</strong> gpt-oss(MXFP4)·FP8 공식 체크포인트가 보여준 흐름 — "변환 도구"가 아니라 <strong>"출하 포맷"</strong>으로 저비트가 자리 잡는 방향.</li>
+    <li><strong>하드웨어·포맷의 공진화:</strong> MXFP4/NVFP4 텐서코어(Blackwell 계열)와 포맷 표준(OCP MX)이 서로를 끌어당김 — 소프트웨어 dequant 중심의 INT4에서 <strong>네이티브 FP4 연산</strong>으로.</li>
+    <li><strong>훈련 파이프라인의 양자화 내장:</strong> FP8 훈련(2권·DeepSeek)→ QAT·ternary(BitNet) — "훈련 시점부터 저비트 친화적으로 설계"가 경쟁 영역.</li>
+    <li><strong>시리즈 관점:</strong> 1권(시간)·2권(구조)·3권(메모리-KV)·4권(메모리-가중치) — 네 권이 모이면 추론 최적화의 병목 지도가 완성됩니다.</li>
+  </ul>
+
+  <div class="footnav">
+    <a href="#ch8"><span class="dir">← 이전</span>제8장 커널·서빙 실전</a>
+    <a class="next" href="#app-a"><span class="dir">다음 →</span>부록 A 용어집</a>
+  </div>
+</section>
+
+<!-- ================= 부록 A ================= -->
+<section class="chapter" id="app-a">
+  <div class="ch-head">
+    <div class="kicker">APPENDIX A</div>
+    <h1 class="ch-title">용어집</h1>
+    <p class="ch-lead">본문에 사용된 핵심 용어를 가나다순으로 정리합니다.</p>
+  </div>
+  <dl class="glossary">
+    <dt>아웃라이어 특징(outlier feature)</dt><dd>활성의 소수 차원이 나머지보다 수십~수백 배 큰 현상 — W8A8·저비트 실패의 원인(5장).</dd>
+    <dt>AWQ</dt><dd>활성 크기로 salient 채널을 찾아 per-channel 스케일링으로 보호하는 4비트 PTQ(4장).</dd>
+    <dt>BitNet b1.58</dt><dd>가중치를 {−1,0,1} 3값으로 훈련하는 ternary 모델 계열 — 1.58비트(7장).</dd>
+    <dt>BF16</dt><dd>지수 8비트(FP32 동일 범위)+가수 7비트 — 현대 LLM 표준 16비트(1.1절).</dd>
+    <dt>dequant-on-the-fly</dt><dd>압축 저장된 가중치를 커널 내에서 실시간 dequant 후 고정밀 연산하는 방식(1.4절).</dd>
+    <dt>FP8 (e4m3/e5m2)</dt><dd>지수 4·가수 3(정밀도 우선) / 지수 5·가수 2(범위 우선)의 8비트 부동소수점(1.1·6.1절).</dd>
+    <dt>GPTQ</dt><dd>헤시안(활성 공분산) 가중 출력 오차를 최소화하도록 반올림을 조정하는 PTQ(3장).</dd>
+    <dt>그룹 크기 (group size)</dt><dd>스케일 1개가 커버하는 값 수 — 128이 4비트 표준(1.3절).</dd>
+    <dt>GGUF · k-quants</dt><dd>llama.cpp의 가중치 형식과 혼합 정밀도 양자화 계열(Q4_K_M 등)(8.1절).</dd>
+    <dt>LLM.int8()</dt><dd>아웃라이어 차원을 FP16 경로로 분리해 INT8 품질을 유지한 기법(5.2절).</dd>
+    <dt>Marlin</dt><dd>INT4/FP8/FP4 고성능 dequant 커널 — 이론 최대 3.87×·배치 16~32까지 이득(8.1절).</dd>
+    <dt>Machete</dt><dd>Marlin의 Hopper 후계자 커널 — wgmma·TMA 기반(8.1절).</dd>
+    <dt>QAD (Quantization-Aware Distillation)</dt><dd>양자화 모델을 고정밀 모델에 정렬하는 증류 — QAT보다 높은 회복(7.2절).</dd>
+    <dt>k-quants</dt><dd>llama.cpp의 슈퍼블록 기반 2~6비트 양자화 계열(Q4_K = 4.5bpw)(8.1절).</dd>
+    <dt>MXFP4 · NVFP4</dt><dd>블록 스케일 FP4의 두 표준 — MX(32값·2의 거듭제곱 스케일)·NV(16값·FP8 스케일)(6.2절).</dd>
+    <dt>NF4</dt><dd>정규분포 모양으로 격자를 배치한 4비트 — QLoRA의 기반(8.4절).</dd>
+    <dt>per-channel · per-group</dt><dd>스케일을 채널별·그룹별로 두는 그룹화 단위(1.3절).</dd>
+    <dt>PTQ (Post-Training Quantization)</dt><dd>훈련 후 변환하는 양자화 — GPTQ·AWQ·FP8 스토어(0.3절).</dd>
+    <dt>QAT (Quantization-Aware Training)</dt><dd>훈련 중 fake quant로 격자에 적응시키는 방법(7.1절).</dd>
+    <dt>QLoRA</dt><dd>NF4 양자화 베이스 + LoRA 어댑터로 단일 GPU 파인튜닝을 실현한 방법(8.4절).</dd>
+    <dt>RTN (Round-To-Nearest)</dt><dd>최근접 반올림 양자화 — 모든 방법론의 베이스라인(2장).</dd>
+    <dt>salient channel</dt><dd>큰 활성을 받는 중요 채널 — AWQ의 보호 대상(4.1절).</dd>
+    <dt>scale · zero-point</dt><dd>격자의 실수 크기·0의 위치 오프셋(1.2절).</dd>
+    <dt>SmoothQuant</dt><dd>활성 아웃라이어를 가중치로 이주시키는 등가변환(α 강도) — W8A8(5.3절).</dd>
+    <dt>Straight-Through Estimator</dt><dd>round의 비연속성을 그래디언트가 통과하도록 하는 우회(7.1절).</dd>
+    <dt>actorder (desc_act)</dt><dd>GPTQ의 채널 처리 순서 정렬 옵션(3.2절).</dd>
+    <dt>W8A8 · W4A16</dt><dd>가중치·활성의 비트 조합 표기 — W4A16(가중치 4비트·활성 16비트)이 4비트 PTQ 표준 구성.</dd>
+  </dl>
+
+  <div class="footnav">
+    <a href="#ch9"><span class="dir">← 이전</span>제9장 정리·FAQ</a>
+    <a class="next" href="#app-b"><span class="dir">다음 →</span>부록 B 참고문헌</a>
+  </div>
+</section>
+
+<!-- ================= 부록 B ================= -->
+<section class="chapter" id="app-b">
+  <div class="ch-head">
+    <div class="kicker">APPENDIX B</div>
+    <h1 class="ch-title">참고문헌</h1>
+    <p class="ch-lead">본문의 인용 chip(<span class="cite">[N]</span>)은 각 항목으로 연결됩니다.</p>
+  </div>
+  <div class="refs">
+        <div class="ref" id="ref-1"><span class="rid">[1]</span><span><span class="t">GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers</span><br><span class="a">Frantar et al. — ICLR 2023 · OBQ의 실용화 — 헤시안 기반 오차 보상.</span><br><span class="u">https://arxiv.org/abs/2210.17323</span></span></div>
+    <div class="ref" id="ref-2"><span class="rid">[2]</span><span><span class="t">AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration</span><br><span class="a">Lin et al. — MLSys 2024 · 1% salient 채널의 per-channel scaling 보호.</span><br><span class="u">https://arxiv.org/abs/2306.00978</span></span></div>
+    <div class="ref" id="ref-3"><span class="rid">[3]</span><span><span class="t">SmoothQuant: Accurate and Efficient Post-Training Quantization for Large Language Models</span><br><span class="a">Xiao et al. — ICML 2023 · 활성 아웃라이어를 가중치로 이주(α 강도).</span><br><span class="u">https://arxiv.org/abs/2212.08911</span></span></div>
+    <div class="ref" id="ref-4"><span class="rid">[4]</span><span><span class="t">LLM.int8(): 8-bit Matrix Multiplication for Transformers at Scale</span><br><span class="a">Dettmers et al. — NeurIPS 2022 · 아웃라이어 차원 FP16 분리.</span><br><span class="u">https://arxiv.org/abs/2208.07339</span></span></div>
+    <div class="ref" id="ref-5"><span class="rid">[5]</span><span><span class="t">QLoRA: Efficient Finetuning of Quantized LLMs</span><br><span class="a">Dettmers et al. — NeurIPS 2023 · NF4+double quant — 단일 GPU 65B 파인튜닝.</span><br><span class="u">https://arxiv.org/abs/2305.14314</span></span></div>
+    <div class="ref" id="ref-6"><span class="rid">[6]</span><span><span class="t">The Era of 1-bit LLMs: All Large Language Models are in 1.58 Bits (BitNet b1.58)</span><br><span class="a">Ma et al. — 2024 · ternary {−1,0,1} 훈련 — PTQ가 아닌 설계.</span><br><span class="u">https://arxiv.org/abs/2402.17764</span></span></div>
+    <div class="ref" id="ref-7"><span class="rid">[7]</span><span><span class="t">Massive Activations in Large Language Models</span><br><span class="a">Sun et al. — COLM 2024 · 아웃라이어·sink 현상의 수치적 실체(시리즈 3권 6장 연결).</span><br><span class="u">https://arxiv.org/abs/2402.17762</span></span></div>
+    <div class="ref" id="ref-8"><span class="rid">[8]</span><span><span class="t">vLLM 공식 문서 — 양자화 지원(fp8·gptq_marlin·awq_marlin·mxfp4 등)</span><br><span class="a">사용 버전 문서 기준 — 온라인 FP8·Marlin 커널 지원.</span><br><span class="u">https://docs.vllm.ai/</span></span></div>
+    <div class="ref" id="ref-9"><span class="rid">[9]</span><span><span class="t">SGLang 공식 문서 — quantization</span><br><span class="a">FP8·NVFP4 KV 등 양자화 설정.</span><br><span class="u">https://docs.sglang.ai/</span></span></div>
+    <div class="ref" id="ref-10"><span class="rid">[10]</span><span><span class="t">llama.cpp — GGUF·k-quants</span><br><span class="a">CPU/애플 실리콘 추론 생태계 — Q4_K_M 등 계열.</span><br><span class="u">https://github.com/ggml-org/llama.cpp</span></span></div>
+    <div class="ref" id="ref-11"><span class="rid">[11]</span><span><span class="t">Marlin: Mixed-Precision Auto-RTL Kernel Generation (Marlin 커널)</span><br><span class="a">FP16×INT4 최적화 커널 — vLLM 표준 경로.</span><br><span class="u">https://github.com/IST-DASLab/marlin</span></span></div>
+    <div class="ref" id="ref-12"><span class="rid">[12]</span><span><span class="t">gpt-oss — OpenAI 오픈 모델 (MXFP4 네이티브)</span><br><span class="a">MoE 전문가 가중치 MXFP4 체크포인트 — 120B·20B.</span><br><span class="u">https://openai.com/index/introducing-gpt-oss/</span></span></div>https://openai.com/index/introducing-gpt-oss/</span></span></div>
+    <div class="ref" id="ref-14"><span class="rid">[14]</span><span><span class="t">A White Paper on Neural Network Quantization</span><br><span class="a">Nagel et al. (Qualcomm) — 2021 · 대칭/비대칭·캘리브레이션·W8A8 0.7% 이내 근거.</span><br><span class="u">https://arxiv.org/abs/2106.08295</span></span></div>
+    <div class="ref" id="ref-15"><span class="rid">[15]</span><span><span class="t">MARLIN: Mixed-Precision Auto-Regressive Parallel Inference on Large Language Models</span><br><span class="a">Frantar et al. — 2024 · FP16×INT4 커널 — 이론 최대 3.87×·배치 16~32까지 이득.</span><br><span class="u">https://arxiv.org/abs/2408.11743 · https://github.com/IST-DASLab/marlin</span></span></div>
+    <div class="ref" id="ref-16"><span class="rid">[16]</span><span><span class="t">Introducing Machete — mixed-input GEMM kernel for NVIDIA Hopper GPUs (Red Hat 공식 블로그)</span><br><span class="a">2024-10 · Marlin의 Hopper 후계자 — wgmma·TMA, 4비트 70B에서 29~42% 향상.</span><br><span class="u">https://developers.redhat.com/articles/2024/10/14/introducing-machete-mixed-input-gemm-kernel</span></span></div>
+    <div class="ref" id="ref-17"><span class="rid">[17]</span><span><span class="t">A Comprehensive Evaluation of Quantization Strategies for Large Language Models</span><br><span class="a">Jin et al. — ACL 2024 Findings · 2비트 GSM8K 0.51→0.04·대화 열화 순서 정리.</span><br><span class="u">https://arxiv.org/abs/2402.16775</span></span></div>
+    <div class="ref" id="ref-18"><span class="rid">[18]</span><span><span class="t">Evaluating Quantized Large Language Models</span><br><span class="a">Li et al. — ICML 2024 · 수학&gt;상식 민감·13B 기준 W8/W4 권고·열화 순서.</span><br><span class="u">https://arxiv.org/abs/2402.18158</span></span></div>
+    <div class="ref" id="ref-19"><span class="rid">[19]</span><span><span class="t">Quantization Hurts Reasoning? An Empirical Study on Quantized Reasoning Models</span><br><span class="a">Liu et al. — COLM 2025 · W4A16 무손실·3비트 위험·난이도별 최대 4× 열화.</span><br><span class="u">https://arxiv.org/abs/2504.04823</span></span></div>
+    <div class="ref" id="ref-20"><span class="rid">[20]</span><span><span class="t">The Case for 4-bit Precision: k-bit Inference Scaling Laws</span><br><span class="a">Dettmers &amp; Zettlemoyer — ICML 2023 · 35,000+ 실험 — "4비트가 거의 보편적으로 최적".</span><br><span class="u">https://arxiv.org/abs/2212.09720</span></span></div>
+    <div class="ref" id="ref-21"><span class="rid">[21]</span><span><span class="t">Physics of Language Models: Part 3.3, Knowledge Capacity Scaling Laws</span><br><span class="a">Allen-Zhu &amp; Li — 2024 · 지식 저장 2 bits/param — int8까지 용량 유지.</span><br><span class="u">https://arxiv.org/abs/2404.05405</span></span></div>
+    <div class="ref" id="ref-22"><span class="rid">[22]</span><span><span class="t">FP8 Formats for Deep Learning</span><br><span class="a">Micikevicius et al. (NVIDIA·Intel·Arm) — 2022 · e4m3(448·Inf 없음)·e5m2 정의.</span><br><span class="u">https://arxiv.org/abs/2209.05433</span></span></div>
+    <div class="ref" id="ref-23"><span class="rid">[23]</span><span><span class="t">BFloat16: The secret to high performance on Cloud TPUs (Google Cloud 공식 블로그)</span><br><span class="a">2019 · 1/8/7 구성·"신경망은 가수보다 지수 크기에 민감" — BF16 표준의 근거.</span><br><span class="u">https://cloud.google.com/blog/products/ai-machine-learning/bfloat16-the-secret-to-high-performance-on-cloud-tpus</span></span></div>
+    <div class="ref" id="ref-24"><span class="rid">[24]</span><span><span class="t">llama.cpp — k-quants 양자화 문서·PR</span><br><span class="a">Q4_K = 4.5bpw 슈퍼블록 구조·Q4_K_M = 중요 텐서 절반 Q6_K 믹스·공식 속도 표.</span><br><span class="u">https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md</span></span></div>
+    <div class="ref" id="ref-25"><span class="rid">[25]</span><span><span class="t">lm-evaluation-harness (EleutherAI)</span><br><span class="a">60+ 벤치·vLLM 백엔드 지원 — 양자화 품질·성능 동시 측정.</span><br><span class="u">https://github.com/EleutherAI/lm-evaluation-harness</span></span></div>
+    <div class="ref" id="ref-26"><span class="rid">[26]</span><span><span class="t">How Quantization Aware Training Enables Low-Precision Accuracy Recovery (NVIDIA 공식 블로그)</span><br><span class="a">QAT·QAD 방식·권장 학습량(사전학습의 1% 미만)·Nemotron Super 4~22% 회복.</span><br><span class="u">https://developer.nvidia.com/blog/how-quantization-aware-training-enables-low-precision-accuracy-recovery</span></span></div>
+    <div class="ref" id="ref-13"><span class="rid">[13]</span><span><span class="t">QuaRot: Outlier-Free 4-Bit Quantization of Transformers through Low-Rank Rotation</span><br><span class="a">2024 · Hadamard 회전으로 아웃라이어 제거 — W4A4·KV 4비트, LLaMa2-70B ppl 손실 0.47.</span><br><span class="u">https://arxiv.org/abs/2404.00456</span></span></div>
+  </div>
+
+  <div class="footnav">
+    <a href="#app-a"><span class="dir">← 이전</span>부록 A 용어집</a>
+    <a class="next" href="#cover"><span class="dir">처음으로 →</span>표지로 돌아가기</a>
+  </div>
+</section>
+
+
+</div>
+</main>
+
+<button id="top-btn" title="맨 위로">▲ 맨 위로</button>
+<div class="progress-wrap"><div id="progress"></div></div>
+
+<script>
+/* ============================================================
+   양자화 완전 정복 — 인터랙티브 스크립트
+   ① 양자화 시뮬레이터  ② 메모리 계산기  ③ 단계·배치별 가속 데모
+   ============================================================ */
+
+function fit(cv){
+  var dpr = window.devicePixelRatio || 1;
+  var cssW = Math.min(cv.parentNode.clientWidth - 44, 760);
+  if (!cv.dataset.h) cv.dataset.h = Math.round(parseFloat(cv.getAttribute("height") || 240));
+  var cssH = +cv.dataset.h;
+  cv.style.width = cssW + "px"; cv.style.height = cssH + "px";
+  cv.width = Math.round(cssW*dpr); cv.height = Math.round(cssH*dpr);
+  var ctx = cv.getContext("2d"); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {ctx:ctx, W:cssW, H:cssH};
+}
+
+/* ---------- 데모 ① 양자화 시뮬레이터 ---------- */
+(function(){
+  var cv = document.getElementById("qs-canvas");
+  var state = {bits:4, clip:100, out:1, seed:7};
+  function rnd(seed){ var s = seed; return function(){ s = (s*16807)%2147483647; return (s-1)/2147483646; }; }
+  function draw(){
+    var f = fit(cv), ctx = f.ctx, W = f.W, H = f.H;
+    ctx.clearRect(0,0,W,H);
+    var rng = rnd(state.seed*97+13);
+    // 원본 분포: 정규 N(0, 0.4) + 아웃라이어 강도
+    var N = 6000, vals = [];
+    var nOut = Math.round(N * state.out/100);
+    for (var i=0;i<N;i++){
+      if (i < nOut){ // 아웃라이어: 큰 값
+        var u = rng(), v = rng();
+        var z = Math.sqrt(-2*Math.log(u+1e-9))*Math.cos(2*Math.PI*v);
+        vals.push((z>0?z:-z)*1.1 + 0.9);
+      } else {
+        var u = rng(), v = rng();
+        vals.push(Math.sqrt(-2*Math.log(u+1e-9))*Math.cos(2*Math.PI*v)*0.4);
+      }
+    }
+    // 클리핑 범위
+    var sorted = vals.slice().sort(function(a,b){return a-b;});
+    var idx = Math.floor(sorted.length * state.clip/100);
+    var hi = sorted[Math.min(idx, sorted.length-1)];
+    var lo = -hi;
+    // 양자화: 대칭 per-tensor
+    var levels = Math.pow(2, state.bits) - 1;
+    var s = hi / Math.floor(levels/2);
+    var qerr = 0, maxErr = 0, clipped = 0;
+    var qvals = [];
+    for (var i=0;i<N;i++){
+      var x = vals[i];
+      var xc = Math.max(lo, Math.min(hi, x));
+      if (Math.abs(x - xc) > 1e-9) clipped++;
+      var q = Math.round(xc / s) * s;
+      var e = Math.abs(x - q);
+      qerr += e*e; if (e > maxErr) maxErr = e;
+      qvals.push(q);
+    }
+    var rmse = Math.sqrt(qerr/N);
+    // 원본 스케일 대비 % (값 크기 평균 대비)
+    var mag = 0; for (var i=0;i<N;i++) mag += Math.abs(vals[i]);
+    mag /= N;
+    var rmsePct = rmse / mag * 100;
+    // --- 히스토그램 ---
+    var x0 = 46, x1 = W-16, yb = H-34, yt = 34;
+    var plotW = x1-x0;
+    var range = hi * 1.15;
+    function px(v){ return x0 + (v + range)/(2*range) * plotW; }
+    var bins = 90, hist = new Array(bins).fill(0), qhist = new Array(bins).fill(0);
+    for (var i=0;i<N;i++){
+      var b = Math.floor((vals[i] + range)/(2*range)*bins);
+      if (b>=0 && b<bins) hist[b]++;
+      var bq = Math.floor((qvals[i] + range)/(2*range)*bins);
+      if (bq>=0 && bq<bins) qhist[bq]++;
+    }
+    var hmax = 1; for (var i=0;i<bins;i++) hmax = Math.max(hmax, hist[i], qhist[i]);
+    // 클리핑 영역 음영
+    ctx.fillStyle = "rgba(220,38,38,0.08)";
+    ctx.fillRect(px(hi), yt, x1-px(hi), yb-yt);
+    ctx.fillRect(x0, yt, px(lo)-x0, yb-yt);
+    // 원본(연회색 라인) + 양자화된 분포(파랑 막대)
+    ctx.strokeStyle = "#c3c9d4"; ctx.beginPath();
+    for (var b=0;b<bins;b++){
+      var x = x0 + (b+0.5)/bins*plotW, y = yb - hist[b]/hmax*(yb-yt);
+      if (b===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    var bw = plotW/bins;
+    for (var b=0;b<bins;b++){
+      if (!qhist[b]) continue;
+      var h = qhist[b]/hmax*(yb-yt);
+      ctx.fillStyle = "#2563eb";
+      ctx.fillRect(x0 + b*bw, yb-h, Math.max(1, bw-1), h);
+    }
+    // 격자 눈금
+    var nq = Math.floor(levels/2);
+    ctx.strokeStyle = "#dc2626";
+    for (var k=-nq;k<=nq;k++){
+      var gx = px(k*s);
+      if (gx < x0 || gx > x1) continue;
+      ctx.beginPath(); ctx.moveTo(gx, yt); ctx.lineTo(gx, yb); ctx.stroke();
+    }
+    // 축
+    ctx.strokeStyle = "#8a93a0";
+    ctx.beginPath(); ctx.moveTo(x0, yb); ctx.lineTo(x1, yb); ctx.stroke();
+    ctx.font = "11px 'JetBrains Mono', monospace"; ctx.fillStyle = "#8a93a0";
+    ctx.fillText("-"+range.toFixed(1), x0-4, yb+14);
+    ctx.fillText("+"+range.toFixed(1), x1-30, yb+14);
+    ctx.fillText("0", px(0)-2, yb+14);
+    // 제목·범례
+    ctx.font = "bold 12px 'Noto Sans KR', sans-serif"; ctx.fillStyle = "#26262a";
+    ctx.fillText("가중치 분포 → " + state.bits + "비트 격자(" + (2*nq+1) + "단계, s=" + s.toFixed(3) + ") 반올림", 6, 16);
+    ctx.font = "11px 'Noto Sans KR', sans-serif"; ctx.fillStyle = "#8a93a0";
+    ctx.fillText("회색 선: 원본 · 파란 막대: 양자화 결과 · 빨간 세로선: 격자 · 음영: 클리핑 구간", 6, 30);
+    // KPI
+    document.getElementById("qs-rmse").textContent = rmsePct.toFixed(1) + "%";
+    document.getElementById("qs-maxerr").textContent = (maxErr/s*100).toFixed(0) + "×격자";
+    document.getElementById("qs-clipped").textContent = (clipped/N*100).toFixed(2) + "%";
+  }
+  function bind(inpId, key, outId, fmt){
+    document.getElementById(inpId).addEventListener("input", function(e){
+      state[key] = +e.target.value;
+      var outEl = document.getElementById(outId);
+      if (outEl) outEl.textContent = fmt ? fmt(state[key]) : state[key];
+      draw();
+    });
+  }
+  bind("qs-bits","bits","qs-bv",function(v){return v;});
+  bind("qs-clips","clip","qs-cv",function(v){return v+"%";});
+  bind("qs-outs","out","qs-ov",function(v){return v+"%";});
+  document.getElementById("qs-run").addEventListener("click", function(){ state.seed++; draw(); });
+  draw();
+  window.addEventListener("resize", draw);
+})();
+
+/* ---------- 데모 ② 가중치 메모리 계산기 ---------- */
+(function(){
+  var cv = document.getElementById("qm-canvas");
+  var st = {B:8, bits:4.5};
+  function draw(){
+    var f = fit(cv), ctx = f.ctx, W = f.W, H = f.H;
+    ctx.clearRect(0,0,W,H);
+    var B = st.B;
+    var bytes = B*1e9*st.bits/8;
+    var gb = bytes/Math.pow(1024,3);
+    var fp16gb = B*2; // GB (1e9 기준 근사)
+    var ratio = st.bits/16;
+    // 바: 80GB 기준
+    var total = 80, x0 = 130, x1 = W-16, w = x1-x0;
+    var free = total - gb;
+    var y1 = 70, y2 = 110, y3 = 150;
+    function bar(y, label, val, color, cap){
+      var bw = Math.min(1, val/total) * w;
+      ctx.fillStyle = "#eef1f5"; ctx.fillRect(x0, y, w, 26);
+      ctx.fillStyle = color; ctx.fillRect(x0, y, bw, 26);
+      ctx.font = "12px 'Noto Sans KR', sans-serif"; ctx.fillStyle = "#5a626e";
+      ctx.textAlign = "right"; ctx.fillText(label, x0-10, y+17); ctx.textAlign = "left";
+      ctx.fillStyle = "#26262a"; ctx.font = "bold 12px 'JetBrains Mono', monospace";
+      ctx.fillText((val >= 0 ? val.toFixed(1) + " GB" : "80GB 초과"), x0+Math.min(Math.max(bw,0), w-90)+8, y+17);
+    }
+    ctx.font = "bold 12px 'Noto Sans KR', sans-serif"; ctx.fillStyle = "#26262a";
+    ctx.fillText(st.B + "B 파라미터 × " + st.bits + "비트 = 가중치 " + gb.toFixed(1) + " GB (FP16 " + fp16gb.toFixed(1) + " GB의 " + (ratio*100).toFixed(0) + "%)", 6, 20);
+    bar(y1, "FP16 가중치", fp16gb, "#93a1b3");
+    bar(y2, "양자화 가중치", gb, "#2563eb");
+    bar(y3, "80GB HBM — KV로 남는 공간", total - gb, "#c9d3e2");
+    ctx.font = "11px 'Noto Sans KR', sans-serif"; ctx.fillStyle = "#8a93a0";
+    ctx.fillText(free >= 0
+      ? "KV 여유 " + free.toFixed(1) + " GB ÷ 320 KiB/토큰(70B 기준) ≈ " + Math.round(free*Math.pow(1024,3)/327680).toLocaleString() + " 토큰 동시 수용 가능(3권 1장 연결)"
+      : "80GB HBM으로는 부족합니다 — 양자화가 필수인 영역입니다", 6, 190);
+    document.getElementById("qm-gb").textContent = gb.toFixed(1) + " GB";
+    document.getElementById("qm-ratio").textContent = (ratio*100).toFixed(0) + "%";
+    document.getElementById("qm-free").textContent = free >= 0 ? free.toFixed(1) + " GB" : "부족";
+  }
+  document.getElementById("qm-bs").addEventListener("input", function(e){
+    st.B = +e.target.value;
+    document.getElementById("qm-b").textContent = st.B;
+    draw();
+  });
+  document.getElementById("qm-dtype").addEventListener("change", function(e){
+    st.bits = +e.target.value;
+    draw();
+  });
+  var presets = {"qm-preset-8b":[8,16],"qm-preset-70b":[70,16],"qm-preset-120b":[117,4.5],"qm-preset-671b":[671,8]};
+  Object.keys(presets).forEach(function(id){
+    document.getElementById(id).addEventListener("click", function(){
+      st.B = presets[id][0]; st.bits = presets[id][1];
+      document.getElementById("qm-bs").value = st.B;
+      document.getElementById("qm-b").textContent = st.B;
+      document.getElementById("qm-dtype").value = String(st.bits);
+      draw();
+    });
+  });
+  draw();
+  window.addEventListener("resize", draw);
+})();
+
+/* ---------- 데모 ③ 배치별 가속 데모 — 4비트는 언제 빠른가 ---------- */
+(function(){
+  var cv = document.getElementById("q3-canvas");
+  var st = {batch:1, kvfp8:false, model:8}; // model: 파라미터 B
+  var BW = 3.35; // TB/s (H100)
+  function draw(){
+    var f = fit(cv), ctx = f.ctx, W = f.W, H = f.H;
+    ctx.clearRect(0,0,W,H);
+    var b = st.batch;
+    var ctxLen = 4096;
+    var Wf16 = st.model * 2, W4 = st.model * 0.5625; // GB (4.5비트)
+    var kvTok = st.model === 8 ? 0.128 : (st.model === 70 ? 0.32 : 0.5); // KiB/토큰
+    var kvGB = kvTok * ctxLen * b / 1024 * (st.kvfp8 ? 0.5 : 1);
+    // 디코드: 스텝 시간(ms) = (가중치 + KV)GB ÷ 대역폭(TB/s) — GB/(TB/s) = ms 단위
+    var stepF16 = (Wf16 + kvGB) / BW;
+    var step4  = (W4 + kvGB) / BW;
+    var tpsF16 = b / stepF16 * 1000, tps4 = b / step4 * 1000;
+    var speedup = tps4 / tpsF16;
+    // 막대 그래프
+    var x0 = 60, x1 = W-30, plotW = x1-x0, ybase = H-46, ytop = 60;
+    var vmax = Math.max(tpsF16, tps4) * 1.25;
+    function bh(v){ return (v/vmax) * (ybase-ytop); }
+    var barW = Math.min(90, plotW/6);
+    var cx = x0 + plotW/2;
+    // FP16
+    ctx.fillStyle = "#93a1b3";
+    ctx.fillRect(cx - barW - 14, ybase - bh(tpsF16), barW, bh(tpsF16));
+    // INT4
+    ctx.fillStyle = "#2563eb";
+    ctx.fillRect(cx + 14, ybase - bh(tps4), barW, bh(tps4));
+    ctx.strokeStyle = "#8a93a0";
+    ctx.beginPath(); ctx.moveTo(x0, ybase); ctx.lineTo(x1, ybase); ctx.stroke();
+    ctx.font = "bold 13px 'JetBrains Mono', monospace"; ctx.fillStyle = "#26262a";
+    ctx.textAlign = "center";
+    ctx.fillText(Math.round(tpsF16).toLocaleString() + " t/s", cx - barW/2 - 14, ybase - bh(tpsF16) - 8);
+    ctx.fillText(Math.round(tps4).toLocaleString() + " t/s", cx + barW/2 + 14, ybase - bh(tps4) - 8);
+    ctx.font = "12px 'Noto Sans KR', sans-serif";
+    ctx.fillText("FP16 가중치", cx - barW/2 - 14, ybase + 18);
+    ctx.fillText("INT4 가중치", cx + barW/2 + 14, ybase + 18);
+    ctx.textAlign = "left";
+    // 가속 배율 배지
+    var col = speedup > 1.6 ? "#059669" : (speedup > 1.15 ? "#d97706" : "#8a93a0");
+    ctx.fillStyle = col; ctx.font = "bold 15px 'Noto Sans KR', sans-serif";
+    ctx.fillText("가속 " + speedup.toFixed(2) + "×", 6, 20);
+    ctx.font = "11px 'Noto Sans KR', sans-serif"; ctx.fillStyle = "#8a93a0";
+    ctx.fillText("디코드 모델: 스텝 시간 = (가중치 " + (st.kvfp8 ? "FP8·" : "") + st.model + "B모델 " + (st.batch*ctxLen).toLocaleString() + "토큰 KV) ÷ 대역폭 " + BW + "TB/s — 배치 " + b + "·컨텍스트 " + ctxLen.toLocaleString(), 6, 38);
+    document.getElementById("q3-speed").textContent = speedup.toFixed(2) + "×";
+    ctx.fillText("가중치 읽기가 지배 → 4비트 이득 큼 | KV·활성이 지배(대배치) → 이득 축소 | 프리필(컴퓨트 병목)은 이득 미미", 6, H-10);
+  }
+  document.getElementById("q3-batch").addEventListener("input", function(e){
+    st.batch = +e.target.value;
+    document.getElementById("q3-bv").textContent = st.batch;
+    draw();
+  });
+  document.getElementById("q3-kv").addEventListener("change", function(e){
+    st.kvfp8 = e.target.checked; draw();
+  });
+  document.getElementById("q3-model").addEventListener("change", function(e){
+    st.model = +e.target.value; draw();
+  });
+  draw();
+  window.addEventListener("resize", draw);
+})();
+
+/* ---------- 진행바 · 목차 활성화 ---------- */
+var bar = document.getElementById("progress");
+var navLinks = Array.prototype.slice.call(document.querySelectorAll("#toc a"));
+var sections = navLinks.map(function(a){ return document.querySelector(a.getAttribute("href")); });
+function onScroll(){
+  var doc = document.documentElement;
+  var max = doc.scrollHeight - window.innerHeight;
+  bar.style.width = (max > 0 ? (window.scrollY / max * 100) : 0) + "%";
+  var best = 0;
+  for (var i=0;i<sections.length;i++){
+    if (sections[i] && sections[i].getBoundingClientRect().top <= 120) best = i;
+  }
+  navLinks.forEach(function(a,i){ a.classList.toggle("active", i===best); });
+}
+window.addEventListener("scroll", onScroll, {passive:true});
+window.addEventListener("resize", onScroll);
+onScroll();
+navLinks.forEach(function(a){ a.addEventListener("click", function(){
+  document.getElementById("sidebar").classList.remove("open");
+});});
+</script>
+</script>
+</body>
+</html>

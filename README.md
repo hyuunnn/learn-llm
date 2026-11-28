@@ -30,6 +30,12 @@ PagedAttention, prefix caching, KV 양자화(FP8·KIVI·FP4), 희소화·퇴출(
 Quest·NSA)까지, P/D 분리·KV 스토어(Mooncake) 등 2025-26 서빙 아키텍처의 최전선을 포함합니다.
 인터랙티브 3종(KV 계산기·페이징 데모·prefix 히트 데모). 자세한 소개: [3-kv-cache-optimization/README.md](3-kv-cache-optimization/README.md)
 
+### 시리즈 4권 · [양자화 완전 정복](4-quantization/quantization-book.html)
+**가중치(weights) 양자화** 전용 책(3권 5장의 KV와 구별) — 수치 표현의 원리(비트·스케일·격자),
+RTN의 한계, GPTQ(오차 보상)·AWQ(활성 인식), 아웃라이어 전쟁(LLM.int8·SmoothQuant·회전),
+FP8·MXFP4·NVFP4 포맷, QAT·BitNet 1.58비트, 커널·서빙 실전(Marlin·GGUF·QLoRA)까지.
+인터랙티브 3종(양자화 시뮬레이터·메모리 계산기·배치별 가속 데모). 자세한 소개: [4-quantization/README.md](4-quantization/README.md)
+
 ---
 
 ## 📁 저장소 구조
@@ -46,6 +52,9 @@ learn-llm/
 ├── 3-kv-cache-optimization/
 │   ├── kv-cache-book.html               # 시리즈 3권 본책
 │   └── README.md                        # 3권 소개·구성
+├── 4-quantization/
+│   ├── quantization-book.html           # 시리즈 4권 본책
+│   └── README.md                        # 4권 소개·구성
 └── README.md                            # 이 파일 (저장소 인덱스)
 ```
 
@@ -58,14 +67,15 @@ learn-llm/
   → 1권 4~7장 (방법론) ↔ 2권 3~6장 (구조 축별 심화)
   → 3권 4~6장 (재사용·양자화·희소) ↔ 2권 8장 (하이브리드·네이티브 스파스)
   → 3권 7~9장 (P/D 분리·실전·정리) ↔ 1권 8~9장 (최신 동향·실전)
+  → 4권 1~7장 (양자화 원리·방법론·포맷) — 3권 5장(KV 양자화)을 읽었다면 대비가 완성
+  → 4권 8~9장 (커널·서빙 실전·정리)
 ```
 
-세 책은 서로 링크로 연결되어 있습니다 — 1권 6.3절(DSpark·DFly2)은 2권 7장의 채택 지도와,
+네 책은 서로 링크로 연결되어 있습니다 — 1권 6.3절(DSpark·DFly2)은 2권 7장의 채택 지도와,
 2권 9장(Inkling의 DSpark 내장)은 1권의 DSpark 해설과, 3권 5장(양자화×투기 디코딩)은 1권의
-검증·수용률 이론과 맞물립니다.
+검증·수용률 이론과, 4권(가중치 양자화)은 3권 5장(KV 양자화)의 구별·보완 관계와 맞물립니다.
 
 ## 🔭 향후 주제 (예정)
 
-- 양자화 (FP8/INT4·GPTQ·AWQ — 가중치 중심, 3권 5장의 KV와 구별)
 - 서빙 시스템 심화 (continuous batching·chunked prefill — 3권 7장에서 다룬 P/D 분리의 확장)
 - 추론 모델은 어떻게 만들어지나 (RL·GRPO·test-time compute)
