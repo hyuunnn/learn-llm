@@ -1910,6 +1910,8 @@ canvas{display:block;max-width:100%}
       즉 한 스텝에 1토큰씩 순차 드래프트하는 구조라 Medusa보다 후보 수는 적지만, <strong>실제 생성 조건(이전 토큰이 확정된 상황)에
       정확히 맞아 수용률이 85~90%로 매우 높습니다.</strong> EAGLE(7장)과 같은 철학이며, "학습 단계에서부터
       드래프터를 준비한다"는 점이 최근 모델 설계의 표준으로 자리 잡은 이유입니다.
+      MTP 모듈 내부의 데이터 흐름과 한 사이클을 단계별로 따라가려면 별첨
+      <a href="detail-drafters.html#mtp"><strong>detail-drafters.html ① MTP</strong></a>를 참고하세요.
     </p>
   </div>
 
@@ -1923,6 +1925,17 @@ canvas{display:block;max-width:100%}
     <li><strong>(a) 블록 병렬 드래프터</strong> — vLLM <code>speculators</code> 생태계(DFlash·DFlash2·DSpark·XPress): 드래프트 γ개를 <em>한 번의 forward</em>로 동시에 예측해 드래프트 지연을 γ회 → 1회로 압축합니다.</li>
     <li><strong>(b) 체크포인트 네이티브</strong> — Tencent DFly2: 드래프터를 따로 붙이는 게 아니라, <em>타깃 체크포인트 안에 드래프트 가중치·설정까지 포함</em>하고 타깃의 스파스 연산 자원(KV·히든·희소 인덱스)을 그대로 재활용합니다.</li>
   </ul>
+
+  <div class="co tip">
+    <div class="co-title">🎬 심화 별첨 — 이 네 가지 내부 동작을 그림·인터랙티브로 한눈에</div>
+    <p>
+      이 절은 요약입니다. <strong>MTP·DFlash2·DSpark·DFly2가 내부에서 토큰을 어떻게 만드는지</strong>를
+      단계별 그림, MTP 사이클 플레이어, DFlash2 경로 선택기 데모(선택기 ON/OFF로 문장이 어긋나는 순간 확인),
+      2026년 현실 채용 지도까지 자세히 다룬 별첨 문서가 있습니다:
+      <a href="detail-drafters.html"><strong>→ detail-drafters.html 열기</strong></a>
+      (같은 폴더에 두고 함께 배포하면 링크가 동작합니다.)
+    </p>
+  </div>
 
   <div class="method m-orange">
     <div class="m-head"><span class="m-name">DFlash</span><span class="badge lossless">무손실</span><span class="m-meta">Inco · arXiv:2602.06036 <a class="cite" href="#ref-46">[46]</a> · speculators 가이드 <a class="cite" href="#ref-36">[36]</a></span></div>

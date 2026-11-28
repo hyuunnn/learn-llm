@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>심화 별첨 — 핫한 드래프터 4종 내부 동작 시각 해설 (MTP·DFlash2·DSpark·DFly2)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400;600;700;900&family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f6f2e9; --card:#fffdf6; --ink:#26282e; --soft:#5d626c; --faint:#8b8f99;
+  --line:#e4ddcb; --line-soft:#ece6d6;
+  --target:#4f46e5; --target-deep:#3730a3; --target-soft:#eceefc;
+  --draft:#d97706; --draft-deep:#92400e; --draft-soft:#fdf3e0;
+  --ok:#059669; --ok-soft:#e6f4ee;
+  --bad:#dc2626; --bad-soft:#fdeaea;
+  --purple:#7c3aed; --purple-soft:#f3ecfe;
+  --serif:'Noto Serif KR','Apple SD Gothic Neo','Malgun Gothic',serif;
+  --sans:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  --mono:'SF Mono','Menlo','Consolas',monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--serif);font-size:16.5px;line-height:1.9;word-break:keep-all}
+::selection{background:#dcd8f8}
+
+/* 상단 고정 네비 */
+.topbar{position:sticky;top:0;z-index:50;background:rgba(246,242,233,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 20px}
+.topbar-inner{max-width:900px;margin:0 auto;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.topbar .brand{font-family:var(--sans);font-weight:800;font-size:14.5px;color:var(--ink);margin-right:6px}
+.topbar a.chip{font-family:var(--sans);font-size:12.5px;font-weight:600;color:var(--soft);text-decoration:none;border:1px solid var(--line);border-radius:99px;padding:4px 12px;background:#fff;white-space:nowrap}
+.topbar a.chip:hover,.topbar a.chip.active{background:var(--target);color:#fff;border-color:var(--target)}
+.topbar .back{margin-left:auto;font-family:var(--sans);font-size:12.5px;color:var(--target);text-decoration:none;font-weight:700;white-space:nowrap}
+.topbar .back:hover{text-decoration:underline}
+
+main{max-width:900px;margin:0 auto;padding:0 24px 90px}
+section.step{padding-top:64px}
+.kicker{font-family:var(--sans);font-weight:800;color:var(--target);font-size:13px;letter-spacing:.14em;margin-bottom:4px}
+h1.doc-title{font-family:var(--sans);font-weight:900;font-size:36px;line-height:1.3;margin:6px 0 14px;letter-spacing:-.01em}
+h2{font-family:var(--sans);font-weight:800;font-size:23px;margin:52px 0 14px;letter-spacing:-.01em}
+h2 .secno{color:var(--target);margin-right:9px}
+h3{font-family:var(--sans);font-weight:700;font-size:18px;margin:30px 0 10px}
+h3::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--draft);margin-right:9px;transform:translateY(-1px)}
+p{margin:0 0 16px}
+strong{font-weight:700}
+em{font-style:normal;background:linear-gradient(transparent 62%,#f3e2b7 62%);padding:0 1px}
+ul,ol{margin:0 0 16px;padding-left:24px}
+li{margin:6px 0}
+code{font-family:var(--mono);font-size:.88em;background:#efe9d9;border-radius:5px;padding:1.5px 6px}
+pre{background:#2b2d33;color:#e8e4d8;border-radius:12px;padding:18px 20px;overflow-x:auto;font-family:var(--mono);font-size:13.5px;line-height:1.75;margin:22px 0}
+pre .c{color:#9aa0a6;font-style:italic} pre .k{color:#8ab4f8}
+
+.co{border-radius:12px;padding:16px 20px;margin:24px 0;border:1px solid}
+.co .co-title{font-family:var(--sans);font-weight:800;font-size:14.5px;margin-bottom:8px;display:flex;align-items:center;gap:7px}
+.co p:last-child{margin-bottom:0}
+.co.intuition{background:#f5f3ff;border-color:#d9d4f8}.co.intuition .co-title{color:#5b21b6}
+.co.math{background:var(--target-soft);border-color:#c9cdf2}.co.math .co-title{color:var(--target-deep)}
+.co.warn{background:var(--bad-soft);border-color:#f3caca}.co.warn .co-title{color:#991b1b}
+.co.tip{background:var(--ok-soft);border-color:#bfe4d4}.co.tip .co-title{color:#065f46}
+.co.deep{background:var(--draft-soft);border-color:#f0d9b0}.co.deep .co-title{color:var(--draft-deep)}
+
+.m{font-family:Georgia,serif;font-style:italic;white-space:nowrap}
+.formula{font-family:Georgia,serif;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:20px 0;text-align:center;font-size:17px;overflow-x:auto;line-height:2}
+.formula .note{display:block;font-family:var(--sans);font-size:12.5px;color:var(--faint);margin-top:8px}
+sub,sup{font-size:.72em}
+
+figure.fig{margin:28px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 18px 12px}
+figure.fig svg{width:100%;height:auto;display:block}
+figcaption{font-family:var(--sans);font-size:13px;color:var(--soft);padding:12px 6px 4px;border-top:1px dashed var(--line);margin-top:14px;line-height:1.7}
+figcaption b{color:var(--ink)}
+
+.widget{margin:30px 0;background:linear-gradient(180deg,#fdfbf4,#faf6ea);border:1.5px solid #d8cfae;border-radius:16px;overflow:hidden;box-shadow:0 2px 14px rgba(120,100,40,.07)}
+.w-head{font-family:var(--sans);font-weight:800;font-size:15px;padding:14px 22px;background:#f3ecd9;border-bottom:1px solid #e2d9bd}
+.w-body{padding:18px 22px 22px}
+.w-controls{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px;font-family:var(--sans)}
+.w-btn{font-family:var(--sans);font-weight:700;font-size:13.5px;border:none;border-radius:9px;padding:9px 16px;cursor:pointer;background:var(--target);color:#fff;margin-right:6px}
+.w-btn:hover{background:var(--target-deep)}
+.w-btn.sub{background:#fff;color:var(--soft);border:1px solid var(--line)}
+.w-btn.sub:hover{background:#efe9db}
+.w-readout{font-family:var(--sans);font-size:14px;display:flex;flex-wrap:wrap;gap:10px 20px;margin:12px 0}
+.w-readout .kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 15px;min-width:120px}
+.w-readout .kpi .v{font-size:20px;font-weight:800;color:var(--target);font-variant-numeric:tabular-nums}
+.w-readout .kpi .l{font-size:11.5px;color:var(--faint)}
+.w-note{font-family:var(--sans);font-size:13px;color:var(--soft);background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 16px;margin-top:12px;line-height:1.75}
+
+.tbl-wrap{overflow-x:auto;margin:22px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:13.5px;line-height:1.6}
+th{background:#efe9db;text-align:left;padding:10px 13px;font-weight:700;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:9px 13px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+tr:last-child td{border-bottom:none}
+.badge{font-family:var(--sans);font-size:11px;font-weight:700;border-radius:99px;padding:2px 10px;white-space:nowrap}
+.badge.lossless{background:var(--ok-soft);color:#065f46;border:1px solid #bfe4d4}
+.badge.lossy{background:var(--bad-soft);color:#991b1b;border:1px solid #f3caca}
+a{color:var(--target)}
+.foot{margin-top:70px;border-top:3px double var(--line);padding-top:24px;font-family:var(--sans);font-size:13.5px;color:var(--soft);display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.foot a{color:var(--target);font-weight:700;text-decoration:none}
+.foot a:hover{text-decoration:underline}
+.hero-meta{font-family:var(--sans);font-size:13.5px;color:var(--faint);line-height:2}
+/* MTP 스텝 플레이어 상태 */
+.stepbox .stage{transition:opacity .25s}
+svg .dim{opacity:.22;transition:opacity .3s}
+svg .lit{transition:opacity .3s}
+</style>
+</head>
+<body>
+
+<div class="topbar"><div class="topbar-inner">
+  <span class="brand">심화 별첨 · 핫한 드래프터 4종</span>
+  <a class="chip" href="#intro">한눈 비교</a>
+  <a class="chip" href="#mtp">① MTP</a>
+  <a class="chip" href="#dflash2">② DFlash→DFlash2</a>
+  <a class="chip" href="#dspark">③ DSpark</a>
+  <a class="chip" href="#dfly2">④ DFly2</a>
+  <a class="chip" href="#choose">선택 가이드</a>
+  <a class="back" href="speculative-decoding-book.html">← 본책으로</a>
+</div></div>
+
+<main>
+
+<!-- ================= 헤더 ================= -->
+<section class="step" id="intro">
+  <div class="kicker">COMPANION · 본책 제6장 6.3절의 심화 별첨</div>
+  <h1 class="doc-title">핫한 드래프터 4종,<br>내부 동작을 한눈에</h1>
+  <p>
+    본책에서 각 방법을 "한 장"으로 요약했지만, 요약만으로는 감이 안 옵니다. 이 문서는
+    <strong>MTP · DFlash2 · DSpark · DFly2</strong>의 <em>내부에서 토큰이 어떻게 만들어지는지</em>를
+    단계별 그림과 직접 돌려볼 수 있는 데모로 풀어냅니다. 모든 방법이 공유하는 틀은 하나입니다 —
+    <strong>드래프트(가설)를 만들고 → 타깃 모델이 한 번의 forward로 검증한다.</strong> 차이는 오직
+    <em>"가설을 어디서, 어떻게 만드나"</em>입니다.
+  </p>
+  <div class="hero-meta">
+    전제 지식: 본책 1장(자기회귀·KV 캐시·메모리 병목) · 3장(수정된 거절 샘플링, 무손실의 의미)<br>
+    작성 기준: DeepSeek-V3 TR(arXiv:2412.19437) · Inco DFlash2 블로그(2026-08) · DFlash(arXiv:2602.06036) ·
+    DSpark(arXiv:2607.05147) · AngelSpec/DFly2(arXiv:2611.34776) · SGLang SpecForge 문서 · vLLM 공식 문서
+  </div>
+
+  <h2><span class="secno">0</span>네 방법, 한눈 비교 — "어디서 가설을 만드나"</h2>
+  <p>
+    네 방법 모두 결국 <strong>"드래프트 단계의 비용(c)을 낮추거나, 수용률(α)을 높이거나, 둘 다"</strong>를 노립니다.
+    아래 그림은 각 방법의 드래프트 로직이 <em>어디에 살고 있는지</em>를 보여줍니다.
+  </p>
+
+  <figure class="fig">
+  <svg viewBox="0 0 780 330" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
+    <defs><marker id="ar0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker></defs>
+    <!-- 4 lanes -->
+    <g font-size="12" text-anchor="middle">
+      <!-- MTP -->
+      <rect x="14" y="20" width="180" height="250" rx="14" fill="#eceefc" stroke="#4f46e5"/>
+      <text x="104" y="48" font-size="14" font-weight="800" fill="#3730a3">MTP</text>
+      <text x="104" y="66" font-size="10.5" fill="#4f46e5">체크포인트 내장 (D=1)</text>
+      <rect x="30" y="80" width="148" height="34" rx="8" fill="#4f46e5"/><text x="104" y="102" fill="#fff" font-weight="700" font-size="11">본체 (거대)</text>
+      <rect x="30" y="126" width="68" height="34" rx="8" fill="#d97706"/><text x="64" y="148" fill="#fff" font-weight="700" font-size="11">MTP 블록</text>
+      <path d="M104,114 L64,122" stroke="#8b8f99" fill="none" marker-end="url(#ar0)"/>
+      <text x="104" y="186" font-size="10.5" fill="#3730a3">히든 h + <tspan font-weight="700">확정된 토큰</tspan> 임베딩</text>
+      <text x="104" y="204" font-size="10.5" fill="#3730a3">→ 다다음 토큰 예측 (인과 사슬)</text>
+      <text x="104" y="240" font-size="11" font-weight="700" fill="#065f46">수용률 85~90%</text>
+      <!-- DFlash2 -->
+      <rect x="206" y="20" width="180" height="250" rx="14" fill="#fdf3e0" stroke="#d97706"/>
+      <text x="296" y="48" font-size="14" font-weight="800" fill="#92400e">DFlash2</text>
+      <text x="296" y="66" font-size="10.5" fill="#b45309">병렬 블록 + 보정 2종</text>
+      <rect x="222" y="80" width="148" height="34" rx="8" fill="#d97706"/><text x="296" y="102" fill="#fff" font-weight="700" font-size="11">드래프트 백본 (병렬)</text>
+      <rect x="222" y="126" width="70" height="34" rx="8" fill="#fffdf6" stroke="#d97706"/><text x="257" y="141" fill="#92400e" font-size="10" font-weight="700">투탭 합성곤</text>
+      <rect x="300" y="126" width="70" height="34" rx="8" fill="#fffdf6" stroke="#d97706"/><text x="335" y="141" fill="#92400e" font-size="10" font-weight="700">경로 선택기</text>
+      <text x="296" y="186" font-size="10.5" fill="#7a5216">블록 전체를 <tspan font-weight="700">forward 1회</tspan>로</text>
+      <text x="296" y="204" font-size="10.5" fill="#7a5216">후미 감쇠를 초경량 보정으로 해결</text>
+      <text x="296" y="240" font-size="11" font-weight="700" fill="#065f46">수용 길이 5.97 (DFlash 4.92)</text>
+      <!-- DSpark -->
+      <rect x="398" y="20" width="180" height="250" rx="14" fill="#f3ecfe" stroke="#7c3aed"/>
+      <text x="488" y="48" font-size="14" font-weight="800" fill="#5b21b6">DSpark</text>
+      <text x="488" y="66" font-size="10.5" fill="#7c3aed">준자기회귀 + 검증 스케줄</text>
+      <rect x="414" y="80" width="148" height="30" rx="8" fill="#7c3aed"/><text x="488" y="100" fill="#fff" font-weight="700" font-size="11">병렬 백본</text>
+      <rect x="414" y="118" width="148" height="30" rx="8" fill="#fffdf6" stroke="#7c3aed"/><text x="488" y="138" fill="#5b21b6" font-size="10" font-weight="700">경량 순차 모듈 (블록 내 의존)</text>
+      <rect x="414" y="156" width="148" height="30" rx="8" fill="#fffdf6" stroke="#7c3aed"/><text x="488" y="176" fill="#5b21b6" font-size="10" font-weight="700">confidence 헤드</text>
+      <text x="488" y="212" font-size="10.5" fill="#5b21b6">요청별 <tspan font-weight="700">검증 길이</tspan>를 달리 배정</text>
+      <text x="488" y="240" font-size="11" font-weight="700" fill="#065f46">V4 실서비스 +60~85% (MTP-1 대비)</text>
+      <!-- DFly2 -->
+      <rect x="590" y="20" width="176" height="250" rx="14" fill="#e6f4ee" stroke="#059669"/>
+      <text x="678" y="48" font-size="14" font-weight="800" fill="#065f46">DFly2</text>
+      <text x="678" y="66" font-size="10.5" fill="#047857">체크포인트 네이티브 · 스파스</text>
+      <rect x="606" y="80" width="144" height="30" rx="8" fill="#059669"/><text x="678" y="100" fill="#fff" font-weight="700" font-size="11">타깃 (희소 LLM)</text>
+      <rect x="606" y="118" width="144" height="30" rx="8" fill="#fffdf6" stroke="#059669"/><text x="678" y="138" fill="#047857" font-size="10" font-weight="700">히든 + 희소 인덱스 + 공유 KV</text>
+      <rect x="606" y="156" width="144" height="30" rx="8" fill="#d97706"/><text x="678" y="176" fill="#fff" font-weight="700" font-size="10.5">드래프트 층 (~0.85B, 5층)</text>
+      <text x="678" y="212" font-size="10.5" fill="#047857">드래프트 전용 KV 캐시 <tspan font-weight="700">없음</tspan></text>
+      <text x="678" y="240" font-size="11" font-weight="700" fill="#065f46">64K 문맥 스루풋 +81%, 최대 4.2×</text>
+    </g>
+    <text x="390" y="302" text-anchor="middle" font-size="12.5" fill="#5d626c">공통 목표: <tspan font-weight="700" fill="#4f46e5">검증 1회 forward</tspan>로 최대한 많은 토큰을 확정 — 네 방법은 그 가설의 <tspan font-weight="700">출처와 모양</tspan>만 다르다</text>
+  </svg>
+  <figcaption><b>그림 0-1.</b> 네 방법의 드래프트 로직이 사는 곳. MTP는 모델 <b>안</b>(체크포인트), DFlash2·DSpark은 모델 <b>위</b>(학습한 드래프터), DFly2는 체크포인트 <b>자체</b>(스파스 자원 재활용).</figcaption>
+  </figure>
+
+  <div class="co intuition">
+    <div class="co-title">💡 한 줄 요약 — 무엇이 달라졌나</div>
+    <p>
+      <strong>MTP</strong>: "확정된 토큰을 조건으로 딱 한 토큰 더 예측하는 작은 블록을 모델에 내장했다" ·
+      <strong>DFlash2</strong>: "블록 전체를 병렬로 예측하되, 문장이 어긋나는 두 지점(지역 문맥·경로 선택)을 초경량 보정으로 메웠다" ·
+      <strong>DSpark</strong>: "병렬 예측에 살짝의 순차성을 돌려주고, 검증 길이까지 요청마다 조절한다" ·
+      <strong>DFly2</strong>: "희소 어텐션 모델이라면 타깃이 계산해둔 자원을 드래프터가 통째로 빌려 쓸 수 있다".
+    </p>
+  </div>
+</section>
+
+<!-- ================= ① MTP ================= -->
+<section class="step" id="mtp">
+  <div class="kicker">① DEEPSEEK-V3 MTP · arXiv:2412.19437</div>
+  <h2>MTP — "확정된 토큰을 물고, 딱 하나 더"</h2>
+
+  <h3>단계 0 · 문제: EAGLE과 Medusa 사이의 애매함</h3>
+  <p>
+    Medusa는 <em>한 개의 히든 스테이트</em>에서 t+2, t+3, t+4…를 <strong>동시에 독립 추측</strong>합니다(분기 구조).
+    빠르지만, t+3 예측 시점에 "t+2가 뭘로 확정됐는지" 모르므로 실제 생성 조건과 어긋나 수용률이 깎입니다.
+    MTP는 정반대 선택을 합니다 — <strong>딱 한 토큰(t+2)만 예측하되, 이미 확정된 t+1을 조건으로 물고 간다.</strong>
+  </p>
+
+  <figure class="fig">
+  <svg viewBox="0 0 780 280" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
+    <defs><marker id="ar1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker>
+    <marker id="ar1o" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d97706"/></marker></defs>
+    <text x="24" y="28" font-size="13.5" font-weight="800" fill="#26282e">Medusa(분기) vs MTP(사슬) — 같은 질문, 다른 구조</text>
+    <!-- Medusa -->
+    <rect x="24" y="46" width="360" height="180" rx="12" fill="#fdf3e0" stroke="#f0d9b0"/>
+    <text x="204" y="72" text-anchor="middle" font-size="13" font-weight="800" fill="#92400e">Medusa — 한 히든에서 여러 미래를 '분기' 추측</text>
+    <circle cx="204" cy="120" r="16" fill="#4f46e5"/><text x="204" y="125" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">h_t</text>
+    <g font-size="11" text-anchor="middle" fill="#92400e" font-weight="700">
+      <circle cx="110" cy="180" r="15" fill="#fffdf6" stroke="#d97706"/><text x="110" y="185">t+2?</text>
+      <circle cx="204" cy="180" r="15" fill="#fffdf6" stroke="#d97706"/><text x="204" y="185">t+3?</text>
+      <circle cx="298" cy="180" r="15" fill="#fffdf6" stroke="#d97706"/><text x="298" y="185">t+4?</text>
+    </g>
+    <g stroke="#d97706" fill="none" marker-end="url(#ar1o)">
+      <path d="M192,132 L118,166"/><path d="M204,136 L204,163"/><path d="M216,132 L290,166"/>
+    </g>
+    <text x="204" y="214" text-anchor="middle" font-size="10.5" fill="#b45309">t+3 예측 시점에 t+2의 확정 값을 모름 → 조건 불일치</text>
+    <!-- MTP -->
+    <rect x="404" y="46" width="352" height="180" rx="12" fill="#eceefc" stroke="#c9cdf2"/>
+    <text x="580" y="72" text-anchor="middle" font-size="13" font-weight="800" fill="#3730a3">MTP — 확정 토큰을 물고 '사슬'로 한 토큰</text>
+    <circle cx="480" cy="120" r="16" fill="#4f46e5"/><text x="480" y="125" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">h_t</text>
+    <circle cx="560" cy="120" r="18" fill="#059669"/><text x="560" y="125" text-anchor="middle" fill="#fff" font-size="10.5" font-weight="700">t+1 확정</text>
+    <circle cx="660" cy="120" r="15" fill="#fffdf6" stroke="#d97706"/><text x="660" y="125" text-anchor="middle" fill="#92400e" font-size="11" font-weight="700">t+2?</text>
+    <g stroke="#8b8f99" fill="none" marker-end="url(#ar1)">
+      <path d="M496,120 L538,120"/><path d="M578,120 L640,120"/>
+    </g>
+    <text x="580" y="160" text-anchor="middle" font-size="10.5" fill="#4f46e5">t+1이 <tspan font-weight="700">이미 확정</tspan>된 상태로 예측 → 실제 생성 조건과 동일</text>
+    <text x="580" y="214" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">그래서 수용률이 85~90%로 매우 높다</text>
+    <text x="390" y="256" text-anchor="middle" font-size="12.5" fill="#5d626c">MTP는 양보합니다: "멀리까지 예측하는 대신, <tspan font-weight="700" fill="#3730a3">거의 틀리지 않는 한 토큰</tspan>을 매 스텝 얻겠다"</text>
+  </svg>
+  <figcaption><b>그림 1-1.</b> 분기 vs 사슬. Medusa가 여러 미래를 동시에 찔러보는 방식이라면, MTP는 확정 토큰을 조건으로 한 토큰만 예측하는 사슬 — 이것이 85~90% 수용률의 근원입니다.</figcaption>
+  </figure>
+
+  <h3>단계 1 · 모듈 해부 — 데이터가 흐르는 순서</h3>
+  <p>DeepSeek-V3의 MTP 모듈은 <strong>트랜스포머 블록 1개 + 투영 행렬 M 하나</strong>입니다. 임베딩과 출력 헤드(LM head)는 본체와 공유합니다. 입력 조합이 핵심입니다:</p>
+  <div class="formula">
+    h′ = M<sub>k</sub> [ RMSNorm(h<sub>i</sub>) ; RMSNorm(Emb(t<sub>i+1</sub>)) ] → 트랜스포머 블록 → <strong>공유 LM 헤드</strong> → p(t<sub>i+2</sub>)
+    <span class="note">본체의 히든(지금까지의 이해) + 방금 확정된 토큰의 임베딩(직전 상황)을 나란히 붙여 하나의 벡터로 투영</span>
+  </div>
+
+  <h3>단계 2 · 한 사이클을 따라가기 — 인터랙티브 플레이어</h3>
+  <p>아래 <strong>▶ 다음</strong>을 눌러 한 사이클(4단계)을 직접 진행해보세요. 초록 토큰이 "확정", 주황 토큰이 "제안", 인디고가 "타깃의 판정"입니다.</p>
+
+  <div class="widget">
+    <div class="w-head">🎬 데모 ① · MTP 드래프트 사이클 플레이어</div>
+    <div class="w-body">
+      <svg id="mtp-svg" viewBox="0 0 780 320" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
+        <defs><marker id="ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker></defs>
+        <!-- tokens row -->
+        <text x="24" y="34" font-size="12.5" font-weight="700" fill="#26282e">토큰 시퀀스 (예시 문장: "오늘 서울 날씨는")</text>
+        <g font-size="13" text-anchor="middle" font-weight="700">
+          <rect x="24"  y="48" width="104" height="40" rx="9" fill="#eef2f5" stroke="#c9d4da"/><text x="76"  y="73" fill="#37474f">오늘</text>
+          <rect x="140" y="48" width="104" height="40" rx="9" fill="#eef2f5" stroke="#c9d4da"/><text x="192" y="73" fill="#37474f">서울</text>
+          <rect id="mt-t1" x="256" y="48" width="104" height="40" rx="9" fill="#eef2f5" stroke="#c9d4da" class="stage" data-stage="1"/><text id="mt-t1t" x="308" y="73" fill="#37474f" class="stage" data-stage="1">날씨는</text>
+          <rect id="mt-t2" x="372" y="48" width="104" height="40" rx="9" fill="#eef2f5" stroke="#c9d4da" class="stage" data-stage="2"/><text id="mt-t2t" x="424" y="73" fill="#37474f" class="stage" data-stage="2">……</text>
+          <rect id="mt-t3" x="488" y="48" width="104" height="40" rx="9" fill="#eef2f5" stroke="#c9d4da" class="stage" data-stage="3"/><text id="mt-t3t" x="540" y="73" fill="#37474f" class="stage" data-stage="3">……</text>
+        </g>
+        <!-- main model -->
+        <rect id="mt-main" x="24" y="120" width="220" height="64" rx="12" fill="#eceefc" stroke="#4f46e5" class="stage" data-stage="main"/>
+        <text id="mt-main1" x="134" y="146" text-anchor="middle" font-size="12.5" font-weight="800" fill="#3730a3" class="stage" data-stage="main">본체 forward</text>
+        <text id="mt-main2" x="134" y="168" text-anchor="middle" font-size="11" fill="#4f46e5" class="stage" data-stage="main">히든 h_t 계산 + t+1 확정</text>
+        <!-- mtp module -->
+        <rect id="mt-mod" x="300" y="120" width="240" height="64" rx="12" fill="#fdf3e0" stroke="#d97706" class="stage" data-stage="mod"/>
+        <text id="mt-mod1" x="420" y="146" text-anchor="middle" font-size="12.5" font-weight="800" fill="#92400e" class="stage" data-stage="mod">MTP 모듈 (블록 1개)</text>
+        <text id="mt-mod2" x="420" y="168" text-anchor="middle" font-size="11" fill="#b45309" class="stage" data-stage="mod">[h ; emb(t+1)] → 투영 M → p(t+2)</text>
+        <!-- verify -->
+        <rect id="mt-ver" x="596" y="120" width="160" height="64" rx="12" fill="#eceefc" stroke="#4f46e5" class="stage" data-stage="ver"/>
+        <text id="mt-ver1" x="676" y="146" text-anchor="middle" font-size="12.5" font-weight="800" fill="#3730a3" class="stage" data-stage="ver">병렬 검증</text>
+        <text id="mt-ver2" x="676" y="168" text-anchor="middle" font-size="11" fill="#4f46e5" class="stage" data-stage="ver">t+1, t+2 한 forward에 판정</text>
+        <g stroke="#8b8f99" stroke-width="1.4" fill="none" marker-end="url(#ar2)">
+          <path d="M244,164 L296,164" id="mt-a1" class="stage" data-stage="mod"/>
+          <path d="M540,164 L592,164" id="mt-a2" class="stage" data-stage="ver"/>
+        </g>
+        <!-- verdict area -->
+        <rect id="mt-verdict" x="24" y="210" width="732" height="86" rx="12" fill="#f2efe6" stroke="#e4ddcb" class="stage" data-stage="verdict"/>
+        <text id="mt-vt" x="390" y="246" text-anchor="middle" font-size="13.5" font-weight="800" fill="#065f66" class="stage" data-stage="verdict" visibility="hidden"> </text>
+        <text id="mt-vt2" x="390" y="272" text-anchor="middle" font-size="12" fill="#5d626c" class="stage" data-stage="verdict" visibility="hidden"> </text>
+        <text x="390" y="226" text-anchor="middle" font-size="11" fill="#8b8f99">— 사이클 결과 —</text>
+      </svg>
+      <div class="w-controls">
+        <button class="w-btn sub" id="mtp-prev">◀ 이전</button>
+        <button class="w-btn" id="mtp-next">▶ 다음 단계</button>
+        <button class="w-btn sub" id="mtp-auto">⏵ 자동 재생</button>
+        <button class="w-btn sub" id="mtp-reset">↺ 리셋</button>
+      </div>
+      <div class="w-note" id="mtp-desc">
+        <b>[0/4] 시작.</b> 문맥 "오늘 서울"까지 확정된 상태에서 본체가 다음 토큰을 예측하려 합니다. ▶ 다음 단계를 누르세요.
+      </div>
+    </div>
+  </div>
+
+  <div class="co math">
+    <div class="co-title">📐 왜 85~90%까지 나오나 — 세 가지 이유</div>
+    <p>
+      ① <strong>조건 일치</strong>: 예측 시점의 조건이 실제 생성 조건과 정확히 같음(확정 토큰을 먹음) — Medusa·독립 병렬 헤드와의 결정적 차이.
+      ② <strong>학습 신호 밀도</strong>: 사전학습 내내 MTP 손실을 함께 최적화했으므로(λ=0.3), 모듈이 "본체의 다음 판단"에 정렬되어 있음.
+      ③ <strong>공유 헤드</strong>: 본체와 같은 임베딩·LM 헤드를 쓰므로 분포의 "말투"까지 정렬. 대신 depth D=1이라 한 스텝에 1토큰씩 —
+      긴 사슬은 D를 늘려 확장합니다(더 깊은 사슬은 6.3절의 DSpark 준자기회귀와 철학이 이어짐).
+    </p>
+  </div>
+</section>
+
+<!-- ================= ② DFlash → DFlash2 ================= -->
+<section class="step" id="dflash2">
+  <div class="kicker">② DFLASH → DFLASH2 · arXiv:2602.06036 + Inco 블로그(2026-08)</div>
+  <h2>DFlash2 — 병렬 블록의 두 구멍을 초경량 보정으로 막다</h2>
+
+  <h3>단계 0 · DFlash의 발상 — "순차 의존을 아예 지워버리자"</h3>
+  <p>
+    EAGLE·MTP는 드래프트가 순차적입니다 — γ개를 뽑으려면 소형 forward를 <span class="m">γ</span>회. DFlash는 여기서 발상을
+    뒤집습니다: <strong>"다음 토큰이 필요 없다면, 블록 전체를 한 번에 예측하면 되지 않나?"</strong> 블록 경계 토큰
+    (<em>앵커</em>)를 기준으로 뒤 슬롯들을 마스크로 가려놓고, <strong>forward 딱 한 번</strong>에 모든 슬롯을 동시에 채웁니다.
+  </p>
+
+  <figure class="fig">
+  <svg viewBox="0 0 780 250" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
+    <defs><marker id="ar3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker></defs>
+    <text x="24" y="28" font-size="13.5" font-weight="800" fill="#26282e">DFlash의 블록 채우기 — 앵커 1개 + 마스크 슬롯 3개를 forward 1회로</text>
+    <!-- tokens -->
+    <g font-size="13" text-anchor="middle" font-weight="700">
+      <rect x="24" y="46" width="120" height="44" rx="10" fill="#e6f4ee" stroke="#059669"/><text x="84" y="73" fill="#065f46">견인 (앵커)</text>
+      <rect x="168" y="46" width="120" height="44" rx="10" fill="#fdf3e0" stroke="#d97706" stroke-dasharray="6 4"/><text x="228" y="73" fill="#b45309">?</text>
+      <rect x="312" y="46" width="120" height="44" rx="10" fill="#fdf3e0" stroke="#d97706" stroke-dasharray="6 4"/><text x="372" y="73" fill="#b45309">?</text>
+      <rect x="456" y="46" width="120" height="44" rx="10" fill="#fdf3e0" stroke="#d97706" stroke-dasharray="6 4"/><text x="516" y="73" fill="#b45309">?</text>
+    </g>
+    <text x="600" y="73" font-size="11" fill="#8b8f99">← 문맥: "주차장 안내문:</text>
+    <text x="600" y="90" font-size="11" fill="#8b8f99">이곳에 주차하면"</text>
+    <!-- one forward -->
+    <rect x="24" y="120" width="552" height="40" rx="10" fill="#eceefc" stroke="#4f46e5"/>
+    <text x="300" y="145" text-anchor="middle" font-size="12.5" font-weight="800" fill="#3730a3">드래프트 백본 — forward 딱 1회 (모든 슬롯 동시 채움)</text>
+    <g stroke="#8b8f99" fill="none" marker-end="url(#ar3)">
+      <path d="M228,94 L228,116"/><path d="M372,94 L372,116"/><path d="M516,94 L516,116"/>
+    </g>
+    <!-- suffix decay -->
+    <text x="24" y="190" font-size="12" font-weight="700" fill="#26282e">그런데… 후미 감쇠(suffix decay): 앵커에서 멀어질수록 정확도가 떨어진다</text>
+    <g>
+      <rect x="168" y="200" width="120" height="14" rx="4" fill="#059669"/><text x="228" y="229" text-anchor="middle" font-size="10.5" fill="#5d626c">슬롯1 · 높음</text>
+      <rect x="312" y="200" width="90" height="14" rx="4" fill="#d97706"/><text x="372" y="229" text-anchor="middle" font-size="10.5" fill="#5d626c">슬롯2 · 중간</text>
+      <rect x="456" y="200" width="60" height="14" rx="4" fill="#dc2626"/><text x="516" y="229" text-anchor="middle" font-size="10.5" fill="#5d626c">슬롯3 · 낮음</text>
+    </g>
+    <text x="640" y="212" font-size="10.5" fill="#8b8f99">원인: 블록 내 4~5층 어텐션이</text>
+    <text x="640" y="228" font-size="10.5" fill="#8b8f99">전체의 9.4%만 사용(인코 블로그)</text>
+  </svg>
+  <figcaption><b>그림 2-1.</b> DFlash의 구조와 약점. forward 1회로 블록 전체를 채우는 대신, 뒤쪽 슬롯일수록 "이웃 토큰의 정보"가 부족해 정확도가 떨어집니다 — DFlash2가 고치는 지점.</figcaption>
+  </figure>
+
+  <h3>단계 1 · 보정 ① — 투탭 동적 깊이별 합성곤</h3>
+  <p>
+    후미 슬롯에게 필요한 건 거창한 추론이 아니라 <strong>"바로 이웃 토큰의 정보 한 스푼"</strong>입니다. DFlash2는
+    모든 어텐션·MLP 하위층 앞뒤에 2-tap 합성곤을 삽입해 이웃 토큰의 표현을 섞어줍니다:
+  </p>
+  <div class="formula">
+    Conv(x)<sub>t</sub> = k<sub>t,0</sub> ⊙ x<sub>t</sub> + k<sub>t,1</sub> ⊙ x<sub>t−1</sub>
+    <span class="note">커널 k는 "학습된 기저 + 히든 스테이트에서 계산한 소형 보정"으로 동적으로 결정(16채널 그룹당 1회). 백본을 한 층 더 통과하는 것(지연 +15.2%) 대신 +0.7%로 후미 감쇠를 거의 제거</span>
+  </div>
+
+  <h3>단계 2 · 보정 ② — 저랭크 경로 선택기 (핵심!)</h3>
+  <p>
+    합성곤으로도 못 고치는 문제가 하나 더 있습니다. 병렬 백본은 각 슬롯을 <em>서로 독립적으로</em> 예측하므로,
+    <strong>슬롯별 top-1을 이어 붙이면 문장이 어긋납니다</strong>. SpecForge 문서의 표현: "각 위치의 top 토큰들이
+    하나의 자연스러운 이어쓰기로 연결되지 않을 수 있다". DFlash2의 해법 — 각 슬롯에서 후보 상위 16개만 남기고,
+    <strong>인접 쌍의 '궁합'까지 점수 매겨</strong> 하나의 경로를 고릅니다:
+  </p>
+  <div class="formula">
+    S<sub>t</sub>(a, b) = U<sub>t</sub>(b) + ⟨ A(a) ⊙ H(h<sub>t</sub>), B(b) ⟩
+    <span class="note">U: 후보 b의 자체 점수(unary) · ⟨·⟩: "선행 후보 a와 이번 후보 b의 궁합" 저랭크 내적(+2.0M 파라미터, 지연 +0.6%) — DSpark의 보정(+77.8M, +9.6%) 대비 40× 작고 16× 빠름</span>
+  </div>
+  <p>이 개념이 바로 이해되도록, 아래 데모에서 <strong>선택기 ON/OFF</strong>를 바꿔가며 경로가 어떻게 달라지는지 직접 확인해보세요.</p>
+
+  <div class="widget">
+    <div class="w-head">🧩 데모 ② · DFlash2 경로 선택기 — "선택기 없으면 문장이 어긋난다"</div>
+    <div class="w-body">
+      <div id="sel-demo">
+        <div style="font-family:var(--sans);font-size:14px;margin-bottom:10px">
+          문맥: <b>"주차장 안내문: 이곳에 주차하면"</b> + 앵커 <b>"견인"</b> → 빈칸 3개를 채워야 합니다
+        </div>
+        <div class="w-controls">
+          <button class="w-btn" id="sel-mode-off">선택기 OFF (DFlash: 슬롯별 top-1)</button>
+          <button class="w-btn" id="sel-mode-on">선택기 ON (DFlash2: 궁합 반영)</button>
+        </div>
+        <div id="sel-slots" style="display:flex;gap:14px;flex-wrap:wrap"></div>
+        <div class="w-readout" id="sel-readout"></div>
+        <div class="w-note">
+          각 슬롯의 <b>주황 칩</b>은 병렬 백본이 내놓은 후보 위의 숫자는 unary 점수(그 슬롯만 보고 매긴 점수)입니다.
+          <b>선택기 OFF</b>는 각 슬롯의 unary 최고점만 고르고, <b>ON</b>은 앞 슬롯과의 궁합 점수까지 더해 경로를 고릅니다.
+          궁합 점수는 아래 표를 참고하세요 — (됩→다)는 어휘적으로 어긋나고 (됩→니)·(니→다)만 자연스럽습니다.
+        </div>
+        <div class="w-note" style="margin-top:8px">
+          <b>궁합(transition) 점수표</b>: (됩→다) <b style="color:#dc2626">0.10 ✗</b> · (됩→니) <b style="color:#059669">0.95 ✓</b> ·
+          (니→다) <b style="color:#059669">0.95 ✓</b> · (다→합니다) 0.90 — 후보 자체는 그럴듯해도 앞 토큰과 이어지지 않으면 타깃이 거절합니다.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="co math">
+    <div class="co-title">📐 여전히 무손실인 이유</div>
+    <p>
+      선택기가 어떤 경로를 고르든, 최종 검증은 3장의 <strong>표준 거절 샘플링</strong>으로 수행됩니다.
+      드래프터가 아무리 엉터리를 제안해도 출력 분포는 타깃과 동일하게 보존되고("증명 가능하게 불변" — 인코 표현),
+      못 맞히는 부분만 조금 느려질 뿐입니다. 참고로 선택기는 top-16 후보 <em>집합 안에서만</em> 경로를 고를 수 있으므로
+      "정답이 후보 집합에 들어 있을 확률(커버리지)"과 "수용률"은 별개 지표입니다 — Inco의 Recall@1 85.4% / Recall@16 99.5%가 그 근거입니다.
+    </p>
+  </div>
+
+  <div class="co tip">
+    <div class="co-title">🛠 실제 성능 · 학습 · 서빙</div>
+    <p>
+      <strong>수치</strong>(Qwen3.5-4B 평균 수용 길이): MTP 4.54 → DFlash 4.92 → DSpark 5.49 → <strong>DFlash2 5.97</strong>(+21%).
+      자기회귀 대비 약 3×(같은 출력), 검증 1회당 출력 +20%를 오버헤드 ~1%로. SGLang 배치 1에서 Qwen3.8-27B 2.7~3.4×.
+      <strong>학습</strong>: SGLang SpecForge가 EAGLE3·DFlash2·DMTP를 공식 지원(온라인/오프라인 히든 캡처 + <code>specforge export</code>).
+      <strong>서빙</strong>: SGLang(<code>--speculative-algorithm DFLASH</code>, PR #35371+), vLLM(<code>method:"dflash"</code> —
+      vLLM 구현은 검증 전체 어휘·비양자화 LM 헤드 필요), TensorRT-LLM·llama.cpp. 공개 드래프터: <code>incoai/Qwen3.8-27B-DFlash2</code>,
+      <code>incoai/Muse-Glimmer-30B-DFlash2</code>.
+    </p>
+  </div>
+</section>
+
+<!-- ================= ③ DSpark ================= -->
+<section class="step" id="dspark">
+  <div class="kicker">③ DSPARK · arXiv:2607.05147 (2026-07)</div>
+  <h2>DSpark — 병렬에 순차성을 조금 돌려주고, 검증까지 스케줄링</h2>
+
+  <h3>단계 0 · DSpark 논문이 정의한 두 병리</h3>
+  <ol>
+    <li><strong>수용률 급락(suffix decay):</strong> 병렬 드래프터는 블록 내 상호 의존이 없어, 뒤쪽 위치일수록 수용률이 빠르게 떨어집니다.</li>
+    <li><strong>배치 낭비:</strong> 긴 블록을 무조건 검증하면 "거절 위험이 높은 토큰"까지 전부 계산해 <em>배치 용량을 허비</em>합니다.</li>
+  </ol>
+
+  <figure class="fig">
+  <svg viewBox="0 0 780 250" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
+    <defs><marker id="ar4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker></defs>
+    <text x="24" y="28" font-size="13.5" font-weight="800" fill="#26282e">준자기회귀(semi-autoregressive) — 병렬 백본 + 경량 순차 모듈</text>
+    <!-- backbone -->
+    <rect x="30" y="50" width="200" height="90" rx="12" fill="#7c3aed"/>
+    <text x="130" y="88" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">병렬 백본</text>
+    <text x="130" y="110" text-anchor="middle" font-size="10.5" fill="#e8ddfb">forward 1회로 블록 전체 초안</text>
+    <!-- sequential module -->
+    <rect x="290" y="50" width="220" height="90" rx="12" fill="#fffdf6" stroke="#7c3aed"/>
+    <text x="400" y="88" text-anchor="middle" font-size="13" font-weight="800" fill="#5b21b6">경량 순차 모듈 (마르코프 헤드)</text>
+    <text x="400" y="110" text-anchor="middle" font-size="10.5" fill="#7c3aed">이웃 슬롯의 확정 후보를 조건으로</text>
+    <text x="400" y="126" text-anchor="middle" font-size="10.5" fill="#7c3aed">다음 슬롯 점수를 다듬음 — 소량의 순차성</text>
+    <path d="M230,95 L286,95" stroke="#8b8f99" fill="none" marker-end="url(#ar4)"/>
+    <!-- confidence head -->
+    <rect x="570" y="50" width="190" height="90" rx="12" fill="#fdf3e0" stroke="#d97706"/>
+    <text x="665" y="88" text-anchor="middle" font-size="13" font-weight="800" fill="#92400e">confidence 헤드</text>
+    <text x="665" y="110" text-anchor="middle" font-size="10.5" fill="#b45309">각 위치 후보의 "수용될 확률" 예측</text>
+    <text x="665" y="126" text-anchor="middle" font-size="10.5" fill="#b45309">→ 검증 스케줄러에 보고</text>
+    <path d="M510,95 L566,95" stroke="#8b8f99" fill="none" marker-end="url(#ar4)"/>
+    <!-- comparison note -->
+    <rect x="30" y="164" width="730" height="60" rx="12" fill="#f2efe6" stroke="#e4ddcb"/>
+    <text x="395" y="190" text-anchor="middle" font-size="12" fill="#26282e">DFlash2와 같은 문제(후미 감쇠)에 대한 <tspan font-weight="700" fill="#5b21b6">다른 해법</tspan> — DFlash2는 "합성곤+선택기"(보정 2.0M), DSpark는 "순차 모듈+검증 스케줄"(보정 +77.8M, +9.6% 지연)</text>
+    <text x="395" y="212" text-anchor="middle" font-size="11.5" fill="#5d626c">DSpark는 정확도 투자가 큰 대신, <tspan font-weight="700">검증 단계까지 제어</tspan>하는 시스템 통합이 강점</text>
+  </svg>
+  <figcaption><b>그림 3-1.</b> DSpark의 구성. 병렬 백본(빠름) 위에 가벼운 순차 모듈(정확)을 얹어 후미 감쇠를 완화하고, confidence 헤드로 검증 스케줄링까지 지원합니다.</figcaption>
+  </figure>
+
+  <h3>단계 1 · confidence-scheduled 검증 — 요청마다 검증 길이가 다르다</h3>
+  <p>
+    기존 시스템은 모든 요청이 같은 <span class="m">γ</span>로 검증했습니다. DSpark는 confidence 헤드가 알려주는
+    <strong>"접두사 생존 확률"</strong>과 엔진의 스루풋 프로파일을 근거로 <strong>요청별 검증 길이를 배정</strong>합니다.
+    수용 가능성 높은 요청은 길게, 흔들리는 요청은 짧게 — 거절 위험이 큰 토큰에 배치를 낭비하지 않습니다.
+  </p>
+
+  <figure class="fig">
+  <svg viewBox="0 0 780 240" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
+    <text x="24" y="28" font-size="13.5" font-weight="800" fill="#26282e">같은 배치에서 요청별 검증 길이가 달라진다</text>
+    <!-- request A -->
+    <text x="24" y="62" font-size="12" fill="#26282e" font-weight="700">요청 A (확신 높음: 코드 편집)</text>
+    <g>
+      <rect x="300" y="46" width="70" height="24" rx="5" fill="#059669"/><rect x="374" y="46" width="70" height="24" rx="5" fill="#059669"/>
+      <rect x="448" y="46" width="70" height="24" rx="5" fill="#059669"/><rect x="522" y="46" width="70" height="24" rx="5" fill="#059669"/>
+      <rect x="596" y="46" width="70" height="24" rx="5" fill="#d97706" opacity=".55"/>
+      <text x="690" y="63" font-size="11.5" fill="#5d626c">검증 8토큰</text>
+    </g>
+    <!-- request B -->
+    <text x="24" y="112" font-size="12" fill="#26282e" font-weight="700">요청 B (확신 낮음: 창작 글쓰기)</text>
+    <g>
+      <rect x="300" y="96" width="70" height="24" rx="5" fill="#059669"/><rect x="374" y="96" width="70" height="24" rx="5" fill="#d97706" opacity=".55"/>
+      <text x="690" y="113" font-size="11.5" fill="#5d626c">검증 3토큰</text>
+    </g>
+    <!-- request C -->
+    <text x="24" y="162" font-size="12" fill="#26282e" font-weight="700">요청 C (중간)</text>
+    <g>
+      <rect x="300" y="146" width="70" height="24" rx="5" fill="#059669"/><rect x="374" y="146" width="70" height="24" rx="5" fill="#059669"/>
+      <rect x="448" y="146" width="70" height="24" rx="5" fill="#d97706" opacity=".55"/>
+      <text x="690" y="163" font-size="11.5" fill="#5d626c">검증 5토큰</text>
+    </g>
+    <line x1="300" y1="190" x2="670" y2="190" stroke="#8b8f99"/>
+    <text x="300" y="212" font-size="11" fill="#8b8f99">← 초록 = 검증 확정, 주황 = 조기 중단(이후 슬롯은 드래프트 폐기)</text>
+    <text x="300" y="230" font-size="11" fill="#8b8f99">confidence 헤드의 생존 확률 추정 + 엔진 스루풋 프로파일로 배정</text>
+  </svg>
+  <figcaption><b>그림 3-2.</b> 요청별 검증 길이 배정. "어디까지 검증할지"가 요청마다 달라지므로, 거절 위험 토큰에 배치 용량을 허비하지 않습니다 — 논문의 표현대로 서빙 시스템의 파레토 경계를 이동시킵니다.</figcaption>
+  </figure>
+
+  <div class="co deep">
+    <div class="co-title">🔬 성능 — 프로덕션 트래픽에서의 주장</div>
+    <p>
+      DeepSeek-V4 서빙 시스템의 <strong>실제 트래픽</strong>에서, 기본값인 MTP-1 대비 <strong>동일 스루풋 조건에서
+      사용자별 생성 속도 60~85% 향상</strong>을 보고합니다. 주의할 점: DFlash2와는 <em>공정 비교 조건이 다릅니다</em> —
+      DSpark는 검증 스케줄링까지 포함한 "시스템" 수치이고, DFlash2는 "드래프터" 수치입니다. 두 방법은 경쟁 관계이기도 하고
+      상호 보완(후미 감쇠 해법이 다름) 관계이기도 합니다. vLLM 생태계에서는 DSpark 구현이 적응형 검증(Adaptive Verification)의
+      유일한 조합입니다 <a class="cite" href="#ref-34" style="font-family:var(--sans)">[34]</a>.
+    </p>
+  </div>
+</section>
+
+<!-- ================= ④ DFly2 ================= -->
+<section class="step" id="dfly2">
+  <div class="kicker">④ DFLY2 (TENCENT) · AngelSpec, arXiv:2611.34776</div>
+  <h2>DFly2 — 드래프터가 타깃의 자원을 통째로 빌려 쓴다</h2>
+
+  <h3>단계 0 · "체크포인트 네이티브"라는 말의 의미</h3>
+  <p>
+    지금까지의 방법은 모두 <strong>후치(add-on)</strong>였습니다 — 타깃 모델에 드래프터를 "얹는" 작업(EAGLE 헤드 학습,
+    MTP 파인튜닝, speculators/SpecForge 학습)이 필요했습니다. DFly2는 <strong>모델 배포 체크포인트 안에 드래프트
+    가중치와 설정이 아예 포함</strong>되어 나옵니다. <code>vllm serve</code> 한 줄에 끝나며, 전용 체크포인트(HY4·HY4 Flash 등
+    네이티브 스파스 LLM)에만 동작합니다.
+  </p>
+
+  <figure class="fig">
+  <svg viewBox="0 0 780 260" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
+    <text x="24" y="28" font-size="13.5" font-weight="800" fill="#26282e">메모리 구조 — 드래프트 전용 KV가 '없다'</text>
+    <!-- traditional -->
+    <rect x="24" y="46" width="360" height="170" rx="12" fill="#f2efe6" stroke="#e4ddcb"/>
+    <text x="204" y="72" text-anchor="middle" font-size="12.5" font-weight="800" fill="#6b5d2f">전통 (EAGLE·MTP·DFlash 계열)</text>
+    <rect x="44" y="88" width="150" height="44" rx="8" fill="#4f46e5"/><text x="119" y="114" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">타깃 KV 캐시</text>
+    <rect x="214" y="88" width="150" height="44" rx="8" fill="#d97706"/><text x="289" y="114" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">드래프트 전용 KV 캐시</text>
+    <text x="204" y="152" text-anchor="middle" font-size="10.5" fill="#5d626c">드래프터가 토큰을 만들 때마다 자기 KV를 별도 기록</text>
+    <text x="204" y="170" text-anchor="middle" font-size="10.5" fill="#5d626c">→ 메모리·I/O 부담이 드래프트 길이에 따라 증가</text>
+    <text x="204" y="196" text-anchor="middle" font-size="10.5" fill="#991b1b">거절 시 드래프트 KV 롤백 비용도 발생</text>
+    <!-- DFly2 -->
+    <rect x="404" y="46" width="352" height="170" rx="12" fill="#e6f4ee" stroke="#059669"/>
+    <text x="580" y="72" text-anchor="middle" font-size="12.5" font-weight="800" fill="#065f46">DFly2</text>
+    <rect x="424" y="88" width="312" height="44" rx="8" fill="#059669"/><text x="580" y="114" text-anchor="middle" fill="#fff" font-size="11" font-weight="700">공유 KV 저장소 (타깃 KV를 드래프터가 그대로 읽음)</text>
+    <text x="580" y="152" text-anchor="middle" font-size="10.5" fill="#047857">드래프트 전용 KV 캐시 없음 → 메모리 부담 상수 수준</text>
+    <text x="580" y="170" text-anchor="middle" font-size="10.5" fill="#047857">분리형 서빙(prefill/decode 분리)에서 전송된 KV만으로 드래프트 가능</text>
+    <text x="580" y="196" text-anchor="middle" font-size="10.5" fill="#065f46">+ 타깃·드래프트 KV dtype 일치 필요(BF16 또는 fp8_ds_mla)</text>
+  </svg>
+  <figcaption><b>그림 4-1.</b> KV 캐시 구조 비교. DFly2는 드래프트 층이 타깃의 KV를 공유하므로 별도 캐시·롤백이 없습니다 — "드래프트 길이에 따라 메모리가 늘어나는" 기존 방법의 한계를 구조적으로 제거합니다.</figcaption>
+  </figure>
+
+  <h3>단계 1 · 드래프터에게 주어지는 세 가지 자원</h3>
+  <p>
+    왜 별도 KV 없이 드래프트가 가능할까요? 대상 모델이 <strong>네이티브 스파스 어텐션</strong>(top-k 희소)이라서,
+    타깃이 이미 계산해둔 정보가 드래프터에 충분하기 때문입니다.
+  </p>
+
+  <figure class="fig">
+  <svg viewBox="0 0 780 250" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
+    <defs><marker id="ar5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b8f99"/></marker></defs>
+    <g font-size="12" text-anchor="middle">
+      <rect x="24" y="40" width="230" height="66" rx="10" fill="#eceefc" stroke="#4f46e5"/>
+      <text x="139" y="66" font-size="12" font-weight="800" fill="#3730a3">① 타깃 히든 스테이트</text>
+      <text x="139" y="88" font-size="10.5" fill="#4f46e5">본체가 방금 계산한 이해 상태 (EAGLE과 동일한 재료)</text>
+      <rect x="274" y="40" width="230" height="66" rx="10" fill="#fdf3e0" stroke="#d97706"/>
+      <text x="389" y="66" font-size="12" font-weight="800" fill="#92400e">② top-k 희소 어텐션 인덱스</text>
+      <text x="389" y="88" font-size="10.5" fill="#b45309">"이 토큰이 중요했다"는 정보가 이미 계산돼 있음 — 드래프터가 재계산 없이 재사용</text>
+      <rect x="524" y="40" width="232" height="66" rx="10" fill="#e6f4ee" stroke="#059669"/>
+      <text x="640" y="66" font-size="12" font-weight="800" fill="#065f46">③ 공유 KV 저장소</text>
+      <text x="640" y="88" font-size="10.5" fill="#047857">과거 전체의 K/V를 새로 만들지 않고 참조</text>
+      <rect x="264" y="140" width="252" height="52" rx="10" fill="#d97706"/>
+      <text x="390" y="162" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">드래프트 층 (약 0.85B · 5층)</text>
+      <text x="390" y="182" text-anchor="middle" font-size="10.5" fill="#fdf3e0">세 자원을 입력으로 토큰 여러 개 병렬 제안</text>
+      <g stroke="#8b8f99" fill="none" marker-end="url(#ar5)">
+        <path d="M139,106 L330,136"/><path d="M389,106 L390,136"/><path d="M640,106 L450,136"/>
+      </g>
+      <text x="390" y="222" text-anchor="middle" font-size="12" fill="#5d626c">제안 → 타깃이 표준 검증(무손실) · 드래프트 적중 후 마지막 128 토큰 재계산으로 슬라이딩 윈도우 복구</text>
+    </g>
+  </svg>
+  <figcaption><b>그림 4-2.</b> DFly2의 재료. 희소 모델의 부산물(희소 인덱스·공유 KV)을 드래프터가 그대로 빌려 쓰기 때문에, "드래프트 비용(c)"이 거의 상수로 유지됩니다.</figcaption>
+  </figure>
+
+  <div class="co warn">
+    <div class="co-title">⚠️ 제약 — 범용이 아니다</div>
+    <p>
+      전용 체크포인트(HY4·HY4 Flash)에만 동작하며, <strong>LoRA·마이크로배치·다른 KV 커넥터·이기종 어휘·적응형 검증은
+      미지원</strong>, 타깃·드래프트 텐서 병렬 크기 일치·문맥 병렬 1 등 병렬 제약이 있습니다. 대신 조건이 맞는 워크로드
+      (64K 문맥·높은 QPS)에서는 64K 컨텍스트 스루풋 <strong>+81%</strong>, 최대 <strong>4.2×</strong>가 보고됩니다
+      (vLLM 문서 자체는 워크로드별 측정을 권고). 이 "모델과 드래프터가 한 패키지로 배포되는" 흐름은
+      MTP 내장(6.2절)이 시작한 방향의 완성형입니다.
+    </p>
+  </div>
+</section>
+
+<!-- ================= 2026 현실 채용 지도 ================= -->
+<section class="step" id="choose">
+  <div class="kicker">REALITY CHECK</div>
+  <h2>2026년 현실 채용 지도 — 실제로 뭘 쓰나, 나머지는 뭐지?</h2>
+  <p>
+    논문은 수십 편이지만, <strong>운영 스택에서 실제 쓰이는 조합</strong>은 크게 세 층위로 정리됩니다.
+    "잡다한 방법들"은 잡다한 게 아니라 각자 하나의 틈새 상황에서만 최선인 전용 도구입니다.
+  </p>
+
+  <div class="tbl-wrap"><table>
+    <thead><tr><th>층위</th><th>방법</th><th>이럴 때 씀</th><th>2026년 상태</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="4"><strong>범용 주력</strong></td><td><strong>MTP</strong> (내장)</td><td>모델에 MTP가 내장돼 있다면(DeepSeek V3/R1, Qwen3-Next/3.5, Gemma 4) — 설정 몇 줄로 무료 가속</td><td>신모델의 기본값, 수용률 85~90%</td></tr>
+      <tr><td><strong>EAGLE-3</strong></td><td><strong>MTP가 없는 모델</strong>(Llama·gpt-oss·Gemma 등)의 1순위 — 사전학습 드래프터 공개, 대규모 배치 생존력 최강</td><td>현역 기본 추천 (vLLM 공식 권고)</td></tr>
+      <tr><td><strong>DFlash2</strong></td><td>최고 수용 길이(5.97) + 드래프트 forward 1회 — Qwen·Muse 계열 드래프터 공개</td><td>급부상 중 (다운로드 350만+)</td></tr>
+      <tr><td><strong>DSpark / DFly2</strong></td><td>DSpark = 적응형 검증 포함 프로덕션 최적화 / DFly2 = 스파스 체크포인트 전용</td><td>가장 최신, 생태계 성장 중</td></tr>
+      <tr><td rowspan="4"><strong>틈새 전용</strong></td><td>PLD / ngram</td><td>학습·모델·메모리 <strong>0</strong>으로 즉시 켜기 — 요약·RAG·멀티턴(입력-출력 겹침)</td><td>현역 (피크 트래픽에 부담 0)</td></tr>
+      <tr><td>Suffix Decoding / REST</td><td><strong>에이전트·SQL·코드</strong> — 과거 응답의 반복 구조 활용 (Suffix 5.3×)</td><td>현역 (Snowflake 운영)</td></tr>
+      <tr><td>LayerSkip / Kangaroo / Draft&amp;Verify</td><td>드래프터 <strong>메모리가 부담일 때</strong> — 온디바이스·CPU·소형 GPU(자기 층으로 드래프트)</td><td>특수 환경용</td></tr>
+      <tr><td>SpecExec</td><td>70B 모델을 <strong>소비자 GPU + RAM 오프로딩</strong>으로 돌리는 극한 상황 (18.7×)</td><td>특수 환경용</td></tr>
+      <tr><td rowspan="3"><strong>연구 계보 · 퇴출</strong></td><td>Medusa</td><td>멀티 헤드·트리 검증의 시초 — T=0에서는 여전히 동작</td><td>기본 스택 퇴출(TensorRT-LLM 잔존), 학계 베이스라인</td></tr>
+      <tr><td>Lookahead · BiLD</td><td>야코비 수학·유손실 제어 등 개념의 원천</td><td>기본 스택 퇴출, 이론 학습용</td></tr>
+      <tr><td>P-EAGLE</td><td>EAGLE-3 병렬화 시도</td><td><strong>폐기 예정</strong> (speculators 0.11 학습 제거)</td></tr>
+    </tbody>
+  </table></div>
+  <p class="tbl-note">한 문장 정리: <b>범용 주력(MTP·EAGLE-3·DFlash2·DSpark·DFly2) + 틈새 전용 도구(ngram·suffix·자기 드래프트·오프로딩) + 연구 계보(Medusa·BiLD·Lookahead)</b>. 운영 서비스는 보통 "MTP/EAGLE-3를 기본으로 + 겹침형 워크로드에 ngram/suffix 병기" 구성입니다(9장 의사결정 트리).</p>
+
+  <h3>30초 선택 가이드</h3>
+  <ol>
+    <li>모델 체크포인트에 <strong>MTP가 내장</strong>돼 있나? → <code>method:"mtp"</code> 켜고 τ 측정. 최근엔 여기서 DSpark/DFly2(해당 생태계)로 상향.</li>
+    <li><strong>스파스 네이티브 체크포인트</strong>인가? → DFly2(<code>method:"dfly"</code>).</li>
+    <li>MTP가 없는 일반 모델인가? → <strong>EAGLE-3</strong> 사전학습 드래프터, 또는 SpecForge/speculators로 <strong>DFlash2</strong> 학습.</li>
+    <li>출력이 입력·과거와 <strong>겹치나</strong>? → ngram/suffix를 먼저(비용 0), 부족하면 모델 기반 병기.</li>
+    <li>최악의 경우도 안전하게? → τ(수용 길이)를 항상 측정하고, 낮으면 γ 축소 또는 방법 전환(9.3절).</li>
+  </ol>
+
+  <h3>자주 묻는 질문</h3>
+  <div class="co deep">
+    <div class="co-title">🔬 Q. DSpark와 DFlash2 중 뭐가 더 좋나?</div>
+    <p>
+      목표가 다릅니다. DFlash2는 <em>드래프터 단품</em>의 수용 길이(5.97)와 경량성(보정 2M)에서 우위를 주장하고,
+      DSpark는 <em>검증 스케줄링까지 포함한 시스템</em> 수준(DeepSeek-V4 실서비스 +60~85%)에서 우위를 주장합니다.
+      후미 감쇠 해법도 다릅니다(conv+선택기 vs 순차 모듈). 같은 타깃·같은 워크로드에서 τ를 직접 비교하는 것이 유일한 답입니다.
+    </p>
+  </div>
+  <div class="co deep">
+    <div class="co-title">🔬 Q. MTP가 있는데 DFlash2를 또 학습해야 하나?</div>
+    <p>
+      Inco의 계측으로는 같은 모델에서 DFlash2(5.97)가 네이티브 MTP(4.54)보다 수용 길이가 높았습니다. 다만 학습 비용·운영
+      복잡도가 추가되므로, <strong>"MTP로 시작 → τ가 목표에 못 미치면 DFlash2/DSpark 검토"</strong>가 실용적 순서입니다.
+    </p>
+  </div>
+  <div class="co deep">
+    <div class="co-title">🔬 Q. 이 네 방법 모두 무손실인가?</div>
+    <p>
+      네 — 네 방법 모두 표준 거절 샘플링(3장)으로 검증하므로 출력 분포가 보존됩니다(vLLM 기준 "하드웨어 수치 한계 내").
+      유손실을 유발하는 것은 드래프터가 아니라 <em>검증 완화 옵션</em>(Medusa typical acceptance, vLLM <code>fly</code>)입니다.
+    </p>
+  </div>
+
+  <div class="foot">
+    <span>심화 별첨 · 본책 제6장 6.3절 보충 — v1.1 (2026-11-28)</span>
+    <a href="speculative-decoding-book.html">← 본책 «투기적 디코딩 완전 정복»으로 돌아가기</a>
+  </div>
+</section>
+
+<!-- 본문 끝 -->
+
+</main>
+<script>
+/* MTP 스텝 플레이어 */
+(function(){
+  var maxStage = 4, stage = 0;
+  var stages = [
+    { cls:"main", desc:"<b>[1/4] 본체 forward.</b> 문맥 '오늘 서울'을 넣어 다음 토큰 분포를 계산하고 <b style='color:#059669'>t+1 = '날씨는'</b>을 확정합니다. 이때 마지막 히든 h_t도 함께 기록 — MTP의 입력 재료입니다." },
+    { cls:"mod",  desc:"<b>[2/4] MTP 드래프트.</b> [히든 h_t ; '날씨는'의 임베딩]을 투영 M으로 합쳐 블록 1개에 통과 → <b style='color:#92400e'>t+2 = '맑고'</b> 분포를 제안합니다. 조건에 확정 토큰이 포함되어 있어 실제 생성 상황과 동일합니다." },
+    { cls:"ver",  desc:"<b>[3/4] 병렬 검증.</b> 타깃 본체가 '날씨는', '맑고' 두 위치의 정답 분포를 <b>forward 한 번</b>으로 동시에 계산해 판정합니다 — 가중치 읽기는 1회 그대로(1장 1.4절)." },
+    { cls:"verdict", desc:"<b>[4/4] 결과.</b> 두 토큰 모두 수용 → 사이클당 2토큰 확정. 새로 확정된 '맑고'의 히든으로 다음 사이클 시작. 이 사슬이 반복되며 실측 수용률 85~90%, 토큰/초 1.8×가 나옵니다." }
+  ];
+  var svg = document.getElementById("mtp-svg");
+  function render(){
+    document.querySelectorAll("#mtp-svg .stage").forEach(function(el){
+      var s = el.dataset.stage;
+      var on = false;
+      if (s === "1") on = stage >= 1;
+      if (s === "2") on = stage >= 2;
+      if (s === "3") on = stage >= 2 && stage !== 3 || stage >= 4;
+      if (s === "main") on = stage >= 1;
+      if (s === "mod")  on = stage >= 2;
+      if (s === "ver")  on = stage >= 3;
+      if (s === "verdict") on = stage === 4;
+      el.classList.toggle("dim", !on);
+    });
+    var t2 = document.getElementById("mt-t2t");
+    if (stage >= 2){ t2.textContent = "맑고"; t2.setAttribute("fill", stage>=3 ? "#37474f" : "#92400e");
+      document.getElementById("mt-t2").setAttribute("fill", stage>=3 ? "#e6f4ee" : "#fdf3e0"); }
+    else { t2.textContent = "……"; document.getElementById("mt-t2").setAttribute("fill", "#eef2f5"); }
+    var t3 = document.getElementById("mt-t3t");
+    if (stage >= 4){ t3.textContent = "바람"; document.getElementById("mt-t3").setAttribute("fill", "#eceefc"); }
+    else { t3.textContent = "……"; document.getElementById("mt-t3").setAttribute("fill", "#eef2f5"); }
+    var vt = document.getElementById("mt-vt"), vt2 = document.getElementById("mt-vt2");
+    if (stage === 4){ vt.setAttribute("visibility","visible"); vt2.setAttribute("visibility","visible");
+      vt.textContent = "✓ '날씨는'·'맑고' 모두 수용 → +2 토큰 확정 (보너스 없음: D=1이므로 드래프트 1토큰)"; }
+    else { vt.setAttribute("visibility","hidden"); vt2.setAttribute("visibility","hidden"); }
+    document.getElementById("mtp-desc").innerHTML = stage === 0
+      ? "<b>[0/4] 시작.</b> 문맥 '오늘 서울'까지 확정된 상태. ▶ 다음 단계를 누르세요."
+      : stages[stage-1].desc;
+  }
+  document.getElementById("mtp-next").addEventListener("click", function(){ if (stage < maxStage) { stage++; render(); } });
+  document.getElementById("mtp-prev").addEventListener("click", function(){ if (stage > 0) { stage--; render(); } });
+  document.getElementById("mtp-reset").addEventListener("click", function(){ stage = 0; render(); });
+  document.getElementById("mtp-auto").addEventListener("click", function(){
+    var iv = setInterval(function(){ if (stage >= maxStage) { clearInterval(iv); return; } stage++; render(); }, 900);
+  });
+  render();
+})();
+</script>
+<script>
+/* 데모 ② — DFlash2 경로 선택기 */
+(function(){
+  "use strict";
+  var slots = [
+    { label:"슬롯 1", cands:[ {t:"됩",u:0.45}, {t:"하면",u:0.25}, {t:"될",u:0.15} ] },
+    { label:"슬롯 2", cands:[ {t:"다",u:0.50}, {t:"니",u:0.32}, {t:"겨",u:0.10} ] },
+    { label:"슬롯 3", cands:[ {t:"합니다",u:0.36}, {t:"다",u:0.34}, {t:"금",u:0.12} ] }
+  ];
+  /* pair[(전토큰, 후보)] = 궁합 점수 */
+  var pair = {
+    "됩|다":0.10, "됩|니":0.95, "됩|겨":0.15,
+    "하면|다":0.85, "하면|니":0.10, "하면|겨":0.20,
+    "될|다":0.70, "될|니":0.10, "될|겨":0.10,
+    "다|합니다":0.90, "다|다":0.05, "다|금":0.10,
+    "니|다":0.95, "니|합니다":0.05, "니|금":0.10,
+    "겨|금":0.90, "겨|다":0.10, "겨|합니다":0.05
+  };
+  var mode = "off"; /* off = unary만, on = 궁합 반영 */
+  var wrap = document.getElementById("sel-slots");
+  var readout = document.getElementById("sel-readout");
+
+  function build(){
+    wrap.innerHTML = "";
+    slots.forEach(function(slot, si){
+      var col = document.createElement("div");
+      col.style.cssText = "flex:1;min-width:190px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px";
+      var h = document.createElement("div");
+      h.style.cssText = "font-family:var(--sans);font-size:12px;font-weight:700;color:var(--soft);margin-bottom:8px";
+      h.textContent = slot.label + (si === 0 ? " (앵커 '견인' 다음)" : "");
+      col.appendChild(h);
+      slot.cands.forEach(function(c, ci){
+        var chip = document.createElement("div");
+        chip.className = "chip";
+        chip.id = "chip-" + si + "-" + ci;
+        chip.style.cssText = "display:flex;justify-content:space-between;align-items:center;font-family:var(--sans);font-size:14px;border:1.5px solid var(--line);border-radius:9px;padding:7px 12px;margin:6px 0;transition:all .2s";
+        chip.innerHTML = "<span style='font-weight:800'>" + c.t + "</span><span style='color:var(--faint);font-size:12px'>unary " + c.u.toFixed(2) + "</span>";
+        col.appendChild(chip);
+      });
+      wrap.appendChild(col);
+    });
+  }
+  function compute(){
+    var path = [], steps = [], score;
+    /* slot 1 */
+    var s0 = slots[0].cands.reduce(function(a,b){ return b.u > a.u ? b : a; });
+    path.push(s0.t);
+    steps.push({ slot:1, pick:s0.t, detail:"unary 최고 " + s0.u.toFixed(2) });
+    var prev = s0.t;
+    for (var i = 1; i < slots.length; i++){
+      var best = null;
+      slots[i].cands.forEach(function(c){
+        var p = mode === "on" ? (pair[prev + "|" + c.t] || 0) : 0;
+        var s = c.u + p;
+        if (!best || s > best.s) best = { t:c.t, s:s, u:c.u, p:p };
+      });
+      path.push(best.t);
+      steps.push({ slot:i+1, pick:best.t, detail: mode === "on"
+        ? "unary " + best.u.toFixed(2) + " + 궁합(" + prev + "→" + best.t + ") " + best.p.toFixed(2) + " = " + best.s.toFixed(2)
+        : "unary 최고 " + best.u.toFixed(2) + " (궁합 무시)" });
+      prev = best.t;
+    }
+    return { path:path, steps:steps };
+  }
+  function render(){
+    var r = compute();
+    slots.forEach(function(slot, si){
+      slot.cands.forEach(function(c, ci){
+        var chip = document.getElementById("chip-" + si + "-" + ci);
+        var picked = r.path[si] === c.t;
+        chip.style.background = picked ? (mode === "on" ? "#eceefc" : "#fdf3e0") : "#fff";
+        chip.style.borderColor = picked ? (mode === "on" ? "#4f46e5" : "#d97706") : "var(--line)";
+        chip.style.boxShadow = picked ? "0 0 0 2px " + (mode === "on" ? "#c9cdf2" : "#f0d9b0") : "none";
+      });
+    });
+    var sentence = "견인" + r.path.join("");
+    var ok = sentence === "견인됩니다";
+    readout.innerHTML =
+      "<div class='kpi'><div class='v' style='color:" + (ok ? "#059669" : "#dc2626") + "'>" + (ok ? "✓ 수용" : "✗ 거절") + "</div><div class='l'>조합 결과</div></div>" +
+      "<div class='kpi'><div class='v' style='font-size:16px'>" + sentence + "</div><div class='l'>완성된 문장</div></div>" +
+      "<div class='kpi'><div class='v' style='font-size:16px'>" + (mode === "on" ? "DFlash2" : "DFlash") + "</div><div class='l'>선택기</div></div>" +
+      "<div style='font-family:var(--sans);font-size:13px;line-height:1.9;flex:1;min-width:260px'>" +
+      r.steps.map(function(st){ return "• 슬롯 " + st.slot + ": <b>" + st.pick + "</b> — " + st.detail; }).join("<br>") +
+      (ok ? "<br><b style='color:#059669'>→ 문장이 자연스럽게 이어져 타깃 검증을 통과합니다.</b>"
+          : "<br><b style='color:#dc2626'>→ 어미가 어긋나 타깃 검증에서 잘립니다. 결국 슬롯 3만 되살리고 드래프트 2개 손해.</b>") + "</div>";
+  }
+  document.getElementById("sel-mode-off").addEventListener("click", function(){ mode = "off"; render(); });
+  document.getElementById("sel-mode-on").addEventListener("click", function(){ mode = "on"; render(); });
+  build(); render();
+
+  /* 상단 칩 활성화 */
+  var chips = Array.prototype.slice.call(document.querySelectorAll(".topbar a.chip"));
+  var secs = chips.map(function(a){ return document.querySelector(a.getAttribute("href")); });
+  window.addEventListener("scroll", function(){
+    var best = 0;
+    secs.forEach(function(s, i){ if (s && s.getBoundingClientRect().top <= 140) best = i; });
+    chips.forEach(function(a, i){ a.classList.toggle("active", i === best); });
+  }, { passive:true });
+})();
+</script>
+</body>
+</html>
