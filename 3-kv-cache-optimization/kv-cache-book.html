@@ -255,8 +255,8 @@ canvas{display:block;max-width:100%}
     <strong>절약의 다섯 계층을 한 권으로.</strong>
   </p>
   <div class="cover-meta">
-    버전 1.0 · 2026년 11월 · 단일 HTML 파일 (그림 5, 인터랙티브 3종, 참고문헌 32)<br>
-    시리즈 3권 — 1권 «투기적 디코딩 완전 정복»·2권 «트랜스포머 A-Z»와 이어집니다
+    버전 1.0 · 2026년 11월 · 단일 HTML 파일 (그림 5, 인터랙티브 3종, 참고문헌 33)<br>
+    시리즈 3권 — <a href="../1-speculative-decoding/speculative-decoding-book.html">1권 «투기적 디코딩 완전 정복»</a> · <a href="../2-transformer-a-z/transformer-a2z.html">2권 «트랜스포머 A-Z»</a>와 이어지고, 가중치 양자화는 <a href="../4-quantization/quantization-book.html">4권 «양자화 완전 정복»</a>에서
   </div>
   <div class="cover-toc">
     <h4>CONTENTS</h4>
@@ -283,7 +283,8 @@ canvas{display:block;max-width:100%}
     <div class="kicker">제0장 · INTRODUCTION</div>
     <h1 class="ch-title">이 책의 지도 — 절약의 다섯 계층</h1>
     <p class="ch-lead">
-      시리즈 1권에서 "토큰 하나당 수백 KB의 KV 캐시가 쌓인다"를 봤고, 2권에서 어텐션 구조가
+      시리즈 1권(<a class="cite" href="#ref-16">[16]</a>)에서 "토큰 하나당 수백 KB의 KV 캐시가 쌓인다"를 봤고,
+      2권(<a class="cite" href="#ref-17">[17]</a>)에서 어텐션 구조가
       어떻게 진화했는지 봤습니다. 이 책은 그 사이에 있는 <strong>추론 최적화의 진짜 전장 —
       KV 캐시를 어떻게 관리·절약·재사용하나</strong>를 다섯 계층으로 정리합니다.
     </p>
@@ -412,7 +413,8 @@ canvas{display:block;max-width:100%}
     어텐션에서 각 토큰의 K·V는 <strong>미래의 모든 토큰이 참조해야 하는 값</strong>입니다. 디코드 중 새 토큰이
     생성될 때마다 과거 토큰들의 K·V를 <em>다시 계산</em>하면 프리필을 매 스텝 반복하는 꼴이 되므로, 한 번 계산한
     K·V를 <strong>캐시에 저장</strong>해 재사용합니다 — 이것이 KV 캐시입니다. 저장되는 것은 층마다·헤드마다의
-    K와 V 두 세트입니다.
+    K와 V 두 세트입니다. 흥미롭게도 FFN 층 자체도 "키-값 메모리"로 해석되는 관점(<a class="cite" href="#ref-15">[15]</a>)이
+    있지만, 런타임에 <em>캐시되는</em> 것은 어텐션의 K·V뿐입니다.
   </p>
   <div class="formula">
     KV(bytes/토큰) = 2 × L × H<sub>kv</sub> × d<sub>head</sub> × B
@@ -430,7 +432,7 @@ canvas{display:block;max-width:100%}
   <p>
     이때 캐시되는 양은 <strong>Q에는 전혀 비례하지 않는다</strong>는 점을 기억하세요(1권 시리즈, 2권 4장).
     Q는 계산에만 쓰이고 버려집니다 — 그래서 Q 헤드를 32개로 유지하면서 K·V 헤드만 8개로 줄이는 GQA가
-    성립하는 것입니다. 이 축을 극단까지 밀어붙인 것이 MLA(2장)입니다. 참고로 vLLM 논문은 당신 시스템 기준 <strong>"토큰당 KV 800KB"</strong>(OPT-13B 실측)를 예시로 들며, 요청 전체가 1.6GB에 달할 수 있다고 지적합니다 <a class="cite" href="#app-b">[1]</a> — 모델이 커질수록 이 수치가 커지는 추세입니다.
+    성립하는 것입니다. 이 축을 극단까지 밀어붙인 것이 MLA(2장)입니다. 참고로 vLLM 논문은 당신 시스템 기준 <strong>"토큰당 KV 800KB"</strong>(OPT-13B 실측)를 예시로 들며, 요청 전체가 1.6GB에 달할 수 있다고 지적합니다 <a class="cite" href="#ref-1">[1]</a> — 모델이 커질수록 이 수치가 커지는 추세입니다.
   </p>
 
   <h2><span class="secno">1.3</span>크기 시나리오 — 숫자로 체감하기</h2>
@@ -474,7 +476,7 @@ canvas{display:block;max-width:100%}
     <li><strong>생성(프리필):</strong> 프롬프트 전 토큰의 K·V를 한 번에 계산해 캐시에 대량 기록 — 이때 메모리 요구량이 순간 최대가 됩니다.</li>
     <li><strong>생성(디코드):</strong> 매 스텝 새 토큰 1개분의 K·V를 추가 기록 — 캐시가 한 토큰씩 계속 자랍니다.</li>
     <li><strong>사용(어텐션):</strong> 매 스텝 전체 캐시를 읽어 새 토큰의 표현을 계산 — 1.4절의 ITL 비용.</li>
-    <li><strong>폐기:</strong> ① 요청 완료 시 전량 해제, ② <strong>선점(preemption)</strong> — 메모리 부족 시 진행 중 요청을 쫓아냄(vLLM은 쫓겨난 요청을 <em>재계산</em>하거나 CPU로 스왑), ③ 투기적 디코딩(시리즈 1권)의 거절 토큰 롤백, ④ 하이브리드 SSM(8장)의 순환 상태 복원.</li>
+    <li><strong>폐기:</strong> ① 요청 완료 시 전량 해제, ② <strong>선점(preemption)</strong> — 메모리 부족 시 진행 중 요청을 쫓아냄(vLLM은 쫓겨난 요청을 <em>재계산</em>하거나 CPU로 스왑), ③ 투기적 디코딩(시리즈 1권 <a class="cite" href="#ref-16">[16]</a>)의 거절 토큰 롤백, ④ 하이브리드 SSM(8장)의 순환 상태 복원.</li>
   </ul>
   <div class="co intuition">
     <div class="co-title">💡 직관 — KV 캐시는 "임차 보증금 + 관리비"</div>
@@ -545,7 +547,7 @@ canvas{display:block;max-width:100%}
     <div class="kicker">제2장 · STRUCTURE — 계층①</div>
     <h1 class="ch-title">어텐션 구조로 줄이기 — GQA·MLA</h1>
     <p class="ch-lead">
-      절약의 첫 계층은 <strong>"애초에 저장할 게 적은 구조"</strong>입니다. 시리즈 2권 4장에서 진화 서사로
+      절약의 첫 계층은 <strong>"애초에 저장할 게 적은 구조"</strong>입니다. 시리즈 2권 4장(<a class="cite" href="#ref-17">[17]</a>)에서 진화 서사로
       봤던 MQA→GQA→MLA를, 이번에는 <strong>KV 경제학 관점</strong> — "얼마나 절약되고, 무엇이 희생되나" — 로
       다시 들여다봅니다. 오늘날 두 갈래 표준은 <em>GQA(헤드 공유)</em>와 <em>MLA(압축)</em>입니다.
     </p>
@@ -553,7 +555,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">2.1</span>GQA — 헤드를 공유하라 (Llama 2 70B, 2023)</h2>
   <p>
-    KV 캐시에 저장되는 양은 <strong>K·V 헤드 수에 비례</strong>하고 Q는 버려집니다(1장 1.2절).
+    KV 캐시에 저장되는 양은 <a class="cite" href="#ref-21">[21]</a> <strong>K·V 헤드 수에 비례</strong>하고 Q는 버려집니다(1장 1.2절).
     그렇다면 Q 헤드 32개가 모두 <em>자기만의</em> K·V를 가져야 할 이유가 있을까요? MQA는 "하나만"(품질 저하),
     MHA는 "전부"(낭비)였고, <strong>GQA는 그룹별 공유</strong>로 절충했습니다 — Q 헤드들을 묶어 그룹당 하나의
     K·V를 공유합니다.
@@ -578,7 +580,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">2.2</span>MLA — 저장 자체를 압축하다 (DeepSeek-V2, 2024)</h2>
   <p>
-    GQA는 "헤드를 줄이는" 절약이지만, DeepSeek-V2의 <strong>MLA(Multi-head Latent Attention)</strong>는
+    GQA는 "헤드를 줄이는" 절약이지만, DeepSeek-V2(2024 <a class="cite" href="#ref-4">[4]</a>)의 <strong>MLA(Multi-head Latent Attention)</strong>는
     <strong>K·V를 저차원 잠재 벡터로 압축해 그것만 캐시</strong>합니다. 어텐션 계산 시 캐시된 잠재 벡터에서
     K·V를 복원(up-projection)하기 때문에 <em>헤드 구조는 유지하면서 캐시만 작아집니다</em> — 절약률을
     설계 변수로 정할 수 있습니다.
@@ -668,7 +670,7 @@ canvas{display:block;max-width:100%}
   <h2><span class="secno">3.1</span>문제 — 연속 할당이 만드는 세 가지 낭비</h2>
   <p>
     PagedAttention 이전의 서빙 시스템은 각 요청의 KV 캐시를 <strong>"최대 컨텍스트 길이만큼 연속된
-    메모리"</strong>로 미리 확보했습니다. vLLM 논문(Kwon et al., SOSP 2023)<a class="cite" href="#app-b">[1]</a>의 프로파일링에
+    메모리"</strong>로 미리 확보했습니다. vLLM 논문(Kwon et al., SOSP 2023)<a class="cite" href="#ref-1">[1]</a>의 프로파일링에
     따르면 기존 시스템의 KV 캐시 메모리 중 <strong>실제 토큰 상태 저장에 쓰이는 비율은 20.4~38.2%</strong>였습니다 — 나머지 60~80%는 세 가지 낭비입니다.
   </p>
   <ul>
@@ -770,7 +772,7 @@ canvas{display:block;max-width:100%}
   <div class="co deep">
     <div class="co-title">🔬 continuous batching과의 관계 — 페이징이 없으면 재스케줄링도 막힌다</div>
     <p>
-      Orca(2022)가 제안한 <strong>iteration-level scheduling</strong>은 배치에서 완료된 요청을 즉시 빼고 새 요청을
+      Orca(2022 <a class="cite" href="#ref-2">[2]</a>)가 제안한 <strong>iteration-level scheduling</strong>은 배치에서 완료된 요청을 즉시 빼고 새 요청을
       즉시 넣는 기술입니다. 하지만 KV가 연속 할당되어 있으면 "새 요청 넣기"가 메모리 단편화에 막힙니다.
       <strong>페이징 덕분에 배치 구성이 매 스텝 자유로워지고</strong>, 두 기술이 결합해야 현대 서빙의
       높은 수율이 완성됩니다 — "관리 계층"끼리도 서로 맞물려 있습니다.
@@ -837,7 +839,7 @@ canvas{display:block;max-width:100%}
   <h2><span class="secno">4.2</span>구현 — 어떻게 "같은 접두어"를 찾나</h2>
   <ul>
     <li><strong>vLLM (automatic prefix caching):</strong> 블록 단위 <strong>해시</strong>로 접두어 일치를 판별 — 3장의 페이징과 결합해 공유 블록을 copy-on-write로 재사용. 켜기만 하면 자동 적용됩니다.</li>
-    <li><strong>SGLang (RadixAttention)</strong><a class="cite" href="#app-b">[3]</a>: 접두어를 <strong>radix 트리</strong>로 관리 — 가지가 갈라지는 지점까지 트리에 남아 있어, 접두어가 부분적으로만 겹쳐도 가장 긴 공통 접두어까지 히트. 캐시 히트율 50~99% 구간에서 cache-aware 스케줄링이 최적의 96%를 달성했고, 운영 배포(Chatbot Arena)에서 <strong>52~74% 히트율</strong>, 히트 시 첫 토큰 지연 평균 <strong>1.7× 감소</strong>, 전체 스루풋 최대 <strong>6.4×</strong>를 보고했습니다. 캐시 조회 오버헤드는 무히트 시에도 0.3% 미만.</li>
+    <li><strong>SGLang (RadixAttention)</strong><a class="cite" href="#ref-3">[3]</a>: 접두어를 <strong>radix 트리</strong>로 관리 — 가지가 갈라지는 지점까지 트리에 남아 있어, 접두어가 부분적으로만 겹쳐도 가장 긴 공통 접두어까지 히트. 캐시 히트율 50~99% 구간에서 cache-aware 스케줄링이 최적의 96%를 달성했고, 운영 배포(Chatbot Arena)에서 <strong>52~74% 히트율</strong>, 히트 시 첫 토큰 지연 평균 <strong>1.7× 감소</strong>, 전체 스루풋 최대 <strong>6.4×</strong>를 보고했습니다. 캐시 조회 오버헤드는 무히트 시에도 0.3% 미만.</li>
     <li><strong>계층 캐시 (LMCache 등):</strong> GPU 메모리가 넘치는 KV를 <strong>CPU RAM·디스크로 계층 저장</strong>해 재사용 범위를 시간·공간적으로 확장(7장).</li>
   </ul>
 
@@ -868,7 +870,7 @@ canvas{display:block;max-width:100%}
   <h2><span class="secno">4.3</span>API 사이드의 prompt caching — 비용 체계</h2>
   <p>
     자체 서빙이 아니라 <strong>API를 쓰더라도</strong> 이 경제는 동일하게 적용됩니다. 제공사별 체계가
-    조금씩 다르므로 공식 문서 기준으로 확인하는 습관이 필요합니다:
+    조금씩 다르므로 공식 문서(<a class="cite" href="#ref-20">[20]</a>) 기준으로 확인하는 습관이 필요합니다:
   </p>
   <ul>
     <li><strong>OpenAI:</strong> 캐싱이 <em>자동</em>으로 적용됩니다(1,024토큰 이상부터) — 2024-10 발표 당시 히트 입력은 50% 할인이었으나 <strong>현행 문서 기준 대부분 모델은 0.1×</strong>(최대 95% 할인)로 내려왔습니다. 새 모델 계열은 <strong>캐시 쓰기 요금</strong>(30분 TTL 1.25× / 1시간 TTL 2.5×)이 신설되어 "캐시 유지 비용"이 생겼습니다. 히트는 <strong>렌더링된 전체 프리픽스 정확 일치</strong>가 조건이며 <code>prompt_cache_key</code>로 같은 캐시 쪽으로 라우팅을 유도할 수 있습니다.</li>
@@ -907,7 +909,8 @@ canvas{display:block;max-width:100%}
     <p class="ch-lead">
       구조·관리·재사용으로 공간을 확보한 뒤, 마지막 레버는 <strong>"같은 정보를 더 작게 저장"</strong>입니다.
       KV의 정밀도를 bf16(2바이트)에서 FP8(1바이트)로 낮추면 <strong>용량과 대역폭이 모두 절반</strong>이 됩니다 —
-      가중치 양자화보다 유리한 이유와, 반드시 알아야 할 실패 사례까지 정리합니다.
+      가중치 양자화보다 유리한 이유와, 반드시 알아야 할 실패 사례까지 정리합니다. 대상이 다른
+      <strong>가중치 양자화</strong>는 시리즈 4권 «<a href="../4-quantization/quantization-book.html">양자화 완전 정복</a>»이 담당합니다.
     </p>
   </div>
 
@@ -932,7 +935,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">5.2</span>KIVI — 비대칭 양자화의 교과서 (아웃라이어가 있는 축)</h2>
   <p>
-    KV 양자화의 난점은 <strong>아웃라이어의 위치</strong>입니다. KIVI(Liu et al. 2024, ICML <a class="cite" href="#app-b">[6]</a>)가
+    KV 양자화의 난점은 <strong>아웃라이어의 위치</strong>입니다. KIVI(Liu et al. 2024, ICML <a class="cite" href="#ref-6">[6]</a>)가
     이를 정확히 해결합니다 — <strong>키의 아웃라이어는 채널(차원) 축</strong>에, <strong>값의 아웃라이어는 토큰 축</strong>에
     몰리는 경향을 실험으로 확인하고, <strong>키는 채널별·값은 토큰별</strong>로 그룹을 나눠 양자화합니다.
     근거 수치: 키를 per-token으로 양자화하면 어텐션 점수 오차가 per-channel 대비 <strong>약 5×</strong>,
@@ -942,13 +945,13 @@ canvas{display:block;max-width:100%}
     <li><strong>설계 상수:</strong> 그룹 크기 32(128로 늘리면 GSM8K 열화) · <strong>최근 128토큰은 FP16 잔여 윈도우</strong> 유지(정밀도 민감 구간 보호).</li>
     <li><strong>효과:</strong> 피크 메모리(가중치 포함) <strong>2.6×</strong> 절감 — 배치 크기 최대 4× 확대, 실 워크로드 스루풋 2.35~3.47×.</li>
     <li><strong>품질:</strong> Llama-2-7B 2비트 vs FP16이 거의 동등(CoQA·TruthfulQA·GSM8K). 단, Falcon-7B(<em>MQA</em>)는 2비트에서 품질 하락 → 4비트 필요 — <strong>이미 압축된 어텐션 구조에는 축 재배치가 안 맞는</strong> 사례.</li>
-    <li><strong>캘리브레이션 불필요(tuning-free)</strong>가 차별점 — KV는 런타임에 생성되므로 가중치 양자화(GPTQ류)와 방식이 다릅니다. 반대로 캘리브레이션 기반 KVQuant(<a class="cite" href="#app-b">[25]</a>)는 <strong>pre-RoPE 양자화</strong>(RoPE 적용 전 키 양자화)로 3비트 열화 0.1 미만, Llama 7B 1M 컨텍스트를 A100 80GB 단일 장치에서 처리합니다.</li>
+    <li><strong>캘리브레이션 불필요(tuning-free)</strong>가 차별점 — KV는 런타임에 생성되므로 가중치 양자화(GPTQ류)와 방식이 다릅니다. 반대로 캘리브레이션 기반 KVQuant(<a class="cite" href="#ref-25">[25]</a>)는 <strong>pre-RoPE 양자화</strong>(RoPE 적용 전 키 양자화)로 3비트 열화 0.1 미만, Llama 7B 1M 컨텍스트를 A100 80GB 단일 장치에서 처리합니다.</li>
   </ul>
 
   <h2><span class="secno">5.3</span>FP8 실전 — 표준 선택이지만 "무조건 안전"은 아니다</h2>
   <p>
     FP8(e4m3 정밀도 우선 / e5m2 범위 우선)은 vLLM·TensorRT-LLM·SGLang 모두 지원하는 표준 단계입니다.
-    vLLM 공식 블로그의 실증(<a class="cite" href="#app-b">[31]</a>)이 좋은 지침서입니다:
+    vLLM 공식 블로그의 실증(<a class="cite" href="#ref-31">[31]</a>)이 좋은 지침서입니다:
   </p>
   <ul>
     <li><strong>✓ 일반적으로 안전:</strong> 추론형 모델 Qwen3-30B-A3B-Thinking은 최대 1~2점 하락(GPQA 회복률 97%가 최저), 장컨텍스트 검색 Llama-3.3-70B MRCR 97~98% 회복.</li>
@@ -959,14 +962,14 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">5.4</span>FP4 — 모델 설계와 결합된 프론티어 단계</h2>
   <ul>
-    <li><strong>DeepSeek-V4.1-Flash</strong><a class="cite" href="#app-b">[5]</a>: CSA2(크로스레이어 KV 재사용)와 <strong>FP4 KV 캐시</strong>를 결합 — HBM 상주 글로벌 KV를 <strong>890B/토큰</strong>(V4-Flash의 1/4), 영속 캐시는 ~1/8까지 축소. FlashMLA 구현 기준 FP4 형식은 토큰·레이어당 288바이트(e2m1 256B + 스케일 32B)<a class="cite" href="#app-b">[30]</a>.</li>
-    <li><strong>NVIDIA NVFP4 KV</strong><a class="cite" href="#app-b">[32]</a>: 블록 스케일링 구조의 4비트 — MXFP4 대비 MMLU +5%, <strong>FP8 대비 ~50% 추가 절감(BF16 대비 ~4×)</strong>, Qwen3-Coder-480B에서 1% 미만 열화, 캐시 히트율 +20%, 프리필 TTFT 최대 3×. Blackwell 대상.</li>
-    <li><strong>TransMLA</strong><a class="cite" href="#app-b">[29]</a>: 기존 GQA 체크포인트를 MLA로 변환 — KV 93% 압축·8K 컨텍스트에서 10.6× 속도. "MLA는 DeepSeek 전용"이 아닌 이유 — 구조 전환 도구도 존재합니다.</li>
+    <li><strong>DeepSeek-V4.1-Flash</strong><a class="cite" href="#ref-5">[5]</a>: CSA2(크로스레이어 KV 재사용)와 <strong>FP4 KV 캐시</strong>를 결합 — HBM 상주 글로벌 KV를 <strong>890B/토큰</strong>(V4-Flash의 1/4), 영속 캐시는 ~1/8까지 축소. FlashMLA 구현 기준 FP4 형식은 토큰·레이어당 288바이트(e2m1 256B + 스케일 32B)<a class="cite" href="#ref-30">[30]</a>.</li>
+    <li><strong>NVIDIA NVFP4 KV</strong><a class="cite" href="#ref-32">[32]</a>: 블록 스케일링 구조의 4비트 — MXFP4 대비 MMLU +5%, <strong>FP8 대비 ~50% 추가 절감(BF16 대비 ~4×)</strong>, Qwen3-Coder-480B에서 1% 미만 열화, 캐시 히트율 +20%, 프리필 TTFT 최대 3×. Blackwell 대상.</li>
+    <li><strong>TransMLA</strong><a class="cite" href="#ref-29">[29]</a>: 기존 GQA 체크포인트를 MLA로 변환 — KV 93% 압축·8K 컨텍스트에서 10.6× 속도. "MLA는 DeepSeek 전용"이 아닌 이유 — 구조 전환 도구도 존재합니다.</li>
   </ul>
   <div class="co warn">
     <div class="co-title">⚠️ 투기적 디코딩과의 상호작용 — 의외의 결론</div>
     <p>
-      KV 양자화는 <strong>수용률에 크게 해롭지 않을 수 있습니다</strong>. QuantSpec(<a class="cite" href="#app-b">[27]</a>)의 연구:
+      KV 양자화는 <strong>수용률에 크게 해롭지 않을 수 있습니다</strong>. QuantSpec(<a class="cite" href="#ref-27">[27]</a>)의 연구:
       드래프트 단계에서 KV의 상위 4비트만 로드하고 검증에서 전체를 쓰는 방식으로 <strong>수용률 89~94%(&gt;90%)</strong>를
       유지하며 128K 컨텍스트에서 <strong>2.49×</strong> 가속 — 이유는 <em>양자화는 토큰을 버리지 않기 때문</em>
       (드래프트-타깃 분포 정렬이 유지됨). 반면 <strong>희소-KV 드래프트는 요약류 워크로드에서 수용률이 급락</strong>합니다 —
@@ -1003,11 +1006,11 @@ canvas{display:block;max-width:100%}
   <h2><span class="secno">6.1</span>출발점 — attention sink의 발견 (StreamingLLM)</h2>
   <p>
     윈도우 밖의 토큰을 버리면 품질이 무너진다는 것이 오랜 미스터리였는데, StreamingLLM(Xiao et al. 2023
-    <a class="cite" href="#app-b">[7]</a>)이 원인을 밝혔습니다 — <strong>어텐션 점수가 의미와 무관하게 첫 몇 개
+    <a class="cite" href="#ref-7">[7]</a>)이 원인을 밝혔습니다 — <strong>어텐션 점수가 의미와 무관하게 첫 몇 개
     토큰에 집중되는 attention sink</strong> 현상. 소프트맥스가 확률 질량 1을 강제하니 "항상 보이는 초기 토큰"이
     질량을 받도록 훈련되는 것입니다. 첫 4토큰을 개행 문자로 교체해도 퍼플렉시티가 복원되는 실험이
     <strong>"의미가 아니라 절대 위치가 본질"</strong>임을 증명했습니다(수치적 실체는 극소수 차원의 최대 10만 배 활성 —
-    Massive Activations 연구 <a class="cite" href="#app-b">[26]</a>). 해법은 간단합니다 —
+    Massive Activations 연구 <a class="cite" href="#ref-26">[26]</a>). 해법은 간단합니다 —
     <strong>sink 4토큰 + 최근 윈도우</strong>만 유지하면 최대 400만 토큰 스트리밍이 가능하고
     디코드가 최대 <strong>22.2×</strong> 빨라집니다.
   </p>
@@ -1024,12 +1027,12 @@ canvas{display:block;max-width:100%}
   <div class="tbl-wrap"><table>
     <thead><tr><th>방법</th><th>남길 토큰 결정 기준</th><th>장점</th><th>약점</th></tr></thead>
     <tbody>
-      <tr><td><strong>StreamingLLM</strong> <a class="cite" href="#app-b">[7]</a></td><td>초기 sink 토큰 + 최근 윈도우</td><td>구조 단순 · 무한 스트리밍</td><td>윈도우 밖 과거 정보는 복원 불가</td></tr>
-      <tr><td><strong>H2O</strong> <a class="cite" href="#app-b">[8]</a></td><td>누적 어텐션 점수(heavy hitter) + 최근 윈도우</td><td>동적 중요도 추적 · 그리디가 최적의 (1−1/e) 보장</td><td>누적 점수가 미래 중요도를 보장하지 않음</td></tr>
-      <tr><td><strong>SnapKV</strong> <a class="cite" href="#app-b">[9]</a></td><td>관찰 윈도우(프롬프트 끝부분)의 "투표" + 1D max-pooling 클러스터링</td><td><strong>프리필 시 1회 압축 후 고정</strong> — 생성 중 캐시 불증가</td><td>프롬프트 성격 의존</td></tr>
-      <tr><td><strong>Quest</strong> <a class="cite" href="#app-b">[10]</a></td><td>쿼리마다 중요 페이지를 <em>조회</em>(min/max 메타데이터 상한 기준)</td><td>동적 선택 — <strong>정확한(exact) 희소 어텐션</strong></td><td>메타데이터 관리 비용</td></tr>
-      <tr><td><strong>PyramidKV</strong> <a class="cite" href="#app-b">[28]</a></td><td>하위 층은 넓게, 상위 층은 좁게 — 층별 예산 차등</td><td>극단 예산에서도 견딤</td><td>구현 복잡도</td></tr>
-      <tr><td><strong>NSA/네이티브</strong> <a class="cite" href="#app-b">[11]</a></td><td>사전학습부터 희소 구조로 훈련</td><td>훈련-추론 일치 · 하드웨어 효율</td><td>모델 재훈련 필요</td></tr>
+      <tr><td><strong>StreamingLLM</strong> <a class="cite" href="#ref-7">[7]</a></td><td>초기 sink 토큰 + 최근 윈도우</td><td>구조 단순 · 무한 스트리밍</td><td>윈도우 밖 과거 정보는 복원 불가</td></tr>
+      <tr><td><strong>H2O</strong> <a class="cite" href="#ref-8">[8]</a></td><td>누적 어텐션 점수(heavy hitter) + 최근 윈도우</td><td>동적 중요도 추적 · 그리디가 최적의 (1−1/e) 보장</td><td>누적 점수가 미래 중요도를 보장하지 않음</td></tr>
+      <tr><td><strong>SnapKV</strong> <a class="cite" href="#ref-9">[9]</a></td><td>관찰 윈도우(프롬프트 끝부분)의 "투표" + 1D max-pooling 클러스터링</td><td><strong>프리필 시 1회 압축 후 고정</strong> — 생성 중 캐시 불증가</td><td>프롬프트 성격 의존</td></tr>
+      <tr><td><strong>Quest</strong> <a class="cite" href="#ref-10">[10]</a></td><td>쿼리마다 중요 페이지를 <em>조회</em>(min/max 메타데이터 상한 기준)</td><td>동적 선택 — <strong>정확한(exact) 희소 어텐션</strong></td><td>메타데이터 관리 비용</td></tr>
+      <tr><td><strong>PyramidKV</strong> <a class="cite" href="#ref-28">[28]</a></td><td>하위 층은 넓게, 상위 층은 좁게 — 층별 예산 차등</td><td>극단 예산에서도 견딤</td><td>구현 복잡도</td></tr>
+      <tr><td><strong>NSA/네이티브</strong> <a class="cite" href="#ref-11">[11]</a></td><td>사전학습부터 희소 구조로 훈련</td><td>훈련-추론 일치 · 하드웨어 효율</td><td>모델 재훈련 필요</td></tr>
     </tbody>
   </table></div>
   <p class="tbl-note">표 6-1. KV 희소화·퇴출 방법 비교. 위에서 아래로 갈수록 "정적으로 버리기"에서 "동적으로 고르기", 그리고 "구조로 내장하기"로 진화합니다.</p>
@@ -1052,7 +1055,7 @@ canvas{display:block;max-width:100%}
     <div class="co-title">🔬 사후 적용 vs 사전학습 내장 — NSA가 정리한 4가지 실패 모드</div>
     <p>
       이 장의 방법들은 모두 <strong>"학습된 모델에 사후 적용"</strong>입니다 — 어떤 모델에도 쓸 수 있는 장점이 있지만,
-      NSA 논문(<a class="cite" href="#app-b">[11]</a>)은 사후 적용의 실패 모드를 4가지로 정리합니다: ① <strong>사전학습 궤적 이탈</strong>
+      NSA 논문(<a class="cite" href="#ref-11">[11]</a>)은 사후 적용의 실패 모드를 4가지로 정리합니다: ① <strong>사전학습 궤적 이탈</strong>
       (훈련 때 봤던 패턴과 추론 희소 패턴 불일치), ② 이산 연산(k-means류 선택)의 <strong>그래디언트 단절</strong>,
       ③ 토큰 단위 선택의 <strong>비연속 메모리 접근 → FlashAttention류 커널 무력화</strong>, ④ 단계 제한 희소
       (프리필만·디코드만). NSA는 이 네 가지를 모두 해결한 "사전학습 내장" 접근이며, 2권 8.3절의 DSA·네이티브 스파스
@@ -1091,7 +1094,7 @@ canvas{display:block;max-width:100%}
     1.1절의 비대칭을 떠올려보세요. 프리필은 <strong>컴퓨트 병목</strong>(병렬 연산), 디코드는 <strong>메모리 병목</strong>
     (대역폭·용량). 한 인스턴스에서 둘을 섞으면 <em>프리필이 디코드를 방해</em>합니다 — 긴 프롬프트 하나가 들어오는
     순간 진행 중 디코드 요청들의 ITL이 급증합니다. DistServe(Zhong et al., OSDI 2024
-    <a class="cite" href="#app-b">[13]</a>)가 이 간섭을 정량화했습니다: 13B 모델·A100 1장에서 공동 처리 goodput은
+    <a class="cite" href="#ref-13">[13]</a>)가 이 간섭을 정량화했습니다: 13B 모델·A100 1장에서 공동 처리 goodput은
     ~1.6 요청/초인 반면 분리 후 합산은 3.3 요청/초 — <strong>2.1×</strong>. 시스템 논문 기준 헤드라인은
     <strong>"같은 지연 제약 안에서 7.4× 더 많은 요청, 또는 12.6× tighter SLO"</strong>입니다.
   </p>
@@ -1106,14 +1109,14 @@ canvas{display:block;max-width:100%}
   <ul>
     <li><strong>필요 조건 — KV 전송:</strong> 전송 시간이 프리필 절감을 상회하면 무의미하므로 고대역폭 상호연결이 전제입니다. 다행히 오버헤드는 작아서 DistServe 측정에서 <strong>전체 지연의 0.1% 미만</strong>(요청 95% 이상이 30ms 미만) — 최적화 대상이지 장애물은 아닙니다.</li>
     <li><strong>배치 전략도 정반대:</strong> 프리필은 소수 시퀀스로도 컴퓨트가 포화되므로 <strong>작은 배치</strong>가 원칙, 디코드는 단일 잡이 대역폭 병목이라 <strong>큰 배치</strong>(수백)가 핵심 — "최적 배치 크기가 단계마다 다르다"는 것도 분리의 이유입니다.</li>
-    <li><strong>하드웨어 이기종 매칭(Splitwise):</strong> 디코드는 컴퓨트를 과소 활용하므로 저전력·저비용 하드웨어로 옮길 수 있습니다 — ISCA 2024 Best Paper Splitwise(<a class="cite" href="#app-b">[33]</a>)는 같은 전제에서 <strong>1.4× 처리량 @ 20% 비용 절감</strong>(또는 동일 비용·전력에서 2.35×)을 보고합니다.</li>
-    <li><strong>구현 상태(2026):</strong> vLLM은 <code>--kv-transfer-config</code>로 9종 커넥터(NIXL·Mooncake·LMCache·Offloading 등)를 지원하고, SGLang은 <code>--disaggregation-mode prefill|decode</code> + Mooncake 전송 백엔드(기본)를 제공합니다. CNCF Sandbox llm-d는 NIXL 전송 + 캐시 어웨어 라우팅으로 쿠버네티스 수준에서 표준화를 진행 중입니다.</li>
+    <li><strong>하드웨어 이기종 매칭(Splitwise):</strong> 디코드는 컴퓨트를 과소 활용하므로 저전력·저비용 하드웨어로 옮길 수 있습니다 — ISCA 2024 Best Paper Splitwise(<a class="cite" href="#ref-33">[33]</a>)는 같은 전제에서 <strong>1.4× 처리량 @ 20% 비용 절감</strong>(또는 동일 비용·전력에서 2.35×)을 보고합니다.</li>
+    <li><strong>구현 상태(2026):</strong> vLLM은 <code>--kv-transfer-config</code>로 9종 커넥터(NIXL·Mooncake·LMCache·Offloading 등)를 지원하고, SGLang(<a class="cite" href="#ref-19">[19]</a>)은 <code>--disaggregation-mode prefill|decode</code> + Mooncake 전송 백엔드(기본)를 제공합니다. CNCF Sandbox llm-d는 NIXL 전송 + 캐시 어웨어 라우팅으로 쿠버네티스 수준에서 표준화를 진행 중입니다.</li>
     <li><strong>시리즈 연결:</strong> 하이브리드 SSM 모델(2권 8장)에서는 전송 대상이 KV 캐시만이 아니라 <strong>선형 층의 순환 상태</strong>까지 포함됩니다 — SSM 상태는 "토큰 단위 블록" 개념이 없는 고정 크기 스냅샷이라 KV 블록 체계와 비호환(vLLM은 동일 물리 메모리에 두 세트의 전송 디스크립터를 두는 방식으로 해결, bf16 기준 요청당 ~50MB의 불필요 전송 제거).</li>
   </ul>
   <div class="co warn">
     <div class="co-title">⚠️ P/D 분리는 스루풋 기술이 아니다</div>
     <p>
-      vLLM 공식 문서가 명시하는 주의사항: P/D 분리는 TTFT·ITL(SLO) 튜닝용이며 <strong>"throughput을 개선하지
+      vLLM 공식 문서(<a class="cite" href="#ref-18">[18]</a>)가 명시하는 주의사항: P/D 분리는 TTFT·ITL(SLO) 튜닝용이며 <strong>"throughput을 개선하지
       않는다"</strong> — 분리 자체가 자원을 추가하는 구조이고 전송 오버헤드가 있기 때문입니다. 스루풋이 목표라면
       3장(PagedAttention)·4장(prefix caching)이 우선이고, <strong>지연 SLO(긴 프롬프트의 TTFT·디코드 안정성)가
       목표일 때만</strong> 분리를 검토하세요. 또한 캐시 히트와의 상호작용도 설계 포인트입니다 — 프리필 인스턴스가
@@ -1128,8 +1131,8 @@ canvas{display:block;max-width:100%}
     <strong>클러스터 전체의 자원 풀</strong>로 관리할 수 있습니다. 대표 구현 두 계보의 실측 수치:
   </p>
   <ul>
-    <li><strong>Mooncake(Kimi 서빙 플랫폼, FAST 2025 Best Paper <a class="cite" href="#app-b">[12]</a>):</strong> 프리필·디코드 클러스터 분리 + GPU 클러스터의 유휴 CPU·DRAM·SSD로 <strong>분산 KV 캐시 풀</strong>을 구성. 수천 노드에서 <strong>일 1,000억+ 토큰</strong> 처리, 실 워크로드에서 SLO를 지키며 <strong>75% 더 많은 요청</strong> 수용. 자체 Transfer Engine은 4×200Gbps RoCE에서 <strong>87 GB/s</strong>, 8×400Gbps에서 <strong>190 GB/s</strong>(TCP 대비 2.4×/4.6×) — Llama-3-70B 128K 토큰의 KV(약 40GB)도 수십 만 분의 초 단위로 이동 가능한 수준입니다.</li>
-    <li><strong>LMCache(계층 저장 미들웨어 <a class="cite" href="#app-b">[14]</a>):</strong> GPU→CPU RAM→로컬 디스크→Redis/S3까지 계층 저장, 엔진 독립 데몬으로 동작(엔진 크래시와 운명 공유 안 함). vLLM 결합 시 다중 회전 QA·문서 분석 워크로드에서 <strong>최대 15× 스루풋</strong>. 비접두어 KV 재사용(CacheBlend)은 RAG류 워크로드에서 <strong>TTFT 2.2~3.3× 감소·스루풋 2.8~5×</strong>를 품질 무손실로 달성합니다.</li>
+    <li><strong>Mooncake(Kimi 서빙 플랫폼, FAST 2025 Best Paper <a class="cite" href="#ref-12">[12]</a>):</strong> 프리필·디코드 클러스터 분리 + GPU 클러스터의 유휴 CPU·DRAM·SSD로 <strong>분산 KV 캐시 풀</strong>을 구성. 수천 노드에서 <strong>일 1,000억+ 토큰</strong> 처리, 실 워크로드에서 SLO를 지키며 <strong>75% 더 많은 요청</strong> 수용. 자체 Transfer Engine은 4×200Gbps RoCE에서 <strong>87 GB/s</strong>, 8×400Gbps에서 <strong>190 GB/s</strong>(TCP 대비 2.4×/4.6×) — Llama-3-70B 128K 토큰의 KV(약 40GB)도 수십 만 분의 초 단위로 이동 가능한 수준입니다.</li>
+    <li><strong>LMCache(계층 저장 미들웨어 <a class="cite" href="#ref-14">[14]</a>):</strong> GPU→CPU RAM→로컬 디스크→Redis/S3까지 계층 저장, 엔진 독립 데몬으로 동작(엔진 크래시와 운명 공유 안 함). vLLM 결합 시 다중 회전 QA·문서 분석 워크로드에서 <strong>최대 15× 스루풋</strong>(KV 전송 압축·스트리밍은 CacheGen 계열 <a class="cite" href="#ref-22">[22]</a>). 비접두어 KV 재사용(CacheBlend <a class="cite" href="#ref-23">[23]</a>)은 RAG류 워크로드에서 <strong>TTFT 2.2~3.3× 감소·스루풋 2.8~5×</strong>를 품질 무손실로 달성합니다.</li>
     <li><strong>히트 기반 라우팅:</strong> 새 요청의 접두어를 해시·트리로 조회해 <strong>캐시가 있는 인스턴스로 요청을 보내는</strong> 스케줄링(4.2절의 라우팅 문제를 클러스터 규모로 확장).</li>
     <li><strong>경제성 — 가격표로 증명되는 "캐시 자산" 시대:</strong> DeepSeek V3.2-Exp(2025-09)는 캐시 히트 입력을 미스 대비 <strong>10×</strong> 저렴하게 책정했고, Claude Opus도 동일한 10× 구조(4.3절 표). 모델 제공자 입장에서 <em>캐시 히트는 실제로 10배 싸게 만들 수 있는 비용 구조</em>라는 뜻 — 히트율이 곧 단위 비용을 결정하는 시대가 되었습니다.</li>
   </ul>
@@ -1213,6 +1216,7 @@ vllm serve meta-llama/Llama-3.1-8B-Instruct \
   </div>
 
   <h2><span class="secno">8.3</span>측정 — 무엇을 봐야 하나</h2>
+    <p>지표의 정의는 NVIDIA NIM 벤치마크 문서(<a class="cite" href="#ref-24">[24]</a>)를 기준으로 삼으면 팀 간 비교가 꼬이지 않습니다.</p>
   <ul>
     <li><strong>TTFT (첫 토큰까지 시간):</strong> 프리필 지배. prefix caching 효과는 여기서 직접 확인 — 히트 요청의 TTFT가 비히트 대비 몇 배 줄어드나.</li>
     <li><strong>ITL / TPOT (토큰 간 지연):</strong> 디코드 품질 지표. <strong>컨텍스트 길이별로 쪼개서</strong> 보는 것이 핵심 — 4K 요청과 100K 요청의 ITL이 얼마나 달라지는지가 KV 대역폭 병목(1.4절)의 실측입니다.</li>
@@ -1441,7 +1445,6 @@ vllm serve meta-llama/Llama-3.1-8B-Instruct \
   </div>
 </section>
 
-<!-- @@NEXT@@ -->
 
 </div>
 </main>
