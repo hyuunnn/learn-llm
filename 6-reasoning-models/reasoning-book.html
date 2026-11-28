@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="검증 가능한 보상, GRPO, DeepSeek-R1의 학습 단계와 test-time compute를 예제로 설명하는 인터랙티브 학습서.">
+<meta name="description" content="RLVR·GRPO·DeepSeek-R1부터 정책 경사 유도, 롤아웃 시스템, 검증기 오류와 추론 평가까지 다루는 인터랙티브 학습서.">
 <title>추론 모델은 어떻게 만들어지나 — LLM 학습 시리즈 6권</title>
 <style>
 :root{
@@ -118,9 +118,11 @@ figcaption b{color:var(--ink)}
 .cover-kicker{font-family:var(--sans);font-weight:700;color:var(--target);letter-spacing:.3em;font-size:14px;margin-bottom:18px}
 .cover-title{font-family:var(--sans);font-weight:900;font-size:52px;line-height:1.25;letter-spacing:-.02em;margin:0 0 8px}
 .cover-sub{font-size:20px;color:var(--soft);margin:14px 0 34px;line-height:1.9}
-.cover-start{margin-top:24px;font-family:var(--sans)}
+.cover-start{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px;font-family:var(--sans)}
 .cover-start a{display:inline-block;padding:8px 15px;border-radius:8px;background:var(--target);color:#fff;text-decoration:none}
 .cover-start a:hover{background:var(--target-deep)}
+.cover-start a.secondary{color:var(--target-deep);background:var(--target-soft);border:1px solid var(--line)}
+.cover-start a.secondary:hover{border-color:var(--target)}
 .cover-meta{font-family:var(--sans);font-size:13.5px;color:var(--faint);line-height:2}
 
 .footnav{display:flex;justify-content:space-between;gap:14px;margin:70px 0 20px;font-family:var(--sans)}
@@ -244,6 +246,10 @@ figure.fig{break-inside:avoid}
     <a href="#ch4"><span class="n">4</span>R1-Zero에서 R1까지</a>
     <a href="#ch5"><span class="n">5</span>Test-time compute</a>
     <a href="#ch6"><span class="n">6</span>토큰을 적게 써서 비교하기</a>
+    <a href="#ch7"><span class="n">7</span>심화 · 정책 경사와 기준선</a>
+    <a href="#ch8"><span class="n">8</span>심화 · 롤아웃과 학습 사이</a>
+    <a href="#ch9"><span class="n">9</span>심화 · 검증기의 오답 통과율</a>
+    <a href="#ch10"><span class="n">10</span>심화 · 추론 예산과 평가 설계</a>
     <a href="#app-a"><span class="n">A</span>용어집</a>
     <a href="#app-b"><span class="n">B</span>참고문헌</a>
   </nav>
@@ -254,11 +260,11 @@ figure.fig{break-inside:avoid}
   <div class="cover-kicker">LLM 학습 시리즈 · 6권</div>
   <h1 class="cover-title">추론 모델은<br>어떻게 만들어지나</h1>
   <p class="cover-sub">검증 가능한 보상 · GRPO · test-time compute</p>
-  <p class="cover-desc">같은 문제에 여러 풀이를 생성하고 정답을 판정하면, 모델은 어떤 풀이를 더 자주 내도록 학습할 수 있을까요? 같은 체크포인트로도 답변 토큰이나 후보 수를 늘려 더 잘 풀 수 있을까요? 예제 하나를 가지고 학습의 보상부터 추론의 비용까지 따라갑니다.</p>
-  <p class="cover-meta">버전 1.0 · 2026년 11월 · 그림 2종 · 인터랙티브 2종 · 참고문헌 24건<br>
+  <p class="cover-desc">정답 보상 하나가 어떻게 토큰 확률을 바꿀까요? 검증기가 틀릴 때도 후보를 더 생성하면 유리할까요? 0~6장은 GRPO와 DeepSeek-R1의 흐름을 설명합니다. 7~10장은 정책 경사를 유도하고, 실제 롤아웃과 비교 실험에서 가정이 깨지는 지점을 살펴봅니다.</p>
+  <p class="cover-meta">버전 1.1 · 2026년 11월 · 그림 3종 · 인터랙티브 3종 · 참고문헌 34건<br>
     <a href="../index.html">시리즈 전체</a> · <a href="../5-serving/serving-book.html">이전 권 · 서빙 시스템 심화</a>
   </p>
-  <div class="cover-start"><a href="#ch0">읽기 시작 →</a></div>
+  <div class="cover-start"><a href="#ch0">읽기 시작 →</a><a class="secondary" href="#ch7">심화편 바로 보기 →</a></div>
 </section>
 
 <section class="chapter" id="ch0" tabindex="-1">
@@ -402,7 +408,7 @@ figure.fig{break-inside:avoid}
       <tr><td><strong>GSPO</strong> <a class="cite" href="#ref-17">[17]</a></td><td>응답 전체에서 토큰별 로그 확률비를 평균 낸 뒤 지수화합니다. 이 시퀀스 비율로 클리핑과 업데이트를 구성합니다.</td><td>시퀀스 클립 비율, 롤아웃·학습 간 로그 확률 차이</td></tr>
     </tbody>
   </table></div>
-  <p>TRL에서 <code>loss_type</code>은 손실 집계 방식을 선택합니다. 논문의 설정을 재현하려면 보상 표준화, 롤아웃 그룹 크기, KL 계수, 생성 상한도 각각 확인하고 기록합니다. <a class="cite" href="#ref-18">[18]</a></p>
+  <p>TRL에서 <code>loss_type</code>은 손실 집계 방식을 선택합니다. 논문의 설정을 재현하려면 보상 표준화, 롤아웃 그룹 크기, KL 계수, 생성 상한도 각각 확인하고 기록합니다. 업데이트의 유도는 <a href="#ch7">7장</a>, 생성 로그 확률과 학습 로그 확률을 맞추는 방법은 <a href="#ch8">8장</a>에서 다룹니다. <a class="cite" href="#ref-18">[18]</a></p>
   <div class="footnav">
     <a href="#ch2"><span class="dir">← 이전</span>검증 가능한 보상</a>
     <a class="next" href="#ch4"><span class="dir">다음 →</span>R1-Zero에서 R1까지</a>
@@ -478,7 +484,7 @@ figure.fig{break-inside:avoid}
       <p class="w-note">이 모형에서는 오답이 더 자주 나오면 후보를 늘릴수록 다수결이 불리해집니다. 토큰 집계는 각 후보의 생성 토큰을 합한 값입니다.</p>
     </div>
   </section>
-  <p>후보를 한 배치에서 생성해도 디코드 연산과 각 시퀀스의 KV 캐시가 필요합니다. 반대로 같은 입력 접두어를 재사용하면 프리필을 일부 절약할 수 있습니다. 생성 토큰 수로 비용의 첫 근사를 하고, 실제 서비스의 완료 지연과 부하에서는 <a href="../3-kv-cache-optimization/kv-cache-book.html#ch4">3권 4장의 prefix caching</a>과 <a href="../5-serving/serving-book.html#ch6">5권 6장의 지연·goodput 측정</a>을 함께 봅니다.</p>
+  <p>후보를 한 배치에서 생성해도 디코드 연산과 각 시퀀스의 KV 캐시가 필요합니다. 같은 입력 접두어를 재사용하면 프리필을 일부 절약할 수 있습니다. 생성 토큰 수로 비용의 첫 근사를 하고, 실제 서비스의 완료 지연과 부하에서는 <a href="../3-kv-cache-optimization/kv-cache-book.html#ch4">3권 4장의 prefix caching</a>과 <a href="../5-serving/serving-book.html#ch6">5권 6장의 지연·goodput 측정</a>을 함께 봅니다. <a href="#ch9">9장 데모</a>는 검증기가 정답을 놓치거나 오답을 통과시킬 때 반환율과 정확도를 각각 계산합니다.</p>
   <div class="footnav">
     <a href="#ch4"><span class="dir">← 이전</span>R1-Zero에서 R1까지</a>
     <a class="next" href="#ch6"><span class="dir">다음 →</span>토큰을 적게 써서 비교하기</a>
@@ -537,6 +543,191 @@ print("채점 테스트 통과")</code></pre>
   <p>Yue 등은 조사한 모델과 RLVR 레시피에서 작은 <i>k</i>의 성능이 개선돼도 큰 <i>k</i>에서는 베이스가 따라잡거나 앞서는 사례를 보고했습니다. Nath 등의 실험에서는 제한된 후보 수로 베이스가 풀지 못한 문제를 후학습 모델이 푼 경우도 있었지만, 관찰된 이득의 대부분은 베이스가 드물게 내던 정답을 더 자주 내는 쪽이었습니다. 별도의 교사 힌트와 커리큘럼을 쓴 2026년 프리프린트는 자신들의 설정에서 pass@256 개선도 보고했습니다. 모델·훈련 데이터·힌트·토큰 상한을 맞추지 않으면 결과를 직접 비교하기 어렵고, 유한 횟수의 샘플에서 정답을 못 봤다는 사실만으로 정답 확률이 0이었다고 결론 내릴 수 없습니다. <a class="cite" href="#ref-21">[21]</a><a class="cite" href="#ref-23">[23]</a><a class="cite" href="#ref-24">[24]</a></p>
   <div class="footnav">
     <a href="#ch5"><span class="dir">← 이전</span>Test-time compute</a>
+    <a class="next" href="#ch7"><span class="dir">다음 →</span>심화 · 정책 경사와 기준선</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch7" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제7장 · 심화 · 정책 경사</div>
+    <h2 class="ch-title">정답 보상 하나가 토큰 확률을 바꾸는 과정</h2>
+    <p class="ch-lead">채점 함수는 맞으면 1, 틀리면 0을 반환합니다. 정책 경사는 이 점수와 로그 확률의 경사를 곱해 모델의 생성 확률을 조정합니다. 채점 함수가 불연속이어도 기대 보상은 생성 확률을 통해 미분할 수 있습니다.</p>
+  </div>
+  <h3>7.1 기대 보상을 미분한다</h3>
+  <p>질문 <i>q</i>와 생성 종료 규칙을 고정합니다. 완결 응답을 <i>y</i>, 그 응답이 생성될 확률을 π<sub>θ</sub>(<i>y</i> | <i>q</i>), 고정된 검증기의 점수를 <i>R</i>(<i>q</i>, <i>y</i>)라고 하겠습니다. <i>J</i>는 생성 전에 기대하는 점수입니다. <a class="cite" href="#ref-25">[25]</a></p>
+  <div class="formula">
+    <i>J</i>(θ | <i>q</i>) = ∑<sub>y</sub> π<sub>θ</sub>(<i>y</i> | <i>q</i>) <i>R</i>(<i>q</i>, <i>y</i>)
+    <br>
+    ∇<sub>θ</sub><i>J</i> = E<sub>y∼π<sub>θ</sub></sub>[<i>R</i>(<i>q</i>, <i>y</i>) ∇<sub>θ</sub> log π<sub>θ</sub>(<i>y</i> | <i>q</i>)]
+    <span class="note">∇π = π ∇log π를 대입하면 합을 현재 정책의 기댓값으로 쓸 수 있습니다. 응답 확률이 양수인 항에 이 항등식을 적용합니다.</span>
+  </div>
+  <p>디코더는 다음 토큰 확률을 곱해 응답 확률을 만듭니다. 그 로그를 취하면 토큰별 로그 확률의 합이 됩니다. 보상이 종료 시점에만 주어진다면 한 샘플의 정책 경사는 <i>R</i> × ∑<sub>t</sub>∇ log π<sub>θ</sub>(<i>y</i><sub>t</sub> | <i>q</i>, <i>y</i><sub>&lt;t</sub>)입니다. 학습 코드에서는 프롬프트 부분과 배치 맞춤용 패딩을 생성 토큰의 손실 집계에서 제외합니다. EOS나 길이 제한은 어떤 시점까지를 응답으로 보는지 정의합니다. <a class="cite" href="#ref-2">[2]</a><a class="cite" href="#ref-18">[18]</a></p>
+  <h3>7.2 기준선을 빼도 평균 경사는 유지된다</h3>
+  <p>문제 <i>q</i>에만 의존하는 기준선 <i>b</i>(<i>q</i>)를 보상에서 빼 봅시다. 기준선이 더해 놓는 항의 평균은 <i>b</i>∑<sub>y</sub>∇π<sub>θ</sub>(<i>y</i> | <i>q</i>) = <i>b</i>∇1 = 0입니다. 기준선은 경사 추정의 분산을 줄이는 데 쓸 수 있습니다. 토큰 단위에서도 직전 문맥을 고정했을 때 기준선이 다음에 뽑은 토큰에 의존하지 않으면 같은 논리가 성립합니다. 정책 경사를 계산할 때 기준선 값에는 미분을 흘리지 않습니다. <a class="cite" href="#ref-25">[25]</a><a class="cite" href="#ref-26">[26]</a></p>
+  <div class="co math">
+    <div class="co-title">정답 확률 25%인 정책을 손으로 업데이트하기</div>
+    <p>두 답만 고를 수 있고 정답 확률이 <i>p</i> = sigmoid(<i>z</i>) = 0.25라고 합시다. 기대 보상 <i>J</i> = <i>p</i>의 정확한 경사는 ∂<i>J</i>/∂<i>z</i> = <i>p</i>(1 − <i>p</i>) = 0.1875입니다. REINFORCE는 정답 샘플에서 경사 0.75, 오답에서 0을 얻습니다. 기준선 0.25를 빼면 각각 (1 − 0.25) × 0.75 = 0.5625와 (0 − 0.25) × (−0.25) = 0.0625가 됩니다. 두 추정량 모두 정답 25%·오답 75%로 가중 평균하면 0.1875입니다.</p>
+  </div>
+  <h3>7.3 RLOO, 원형 GRPO, PPO에서 기준선의 차이</h3>
+  <p>같은 질문에서 독립적으로 <i>G</i> ≥ 2개의 응답을 뽑았을 때 RLOO는 응답 <i>i</i>를 제외한 보상 평균 <i>b</i><sub>−i</sub>를 기준선으로 씁니다. 그러면 질문을 고정한 상태에서 <i>b</i><sub>−i</sub>는 응답 <i>i</i>에 의존하지 않습니다. 예를 들어 보상 [1, 0, 0, 0]의 이점은 RLOO에서 [1, −1/3, −1/3, −1/3], 자기 자신까지 넣은 평균을 뺄 때 [0.75, −0.25, −0.25, −0.25]입니다. 후자는 전자에 (<i>G</i> − 1)/<i>G</i>를 곱한 값입니다. 이 관계는 표준편차로 나누기 전의 중심화 보상에 성립합니다. <a class="cite" href="#ref-26">[26]</a></p>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th scope="col">방법</th><th scope="col">학습 신호를 만드는 방식</th><th scope="col">해석할 때의 경계</th></tr></thead>
+    <tbody>
+      <tr><td><strong>REINFORCE / RLOO</strong></td><td>관측한 보상에 로그 확률의 경사를 곱합니다. RLOO는 같은 질문의 다른 응답들로 기준선을 만듭니다.</td><td>위의 평균 보존은 해당 정책으로 독립 생성한 응답과 고정된 보상에 대한 결과입니다.</td></tr>
+      <tr><td><strong>원형 GRPO</strong></td><td>그룹 평균을 빼고 표준편차로 나눕니다. 결과 보상에서는 응답 전체에 같은 이점을 쓰고 토큰 평균을 응답별로 냅니다.</td><td>표준편차와 응답 길이가 실제 샘플에 따라 달라져 질문과 토큰의 상대 가중치도 달라집니다. 3장의 클리핑과 KL 항도 함께 적용됩니다. <a class="cite" href="#ref-16">[16]</a></td></tr>
+      <tr><td><strong>언어 모델 PPO의 한 형태</strong></td><td>별도로 학습한 가치 모델로 각 문맥의 미래 보상을 추정하고, 관측 보상과 함께 토큰별 이점을 구성합니다.</td><td>가치 추정의 정확도와 추가 메모리·연산 비용을 함께 봅니다. PPO의 클리핑과 가치 모델은 서로 다른 장치입니다. <a class="cite" href="#ref-4">[4]</a></td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>길이 정규화에서 생기는 차이.</strong> 생성 토큰이 2개와 8개인 응답을 하나씩 보겠습니다. 각 응답 안에서 평균 낸 뒤 두 응답을 평균하면, 토큰 하나에 곱해지는 집계 계수는 각각 1/4와 1/16입니다. 유효 토큰을 모아 한 번에 평균 내면 모든 토큰에 1/10이 곱해집니다. 두 식 모두 이점과 토큰별 경사를 별도로 곱하므로, 같은 샘플로도 긴 응답이 업데이트에 기여하는 정도가 달라집니다. <a class="cite" href="#ref-15">[15]</a><a class="cite" href="#ref-16">[16]</a></p>
+  <p>결과 보상에 같은 값을 배정해도 각 토큰의 문맥과 확률이 달라 경사도 달라집니다. 다만 최종 결과 한 개를 받으면 실수의 계기가 된 단계와 그 뒤의 토큰이 함께 영향을 받습니다. 어떤 행동이 결과에 얼마나 기여했는지 추정하는 문제를 <strong>신용 할당(credit assignment)</strong>이라 합니다. 과정 보상이 뒤따르는 경우에는 토큰 <i>t</i>부터 종료까지의 보상 합을 토큰 <i>t</i>의 경사에 곱할 수 있습니다. 이미 받은 보상은 그 토큰을 고르기 전에 결정됐으므로 평균 경사에 기여하지 않습니다. <a href="#ch9">9장</a>에서 과정 보상을 구하는 방법을 살펴봅니다.</p>
+  <div class="footnav">
+    <a href="#ch6"><span class="dir">← 이전</span>토큰을 적게 써서 비교하기</a>
+    <a class="next" href="#ch8"><span class="dir">다음 →</span>롤아웃과 학습 사이</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch8" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제8장 · 심화 · RL 시스템</div>
+    <h2 class="ch-title">롤아웃과 학습 사이에서 분포가 어긋난다</h2>
+    <p class="ch-lead">종이에 적은 ρ의 분모는 응답을 실제로 생성한 확률입니다. 생성 워커와 학습 워커가 나뉘고, 같은 롤아웃을 여러 번 학습하면 그 확률을 정확히 복원하는 일이 시스템 설계의 일부가 됩니다.</p>
+  </div>
+  <figure class="fig">
+    <ol class="step-flow" aria-label="롤아웃 데이터의 생성, 채점, 업데이트와 동기화">
+      <li><strong>생성 워커</strong>체크포인트 버전과 실제 선택 토큰의 로그 확률을 기록합니다.</li>
+      <li><strong>채점과 그룹화</strong>동일 문제의 응답을 모으고 정답·형식·길이 제한을 구분해 기록합니다.</li>
+      <li><strong>학습 워커</strong>같은 토큰열을 다시 계산하고, 비율·마스크·손실로 정책을 갱신합니다.</li>
+      <li><strong>버전 동기화</strong>새 가중치를 배포하고 오래된 롤아웃과 대기 시간을 추적합니다.</li>
+    </ol>
+    <figcaption><b>그림 8-1.</b> 학습 시스템의 한 사이클. 온라인 RL에서 롤아웃을 여러 업데이트에 재사용하면 정책 버전 차이가 생깁니다. 생성과 학습의 구현 차이도 같은 종류의 불일치를 만들 수 있습니다. <a class="cite" href="#ref-27">[27]</a></figcaption>
+  </figure>
+  <h3>8.1 가중치가 같아도 샘플링 확률은 달라질 수 있다</h3>
+  <p>학습 모델의 세 토큰 확률이 [0.7, 0.2, 0.1]이고 워커가 top-p = 0.8을 적용한다고 합시다. 누적 확률 0.8을 처음 넘기는 앞의 두 토큰을 남겨 [7/9, 2/9, 0]으로 재정규화합니다. 첫 토큰을 뽑았다면 분모에 들어갈 실제 생성 확률은 약 0.778입니다. 0.7을 기록하면 같은 체크포인트에서 뽑았더라도 비율이 달라집니다. 생성 온도, 마스킹, 템플릿, 토크나이저, 정밀도와 커널도 살필 지점입니다. 언어 모델을 다시 실행할 때는 생성 워커가 실제로 본 토큰열과 로그 확률 정의를 맞춥니다. <a class="cite" href="#ref-27">[27]</a><a class="cite" href="#ref-18">[18]</a></p>
+  <div class="co math">
+    <div class="co-title">중요도 가중치가 보정하는 범위</div>
+    <p>문맥 <i>s</i>를 고정하고 토큰을 실제 생성 분포 <i>μ</i>(· | <i>s</i>)에서 뽑았다고 합시다. 목표 정책 π가 확률을 주는 모든 토큰에서 <i>μ</i>도 양수이면, E<sub>a∼μ</sub>[(π(<i>a</i> | <i>s</i>)/<i>μ</i>(<i>a</i> | <i>s</i>)) <i>f</i>(<i>a</i>)] = E<sub>a∼π</sub>[<i>f</i>(<i>a</i>)]입니다. 곱에 실제로 <i>μ</i>가 약분됩니다. 위 예제의 세 번째 토큰처럼 생성 분포에서 확률이 0이면 그 위치는 재가중으로 관측할 수 없습니다. 토큰 한 개의 비율은 이미 관측된 문맥에서의 보정입니다. 이전 토큰들이 달라져 생기는 전체 경로의 분포 차이에는 그 경로의 확률도 영향을 줍니다.</p>
+  </div>
+  <p><strong>비율을 다루는 세 목적을 구분합니다.</strong> 3장의 PPO식 클리핑은 정책 개선 목적함수에 넣습니다. 생성 엔진과 학습 엔진의 확률 차이를 보정할 때는 그 차이의 중요도 비율을 쓰고, 분산이 크면 잘라 내거나 일부 샘플을 마스킹하는 구현도 있습니다. 별도로 KL 항은 참조 정책과의 거리를 제어합니다. DeepSeek-V3.2는 관측 토큰에서 계산하는 K3의 KL 추정에 현재/생성 확률비를 곱하고, 크게 벗어난 음의 이점 시퀀스를 마스킹하는 절차도 보고했습니다. 마스킹이나 비율 제한을 적용한 추정은 정확한 재가중과 다른 편향·분산 절충을 갖습니다. <a class="cite" href="#ref-27">[27]</a><a class="cite" href="#ref-18">[18]</a></p>
+  <h3>8.2 더 많이 생성할 때 얼마나 많은 그룹이 배울 만한가</h3>
+  <p>3장의 식에 한 번의 정답 확률 5%를 넣으면, <i>G</i> = 8에서 정답과 오답이 섞이는 그룹은 약 33.7%, <i>G</i> = 16에서는 약 56.0%입니다. 평균 응답이 96토큰이고 문제 16개를 생성한다면 롤아웃 출력은 각각 12,288토큰과 24,576토큰입니다. 이 장난감 조건에서는 그룹당 유효 신호의 확률은 늘지만, 생성 토큰당 유효 그룹 수는 줄어듭니다. 더 큰 그룹의 이점 추정 분산과 학습 후 정답률을 함께 확인해야 합니다. DAPO의 동적 샘플링은 모두 맞거나 모두 틀린 그룹을 건너뛰므로, 실제 생성했지만 사용하지 않은 토큰도 비용에 들어갑니다. <a class="cite" href="#ref-15">[15]</a></p>
+  <h3>8.3 실패 징후를 지표로 좁히기</h3>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th scope="col">보이는 현상</th><th scope="col">같이 볼 지표</th><th scope="col">분리해서 해 볼 비교</th></tr></thead>
+    <tbody>
+      <tr><td>정확도가 초반부터 거의 움직이지 않음</td><td>전원 정답·전원 오답 그룹을 각각 집계, 문제별 정답률, 파싱 실패율</td><td>검증기와 일부 응답을 대조한 뒤, 난이도 분포나 그룹 크기 중 한 가지만 바꿉니다.</td></tr>
+      <tr><td>초기 업데이트부터 클립·마스킹 비율이 큼</td><td>같은 토큰에서 생성·학습 로그 확률 차이, 정책 버전이 늦어진 스텝 수, 비율의 중앙값과 꼬리</td><td>동일 버전으로 재평가하거나, 한 배치를 한 번만 업데이트해 구현 차이와 정책 변화의 영향을 분리합니다.</td></tr>
+      <tr><td>훈련 보상은 오르는데 검증 정확도는 정체</td><td>독립 채점 정확도, 답변 길이별 성능, 형식·정답 보상 분해</td><td>정답과 형식을 각각 채점하고, 학습 보상이 높은 오답을 따로 샘플링해 점검합니다.</td></tr>
+      <tr><td>GPU가 기다리는데 요청은 많이 생성됨</td><td>롤아웃 출력 tok/s, 검증기 대기, p95 응답 길이, 스텝당 유효 토큰</td><td>생성·채점·역전파·동기화 시간을 구간별로 잽니다. 생성이 병목이면 <a href="../5-serving/serving-book.html#ch1">5권의 continuous batching</a>도 비교할 수 있습니다.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="footnav">
+    <a href="#ch7"><span class="dir">← 이전</span>정책 경사와 기준선</a>
+    <a class="next" href="#ch9"><span class="dir">다음 →</span>채점 결과를 얼마나 믿을까</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch9" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제9장 · 심화 · 검증과 보상</div>
+    <h2 class="ch-title">채점 결과를 얼마나 믿을까</h2>
+    <p class="ch-lead">풀이가 맞는지 판정하는 일은 학습의 보상과 서빙의 후보 선택 양쪽에 쓰입니다. 한쪽에서 조금 틀리는 검증기도, 많은 출력 중 높은 점수만 골라 쓰면 같은 실수를 반복해서 드러냅니다.</p>
+  </div>
+  <h3>9.1 과정에 점수를 주는 두 방법</h3>
+  <p>분수 문제에서 모델이 “같은 분모끼리 빼서 6/12를 얻는다”고 썼다면 그 단계는 수학적으로 맞습니다. 다음 단계에서 “6/12 = 2/3”이라고 쓰면 오류는 그곳에서 생겼습니다. 최종 답 보상만 쓰면 두 단계에 같은 이점이 할당됩니다. 단계별 채점은 어느 단계까지 타당했는지 더 세밀한 단서를 줍니다.</p>
+  <ul>
+    <li><strong>사람이 단계마다 판정.</strong> <i>Let’s Verify Step by Step</i>은 수학 풀이의 각 단계에 사람이 라벨을 붙여 과정 보상 모델을 학습했습니다. 후보 선택에 쓸 때는 여러 단계 점수를 어떻게 합칠지 정해야 합니다. 예를 들어 최솟값을 쓰면 한 치명적 오류가 순위에 반영됩니다. 유효한 단계 하나를 검증기가 낮게 봐도 응답 전체의 점수가 낮아집니다. <a class="cite" href="#ref-9">[9]</a></li>
+    <li><strong>중간 풀이에서 여러 번 완성해 자동 라벨 생성.</strong> Math-Shepherd의 방법 중 하나는 현재 단계까지를 고정하고 후속 풀이를 여러 번 샘플링해 정답으로 끝난 비율로 점수를 줍니다. 이는 그 완성 모델이 해당 풀이를 이어서 맞힐 가능성의 추정입니다. 잘못된 중간 단계를 뒤집어 정답에 도달하거나, 타당하지만 어려운 풀이를 후속 모델이 마치지 못할 수도 있습니다. <a class="cite" href="#ref-28">[28]</a></li>
+  </ul>
+  <p>검증 모델이 단계마다 0.9를 줬다고 해서 점수를 단순히 곱한 값이 증명 전체의 정확한 확률로 해석되지는 않습니다. 곱을 확률로 해석하려면 앞 단계가 모두 맞았다는 조건에서 현재 단계의 정확도라는 의미가 필요합니다. 실제로는 <strong>후보 순위를 잘 맞히는지</strong>와 <strong>0.9가 붙은 후보들이 실제로 약 90% 맞는지</strong>를 별도로 평가합니다. 후자는 점수 보정(calibration)입니다.</p>
+  <h3>9.2 후보를 늘리면 오답도 더 많이 검증기에 들어온다</h3>
+  <p>한 문제의 후보를 독립적으로 생성하고 검증 결과도 후보마다 독립이라고 둡니다. 생성기의 정답 확률은 <i>p</i>, 검증기가 정답을 통과시키는 확률은 <i>t</i>(참양성률), 오답을 통과시키는 확률은 <i>f</i>(거짓양성률)입니다. 후보 하나의 통과 확률은 <i>a</i> = <i>p t</i> + (1 − <i>p</i>)<i>f</i>입니다.</p>
+  <div class="formula">
+    반환율 = 1 − (1 − <i>a</i>)<sup>N</sup>
+    <br>
+    반환한 답 중 정답률 = <i>p t</i> / <i>a</i>
+    <br>
+    전체 요청 중 정답 반환율 = [1 − (1 − <i>a</i>)<sup>N</sup>] × <i>p t</i> / <i>a</i>
+    <span class="note">최대 N개를 검사해 처음 통과한 후보를 반환하고, 모두 탈락하면 보류하는 모형입니다. 통과 확률이 0이면 반환한 답 중 정답률은 정의되지 않습니다.</span>
+  </div>
+  <p>후보 <i>j</i>가 처음 통과하며 정답일 확률은 (1 − <i>a</i>)<sup>j−1</sup> × <i>p t</i>입니다. 이를 <i>j</i> = 1부터 <i>N</i>까지 더하면 전체 요청 중 정답 반환율이 나옵니다. <i>p</i> = 20%, <i>t</i> = 90%, <i>f</i> = 10%라면 후보 하나가 통과할 확률은 26%, 통과한 답 중 정답률은 약 69.2%입니다. 후보 4개를 허용하면 약 70.0%의 요청에 답을 반환하고, 전체 요청의 약 48.5%에서 정답을 반환합니다.</p>
+  <section class="widget" aria-labelledby="verifier-demo">
+    <h3 class="w-head" id="verifier-demo">데모 ③ · 불완전한 검증기로 후보 고르기</h3>
+    <div class="w-body">
+      <div class="w-controls">
+        <label for="verify-p"><span>후보의 정답률 <output id="verify-p-label" for="verify-p">20%</output></span><input id="verify-p" type="range" min="0" max="100" value="20"></label>
+        <label for="verify-t"><span>정답 통과율 <output id="verify-t-label" for="verify-t">90%</output></span><input id="verify-t" type="range" min="0" max="100" value="90"></label>
+        <label for="verify-f"><span>오답 통과율 <output id="verify-f-label" for="verify-f">10%</output></span><input id="verify-f" type="range" min="0" max="100" value="10"></label>
+        <label for="verify-n"><span>후보 상한 <output id="verify-n-label" for="verify-n">4개</output></span><input id="verify-n" type="range" min="1" max="32" value="4"></label>
+      </div>
+      <div class="chart">
+        <label class="oracle" for="verify-oracle"><span>상한까지 뽑았다면 정답 후보가 존재할 확률</span><output id="verify-oracle-value">59.0%</output><progress id="verify-oracle" max="1" value=".5904"></progress></label>
+        <label for="verify-correct"><span>실제로 정답을 반환할 확률</span><output id="verify-correct-value">48.5%</output><progress id="verify-correct" max="1" value=".48470832"></progress></label>
+        <label class="vote" for="verify-wrong"><span>실제로 오답을 반환할 확률</span><output id="verify-wrong-value">21.5%</output><progress id="verify-wrong" max="1" value=".21542592"></progress></label>
+      </div>
+      <div class="w-readout">
+        <div class="kpi"><div class="v"><output id="verify-precision">69.2%</output></div><div class="l">반환한 답 중 정답률</div></div>
+        <div class="kpi"><div class="v"><output id="verify-abstain">30.0%</output></div><div class="l">응답 보류율</div></div>
+        <div class="kpi"><div class="v"><output id="verify-trials">2.69개</output></div><div class="l">순차 검사 시 평균 생성 수</div></div>
+      </div>
+      <p class="w-note">이 모형에서는 후보 상한을 키우면 보류가 줄고, 반환한 답 중 정답률은 유지됩니다. 여러 후보를 모두 채점해 최고 점수 하나를 고르는 best-of-N에서는 점수의 순위와 극단값도 중요합니다.</p>
+    </div>
+  </section>
+  <p>순차로 한 개씩 생성해 통과 즉시 멈추면 평균 생성 수는 ∑<sub>j=0</sub><sup>N−1</sup>(1 − <i>a</i>)<sup>j</sup>입니다. 병렬로 후보 <i>N</i>개를 모두 생성한 뒤 처음 통과한 후보를 고르면 위 모형의 반환율과 정확도는 같고, 이미 생성한 후보 비용까지 냅니다. 실제 선택은 생성 지연과 검증 시간, 동시 배치 포화 정도를 재어 결정합니다.</p>
+  <h3>9.3 검증기 점수와 독립 평가가 갈라지는 지점</h3>
+  <p>Gao 등은 별도의 대리 보상과 더 큰 기준 보상 모델을 둔 통제 실험에서, RL이나 best-of-N으로 대리 점수를 계속 최적화했을 때 기준 점수가 정점을 지난 뒤 하락할 수 있음을 보였습니다. 보상 모델이 놓친 패턴을 점수가 높은 후보에서 더 자주 보게 되는 현상입니다. 사람의 선호와 점수를 대조한 MT-Bench 연구에서도 후보 제시 순서와 답변 길이 등에 따른 편향이 보고됐습니다. <a class="cite" href="#ref-29">[29]</a><a class="cite" href="#ref-30">[30]</a></p>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th scope="col">평가할 위험</th><th scope="col">비교하는 실험</th></tr></thead>
+    <tbody>
+      <tr><td>풀이를 이해했는지, 정답 표현만 맞혔는지</td><td>정답은 같고 중간 연산이 다른 두 풀이, 같은 의미를 다른 표기로 쓴 풀이를 함께 시험합니다.</td></tr>
+      <tr><td>판정 모델이 순서·길이에 흔들리는지</td><td>후보 A/B 순서를 바꿔 다시 채점합니다. 짧고 옳은 답과 길고 틀린 답에서도 결과를 비교합니다.</td></tr>
+      <tr><td>후보 수를 늘릴수록 대리 점수만 좋아지는지</td><td>작은 N부터 늘려 가며 실제 선택된 답을 독립 기준으로 재채점합니다. 검증기 점수 상위의 오답과 낮은 점수의 정답을 따로 모아 분석합니다.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="footnav">
+    <a href="#ch8"><span class="dir">← 이전</span>롤아웃과 학습 사이</a>
+    <a class="next" href="#ch10"><span class="dir">다음 →</span>추론 예산을 공정하게 비교하기</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch10" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제10장 · 심화 · 평가 설계</div>
+    <h2 class="ch-title">추론 예산을 공정하게 비교하기</h2>
+    <p class="ch-lead">짧은 후보 네 개와 긴 풀이 하나를 비교하려면 생성 상한 외에도 어떤 답을 골랐는지, 실제로 쓴 계산량과 요청 지연이 얼마였는지 알아야 합니다.</p>
+  </div>
+  <h3>10.1 한 가지 평균으로 요약할 때 생기는 착시</h3>
+  <p>각 문제의 첫 후보 정답률이 <i>p</i><sub>q</sub>라면, 후보를 독립적으로 뽑았을 때의 정답 존재 확률은 문제별로 1 − (1 − <i>p</i><sub>q</sub>)<sup>k</sup>를 계산한 뒤 평균합니다. 예를 들어 두 문제의 정답률이 0%와 80%라면, 후보 4개의 평균 pass@4는 [0 + (1 − 0.2<sup>4</sup>)] / 2 = 49.92%입니다. 평균 첫 후보 정답률 40%를 먼저 넣으면 87.04%가 나옵니다. 어려운 문제가 후보 수를 늘려도 여전히 어려울 수 있다는 사실이 빠졌기 때문입니다.</p>
+  <p>여러 후보가 정답 하나를 공유하는 이유도 살펴봅니다. 서로 다른 시드로 독립 샘플링할 때와, 같은 풀이를 복제하거나 공통 중간 경로 위에서 분기할 때는 후보 간 의존이 다릅니다. 응답 수정은 이전 답을 문맥에 포함하므로, 독립 샘플의 pass@<i>k</i> 식으로 정확도를 예측하기 어렵습니다. Self-Refine은 피드백과 수정을 반복하는 방법을 실험했고, Huang 등은 외부 검증 없이 수정하라는 프롬프트만 주는 설정에서 수학·추론 정확도가 떨어지는 경우도 보고했습니다. 이 설정을 비교할 때 첫 답이 맞았는데 고쳐서 틀린 비율과, 틀렸다가 맞힌 비율을 함께 기록합니다. <a class="cite" href="#ref-33">[33]</a><a class="cite" href="#ref-34">[34]</a></p>
+  <h3>10.2 같은 문제로 비교하고, 문제 단위로 불확실성을 계산한다</h3>
+  <p>학습·튜닝·최종 평가 문제를 분리하고, 원문이 같은 문제나 숫자만 바뀐 변형은 한 묶음으로 배정합니다. 새 출제 문제를 시간순으로 모으는 LiveCodeBench처럼, 평가 항목의 날짜와 모델·데이터 버전도 남겨 두면 데이터 노출 가능성을 좁힐 수 있습니다. 최종 평가 점수를 보면서 후보 수나 임계값을 다시 고르면 최종 평가가 튜닝에 쓰인 셈입니다. <a class="cite" href="#ref-7">[7]</a><a class="cite" href="#ref-31">[31]</a></p>
+  <p>방식 A와 B를 같은 문제에서 모두 실행합니다. 각 문제에서 선택된 답을 0 또는 1로 채점하면 문제마다 차이는 B − A입니다. 이 차이의 평균은 정확도의 차이입니다. 부트스트랩은 <strong>문제를 복원 추출하되 A와 B의 결과를 한 쌍으로 유지</strong>합니다. 시드 여러 개나 후보 여러 개를 사용했더라도 같은 문제의 결과를 먼저 집계합니다. 문제 자체가 출제 유형별로 묶여 있으면 그 묶음을 재표집 단위로 쓸 수도 있습니다. <a class="cite" href="#ref-32">[32]</a></p>
+  <pre tabindex="0" aria-label="파이썬 쌍체 부트스트랩 예제"><code id="sample-bootstrap">from random import Random
+from statistics import fmean
+
+# 같은 문제의 (A 정답 여부, B 정답 여부). 가상의 평가 결과입니다.
+paired = [
+    (1, 1), (0, 1), (0, 1), (1, 0), (0, 0),
+    (1, 1), (0, 1), (0, 0), (1, 1), (0, 0),
+]
+differences = [b - a for a, b in paired]
+rng = Random(0)
+draws = sorted(
+    fmean(rng.choices(differences, k=len(differences)))
+    for _ in range(5000)
+)
+lower = draws[int(0.025 * (len(draws) - 1))]
+upper = draws[int(0.975 * (len(draws) - 1))]
+print(f"정확도 차이: {100 * fmean(differences):+.1f}%p")
+print(f"95% 백분위 구간: [{100 * lower:+.1f}, {100 * upper:+.1f}]%p")</code></pre>
+  <p>이 가상 데이터에서 B는 +20%p 앞서지만 표본이 열 문제뿐이라 구간은 0을 포함합니다. 소표본에서 이 구간은 근사에 불과하며, 재표집 횟수를 늘려도 원래 문제 수나 평가의 대표성은 늘지 않습니다. 후보 수에 따라 비교할 때는 후보 존재율과 실제 선택 정확도도 각각 같은 문제 단위로 계산합니다.</p>
+  <h3>10.3 계산을 더 쓸지 결정하는 기준</h3>
+  <p>검증 통과 점수나 문제 유형으로 요청을 나누고, 각 구간에서 한 번 더 생성하거나 검증했을 때 정확도가 얼마나 바뀌는지 튜닝 세트에서 추정합니다. 예컨대 후보를 더 뽑는 경로가 평균 160토큰으로 정답률을 3%p 올리고, 문맥을 확장하는 경로가 400토큰으로 5%p 올린다고 합시다. 토큰당 기대 증가량은 각각 0.03/160과 0.05/400입니다. 같은 문제 구간 안에서 두 수를 비교하고, 이득이 크더라도 지연 목표를 넘는 경로라면 별도로 판단합니다. 남은 후보를 모두 뽑을지, 첫 검증 통과에서 멈출지도 같은 방식으로 비교할 수 있습니다. <a class="cite" href="#ref-14">[14]</a></p>
+  <div class="co intuition">
+    <div class="co-title">비교표 한 행에 남길 값</div>
+    <p>모델·프롬프트 버전, 샘플링 설정과 후보당 상한, 문제당 실제 생성 토큰 수, 입력과 검증에 쓴 계산량, 잘린 응답률, 정답 후보 존재율, 반환율, 선택 답의 정확도, p95 완료 지연을 적습니다. 추론 시스템에서는 같은 부하와 같은 지연 목표로 비용을 비교합니다. GPU 시간이 지표라면 후보를 병렬로 실행하는 조건도 맞춥니다.</p>
+  </div>
+  <div class="footnav">
+    <a href="#ch9"><span class="dir">← 이전</span>채점 결과를 얼마나 믿을까</a>
     <a class="next" href="#app-a"><span class="dir">다음 →</span>용어집</a>
   </div>
 </section>
@@ -557,9 +748,13 @@ print("채점 테스트 통과")</code></pre>
     <dt>과정 보상 모델(PRM)</dt><dd>풀이가 진행되는 중간 단계에도 점수를 주는 모델. 최종 답만 보는 결과 보상 모델(ORM)과 채점 단위가 다릅니다.</dd>
     <dt>Test-time compute</dt><dd>요청 처리 중 추가 풀이, 후보 생성, 검증 등에 쓰는 계산.</dd>
     <dt>Pass@k</dt><dd>후보 k개 중 하나라도 평가를 통과하는 비율. 후보를 실제로 골라 제출하는 시스템에는 선택 정확도도 필요합니다.</dd>
+    <dt>RLOO</dt><dd>현재 응답을 빼고 같은 문제의 나머지 응답 보상 평균으로 기준선을 만드는 REINFORCE 변형.</dd>
+    <dt>행동 정책과 오프폴리시</dt><dd>행동 정책은 롤아웃을 실제 생성한 분포입니다. 그 샘플을 다른 목표 정책의 업데이트에 사용하면 오프폴리시 차이가 생깁니다.</dd>
+    <dt>반환율과 반환한 답의 정답률</dt><dd>전체 요청에서 답을 반환한 비율과, 반환한 답 중 맞은 비율입니다. 두 값을 곱하면 전체 요청 중 정답 반환율이 됩니다.</dd>
+    <dt>쌍체 부트스트랩</dt><dd>같은 문제에 대한 두 방식의 결과를 한 쌍으로 유지한 채 문제를 복원 추출해 성능 차이의 변동을 추정하는 방법.</dd>
   </dl>
   <div class="footnav">
-    <a href="#ch6"><span class="dir">← 이전</span>토큰을 적게 써서 비교하기</a>
+    <a href="#ch10"><span class="dir">← 이전</span>추론 예산을 공정하게 비교하기</a>
     <a class="next" href="#app-b"><span class="dir">다음 →</span>참고문헌</a>
   </div>
 </section>
@@ -594,6 +789,16 @@ print("채점 테스트 통과")</code></pre>
     <div class="ref" id="ref-22"><span class="rid">[22]</span><span><span class="t">Open-R1</span><br><span class="a">Hugging Face · 2025 · 증류와 RL의 공개 레시피 및 데이터.</span><br><a class="u" href="https://github.com/huggingface/open-r1">원문 보기</a></span></div>
     <div class="ref" id="ref-23"><span class="rid">[23]</span><span><span class="t">Adaptive Guidance Accelerates Reinforcement Learning of Reasoning Models</span><br><span class="a">Nath et al. · 2025 · 주어진 후보 예산에서 새로 푼 문제와 기존 풀이 빈도 상승을 구분.</span><br><a class="u" href="https://arxiv.org/html/2506.13923">원문 보기</a></span></div>
     <div class="ref" id="ref-24"><span class="rid">[24]</span><span><span class="t">Curriculum Reinforcement Learning Can Incentivize Reasoning Capacity in LLMs Beyond the Base Model</span><br><span class="a">Cai et al. · 2026년 6월 프리프린트 · 교사 힌트와 커리큘럼을 더한 실험.</span><br><a class="u" href="https://arxiv.org/abs/2606.22317">원문 보기</a></span></div>
+    <div class="ref" id="ref-25"><span class="rid">[25]</span><span><span class="t">Simple statistical gradient-following algorithms for connectionist reinforcement learning</span><br><span class="a">Williams · 1992 · REINFORCE의 로그 확률 경사와 기준선.</span><br><a class="u" href="https://link.springer.com/article/10.1007/BF00992696">원문 보기</a></span></div>
+    <div class="ref" id="ref-26"><span class="rid">[26]</span><span><span class="t">Back to Basics: Revisiting REINFORCE Style Optimization for Learning from Human Feedback in LLMs</span><br><span class="a">Ahmadian et al. · 2024 · LLM 후학습에서 응답 단위 REINFORCE와 RLOO.</span><br><a class="u" href="https://arxiv.org/html/2402.14740">원문 보기</a></span></div>
+    <div class="ref" id="ref-27"><span class="rid">[27]</span><span><span class="t">DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models</span><br><span class="a">DeepSeek-AI · 2025 · KL 추정의 중요도 보정, 오프폴리시 시퀀스 마스킹과 생성·학습 불일치.</span><br><a class="u" href="https://arxiv.org/html/2512.02556">원문 보기</a></span></div>
+    <div class="ref" id="ref-28"><span class="rid">[28]</span><span><span class="t">Math-Shepherd: Verify and Reinforce LLMs Step-by-step without Human Annotations</span><br><span class="a">Wang et al. · 2023 프리프린트 · 후속 완성 샘플로 수학 풀이 단계에 자동 라벨 부여.</span><br><a class="u" href="https://arxiv.org/html/2312.08935">원문 보기</a></span></div>
+    <div class="ref" id="ref-29"><span class="rid">[29]</span><span><span class="t">Scaling Laws for Reward Model Overoptimization</span><br><span class="a">Gao et al. · 2022 프리프린트 · 대리 보상과 독립적인 기준 모델을 둔 RL·best-of-N 실험.</span><br><a class="u" href="https://arxiv.org/abs/2210.10760">원문 보기</a></span></div>
+    <div class="ref" id="ref-30"><span class="rid">[30]</span><span><span class="t">Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena</span><br><span class="a">Zheng et al. · 2023 · LLM 판정의 순서·길이 편향과 사람 선호 비교.</span><br><a class="u" href="https://arxiv.org/abs/2306.05685">원문 보기</a></span></div>
+    <div class="ref" id="ref-31"><span class="rid">[31]</span><span><span class="t">LiveCodeBench: Holistic and Contamination Free Evaluation of Large Language Models for Code</span><br><span class="a">Jain et al. · 2024 · 새로운 코딩 문제를 출제 시점에 따라 수집하는 평가.</span><br><a class="u" href="https://arxiv.org/abs/2403.07974">원문 보기</a></span></div>
+    <div class="ref" id="ref-32"><span class="rid">[32]</span><span><span class="t">Statistical Significance Tests for Machine Translation Evaluation</span><br><span class="a">Koehn · 2004 · 같은 평가 항목의 출력 쌍을 유지하는 부트스트랩 비교.</span><br><a class="u" href="https://aclanthology.org/W04-3250/">원문 보기</a></span></div>
+    <div class="ref" id="ref-33"><span class="rid">[33]</span><span><span class="t">Self-Refine: Iterative Refinement with Self-Feedback</span><br><span class="a">Madaan et al. · 2023 · 생성과 자기 피드백·수정을 반복하는 추론.</span><br><a class="u" href="https://arxiv.org/abs/2303.17651">원문 보기</a></span></div>
+    <div class="ref" id="ref-34"><span class="rid">[34]</span><span><span class="t">Large Language Models Cannot Self-Correct Reasoning Yet</span><br><span class="a">Huang et al. · 2023 프리프린트 · 외부 피드백 없는 자기 수정의 성능과 한계.</span><br><a class="u" href="https://arxiv.org/abs/2310.01798">원문 보기</a></span></div>
   </div>
   <div class="footnav">
     <a href="#app-a"><span class="dir">← 이전</span>용어집</a>
@@ -603,6 +808,8 @@ print("채점 테스트 통과")</code></pre>
 </div>
 </main>
 <script>
+const formatPercent = new Intl.NumberFormat('ko-KR', {style: 'percent', maximumFractionDigits: 1, minimumFractionDigits: 1});
+
 {
   const checks = [...document.querySelectorAll('input[name="reward"]')];
   const advantages = checks.map((_, index) => document.getElementById('adv-' + (index + 1)));
@@ -635,7 +842,6 @@ print("채점 테스트 통과")</code></pre>
   const probabilityInput = document.getElementById('budget-p');
   const countInput = document.getElementById('budget-k');
   const lengthInput = document.getElementById('budget-length');
-  const percent = new Intl.NumberFormat('ko-KR', {style: 'percent', maximumFractionDigits: 1, minimumFractionDigits: 1});
   const integer = new Intl.NumberFormat('ko-KR');
   const write = (name, value) => { document.getElementById('budget-' + name).value = value; };
 
@@ -657,7 +863,7 @@ print("채점 테스트 통과")</code></pre>
     const majority = majorityProbability(p, count);
     for (const [name, value] of [['single', p], ['oracle', oracle], ['vote', majority]]) {
       write(name, value);
-      write(name + '-label', percent.format(value));
+      write(name + '-label', formatPercent.format(value));
     }
     write('p-label', probabilityInput.value + '%');
     write('k-label', count + '개');
@@ -667,6 +873,45 @@ print("채점 테스트 통과")</code></pre>
 
   for (const input of [probabilityInput, countInput, lengthInput]) input.addEventListener('input', updateBudget);
   updateBudget();
+}
+
+{
+  const probabilityInput = document.getElementById('verify-p');
+  const truePositiveInput = document.getElementById('verify-t');
+  const falsePositiveInput = document.getElementById('verify-f');
+  const countInput = document.getElementById('verify-n');
+  const write = (name, value) => { document.getElementById('verify-' + name).value = value; };
+
+  function updateVerifier() {
+    const p = probabilityInput.valueAsNumber / 100;
+    const count = countInput.valueAsNumber;
+    const acceptedCorrect = p * truePositiveInput.valueAsNumber / 100;
+    const acceptedWrong = (1 - p) * falsePositiveInput.valueAsNumber / 100;
+    const accepted = acceptedCorrect + acceptedWrong;
+    const coverage = 1 - (1 - accepted) ** count;
+    const precision = accepted === 0 ? null : acceptedCorrect / accepted;
+    const correct = coverage * (precision ?? 0);
+    const wrong = coverage - correct;
+    const oracle = 1 - (1 - p) ** count;
+    const meanTrials = accepted === 0 ? count : coverage / accepted;
+
+    for (const [name, value] of [['oracle', oracle], ['correct', correct], ['wrong', wrong]]) {
+      write(name, value);
+      write(name + '-value', formatPercent.format(value));
+    }
+    write('p-label', probabilityInput.value + '%');
+    write('t-label', truePositiveInput.value + '%');
+    write('f-label', falsePositiveInput.value + '%');
+    write('n-label', count + '개');
+    write('precision', precision === null ? '—' : formatPercent.format(precision));
+    write('abstain', formatPercent.format(1 - coverage));
+    write('trials', meanTrials.toFixed(2) + '개');
+  }
+
+  for (const input of [probabilityInput, truePositiveInput, falsePositiveInput, countInput]) {
+    input.addEventListener('input', updateVerifier);
+  }
+  updateVerifier();
 }
 
 const sidebar = document.getElementById("sidebar");

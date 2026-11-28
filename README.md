@@ -44,7 +44,8 @@ FP8·MXFP4·NVFP4 포맷, QAT·BitNet 1.58비트, 커널·서빙 실전(Marlin·
 ### 시리즈 6권 · [추론 모델은 어떻게 만들어지나](6-reasoning-models/reasoning-book.html)
 SFT·DPO·검증 가능한 보상(RLVR)부터 GRPO 계산, DeepSeek-R1의 후학습과 증류,
 요청마다 더 생성하거나 검증하는 test-time compute까지 다룹니다.
-인터랙티브 2종(GRPO 그룹 통계·후보 수와 추론 예산)과 GPU 없이 실행하는 채점 예제를 포함합니다.
+심화편에는 정책 경사 유도, 롤아웃 확률 보정, 검증기의 오류, 추론 평가 설계를 담았습니다.
+인터랙티브 3종과 GPU 없이 실행하는 채점·통계 예제를 포함합니다.
 자세한 소개: [6-reasoning-models/README.md](6-reasoning-models/README.md)
 
 ---
