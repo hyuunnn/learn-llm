@@ -257,7 +257,7 @@ canvas{display:block;max-width:100%}
       FP8·MXFP4·NVFP4·BitNet 1.58비트의 포맷 전쟁까지, 커널·서빙 실전까지.
     </p>
     <div class="cover-meta">
-      버전 1.0 · 2026년 11월 · 단일 HTML 파일 (그림 5, 인터랙티브 3종, 참고문헌 26)<br>
+      버전 1.0 · 2026년 11월 · 단일 HTML 파일 (그림 3, 인터랙티브 3종, 참고문헌 28)<br>
       시리즈 4권 — <a href="../1-speculative-decoding/speculative-decoding-book.html">1권 «투기적 디코딩 완전 정복»</a> · <a href="../2-transformer-a-z/transformer-a2z.html">2권 «트랜스포머 A-Z»</a> · <a href="../3-kv-cache-optimization/kv-cache-book.html">3권 «KV 캐시 &amp; 어텐션 최적화»</a>와 이어집니다
     </div>
     <div class="cover-start"><a href="#ch0">읽기 시작 →</a></div>
@@ -300,7 +300,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">0.2</span>왜 가중치 양자화인가 — 절약의 체감</h2>
   <ul>
-    <li><strong>메모리:</strong> 7B = FP16 14GB → INT4 4GB(스케일 포함 ~4.5GB). 24GB 소비자 GPU에서 70B를 Q4로 구동 가능(35GB). 3권 1장의 "KV 320KiB/토큰"과 곱해지는 효과입니다 — 모델 4GB + KV 여유 20GB.</li>
+    <li><strong>메모리:</strong> 7B = FP16 14GB → INT4 ~4.1GB(GPTQ g128, 스케일 포함). 70B는 Q4에서 <strong>~43GB</strong>(llama.cpp 공식 표) — 48GB급 카드 하나로 구동되는 크기입니다. 3권 1장의 "KV 320KiB/토큰"과 곱해지는 효과도 큽니다 — 80GB GPU에서 모델을 4GB로 줄이면 KV로 남는 공간이 76GB(데모 ② 참고).</li>
     <li><strong>다운로드·디스크:</strong> 체크포인트 파일 크기도 그대로 줄어듭니다(배포 비용).</li>
     <li><strong>디코드 속도:</strong> 디코드는 메모리 대역폭 병목(1권 1장)이므로 가중치를 1/4로 읽으면 토큰당 읽기도 감소 — <strong>배치가 작을 때 4비트가 빠른</strong> 이유(8장에서 "항상 빨라지는 건 아니다"까지 다룹니다).</li>
     <li><strong>에너지·비용:</strong> 메모리 접근이 줄면 전력도 줄어듭니다.</li>
@@ -322,7 +322,7 @@ canvas{display:block;max-width:100%}
           <option value="32">FP32</option>
           <option value="16" selected>FP16/BF16</option>
           <option value="8">FP8 / INT8</option>
-          <option value="4.5" selected>INT4 (그룹128)</option>
+          <option value="4.14" selected>INT4 (그룹128)</option>
           <option value="2">2비트</option>
         </select>
       </div>
@@ -333,7 +333,7 @@ canvas{display:block;max-width:100%}
         <div class="kpi"><div class="v" id="qm-free">–</div><div class="l">80GB HBM에서 KV로 남는 공간</div></div>
       </div>
       <div class="w-note">
-        파라미터 수 × 비트폭/8이 기본이고, 그룹 스케일(128당 2바이트) 오버헤드를 더해 실제 저장량을 계산합니다.
+        파라미터 수 × 실효 비트폭/8로 계산합니다 — 선택 값은 스케일 오버헤드를 포함한 실효값(GPTQ g128 ≈4.14·gpt-oss MXFP4 4.25)입니다.
         "80GB에서 KV로 남는 공간"은 3권 1장의 계산과 곱해집니다 — <b>가중치를 줄이면 같은 GPU에서
         더 긴 컨텍스트·더 큰 배치</b>를 담을 수 있습니다(3권 5장의 KV 양자화와는 독립적인 레버).
       </div>
@@ -400,13 +400,48 @@ canvas{display:block;max-width:100%}
     </tbody>
   </table></div>
   <p class="tbl-note">표 1-1. 수치 형식 지도. 부동소수점은 "지수(범위)+가수(정밀도)"를 분리 배분하고, 정수는 균등 격자다.</p>
+  <figure class="fig">
+  <svg viewBox="0 0 780 250" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
+    <rect x="0" y="0" width="780" height="250" fill="#fafbfd"/>
+    <text x="16" y="24" font-size="13" font-weight="700" fill="#26262a">비트 필드의 배분 — 지수(범위) vs 가수(정밀도)</text>
+    <!-- rows: y start 46, row height 34 -->
+    <!-- FP32 -->
+    <text x="16" y="68" font-size="12" font-weight="700" fill="#5a626e">FP32</text>
+    <rect x="86" y="52" width="14" height="20" fill="#4b5563"/><rect x="86" y="52" width="112" height="20" fill="#93a1b3"/><rect x="200" y="52" width="322" height="20" fill="#c9d3e2"/>
+    <text x="358" y="66" font-size="10" fill="#5a626e">가수 23 (정밀)</text>
+    <!-- FP16 -->
+    <text x="16" y="102" font-size="12" font-weight="700" fill="#5a626e">FP16</text>
+    <rect x="86" y="86" width="14" height="20" fill="#4b5563"/><rect x="86" y="86" width="70" height="20" fill="#f59e0b"/><rect x="158" y="86" width="140" height="20" fill="#fde3b8"/>
+    <text x="220" y="100" font-size="10" fill="#92620c">지수 5 → 범위 좁음 · 가수 10</text>
+    <!-- BF16 -->
+    <text x="16" y="136" font-size="12" font-weight="700" fill="#2563eb">BF16</text>
+    <rect x="86" y="120" width="14" height="20" fill="#4b5563"/><rect x="86" y="120" width="112" height="20" fill="#2563eb"/><rect x="200" y="120" width="98" height="20" fill="#bfdbfe"/>
+    <text x="316" y="134" font-size="10" fill="#1d4ed8">지수 8 = FP32 동일(범위) · 가수 7</text>
+    <!-- FP8 e4m3 -->
+    <text x="16" y="170" font-size="12" font-weight="700" fill="#2563eb">FP8 e4m3</text>
+    <rect x="86" y="154" width="14" height="20" fill="#4b5563"/><rect x="86" y="154" width="56" height="20" fill="#2563eb"/><rect x="144" y="154" width="42" height="20" fill="#bfdbfe"/>
+    <text x="200" y="168" font-size="10" fill="#1d4ed8">지수 4 · 가수 3 · 최대 448 (Inf 없음)</text>
+    <!-- INT4 -->
+    <text x="16" y="204" font-size="12" font-weight="700" fill="#5a626e">INT4</text>
+    <rect x="86" y="188" width="14" height="20" fill="#4b5563"/><rect x="86" y="188" width="56" height="20" fill="#059669"/>
+    <text x="200" y="202" font-size="10" fill="#047857">균등 격자 16단계 — 스케일로 위치·간격 결정</text>
+    <!-- legend -->
+    <rect x="86" y="222" width="12" height="12" fill="#2563eb"/><text x="88" y="232" font-size="10" fill="#5a626e">지수(범위)</text>
+    <rect x="170" y="222" width="12" height="12" fill="#bfdbfe"/><text x="188" y="232" font-size="10" fill="#5a626e">가수(정밀도)</text>
+    <rect x="270" y="222" width="12" height="12" fill="#059669"/><text x="288" y="232" font-size="10" fill="#5a626e">정수 격자</text>
+    <text x="470" y="232" font-size="10" fill="#8a93a0">BF16이 표준인 이유 = 지수를 FP32 그대로 유지</text>
+  </svg>
+  <figcaption>그림 1-1. 수치 형식의 비트 필드. 부동소수점은 지수(범위)와 가수(정밀도)를 분리 배분하고 정수는 균등 격자 — FP16의 좁은 범위가 문제가 되어 BF16이 표준이 됐다.</figcaption>
+  </figure>
+
   <div class="co intuition">
     <div class="co-title">💡 왜 BF16이 표준이 되었나</div>
     <p>
       FP16은 지수 5비트라 범위가 좁아(최대 65,504) 손실·지수 폭발에 취약합니다. BF16은 FP32의
       지수 8비트를 그대로 가져오고 <strong>가수만 7비트로 줄여</strong> "범위는 FP32, 정밀도는 낮음"을 만들었습니다 —
       정밀도는 누적 연산(FP32 어큐뮬레이터)으로 보완하면 되지만 범위는 줄이면 폭발합니다.
-      가중치 분포가 넓은 LLM에서 범위가 살아남는 것이 더 중요하다는 실용적 결론입니다.
+      가중치 분포가 넓은 LLM에서 범위가 살아남는 것이 더 중요하다는 실용적 결론입니다 —
+      Google이 정리한 근거 문장은 "신경망은 가수보다 지수 크기에 훨씬 민감하다"입니다(<a class="cite" href="#ref-23">[23]</a>).
     </p>
   </div>
 
@@ -467,11 +502,11 @@ canvas{display:block;max-width:100%}
     <tbody>
       <tr><td>per-tensor</td><td>1개/텐서</td><td>~0%</td><td>가장 저렴·가장 무딤 — 활성·FP8 표준</td></tr>
       <tr><td>per-channel</td><td>1개/출력 채널</td><td>미미(수천 개)</td><td>채널별 분포 차이 흡수 — 가중치 표준</td></tr>
-      <tr><td><strong>per-group (G=128)</strong></td><td>1개/128값</td><td>스케일·제로 2바이트/128 → ~12.5%</td><td><strong>4비트 가중치 표준</strong> — GPTQ·AWQ·GGUF</td></tr>
+      <tr><td><strong>per-group (G=128)</strong></td><td>1개/128값</td><td>스케일 FP16 1개/128 → +0.125bpw(~3%)</td><td><strong>4비트 가중치 표준</strong> — GPTQ·AWQ·GGUF</td></tr>
       <tr><td>per-token (활성)</td><td>1개/토큰</td><td>런타임 계산</td><td>W8A8·FP8 활성</td></tr>
     </tbody>
   </table></div>
-  <p class="tbl-note">표 1-2. 그룹화 단위. 그룹이 작아질수록 격자가 분포에 밀착해 품질이 좋아지지만 스케일 저장·연산 비용이 늘어난다. INT4에서 "4비트+그룹 128 스케일"의 실제 저장량은 4.5비트/값 정도.</p>
+  <p class="tbl-note">표 1-2. 그룹화 단위. 그룹이 작아질수록 격자가 분포에 밀착해 품질이 좋아지지만 스케일 저장·연산 비용이 늘어난다. INT4 g128의 실제 저장량은 스케일(FP16 0.125bpw)·제로포인트 포함 ~4.14bpw(GPTQ 기준) — llama.cpp Q4_K는 슈퍼블록 구조로 4.5bpw(8.1절).</p>
 
   <h2><span class="secno">1.4</span>계산은 어떻게 하나 — dequant-on-the-fly</h2>
   <p>
@@ -481,13 +516,44 @@ canvas{display:block;max-width:100%}
     연산 정밀도는 유지됩니다. 즉 <strong>양자화는 "저장·이동"의 기술</strong>이고, 계산 자체는
     대체로 고정밀 누적을 씁니다. FP8/FP4 텐서코어는 이 경계를 한 단계 안으로 당겨온 것입니다.
   </p>
+  <figure class="fig">
+  <svg viewBox="0 0 780 230" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
+    <defs><marker id="qar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5a626e"/></marker></defs>
+    <rect x="0" y="0" width="780" height="230" fill="#fafbfd"/>
+    <text x="16" y="24" font-size="13" font-weight="700" fill="#26262a">dequant-on-the-fly — 저장은 4비트, 계산은 16비트</text>
+    <!-- memory -->
+    <rect x="24" y="60" width="170" height="96" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.6"/>
+    <text x="109" y="86" font-size="12" font-weight="700" fill="#2563eb" text-anchor="middle">메모리 (HBM)</text>
+    <rect x="44" y="100" width="46" height="14" fill="#059669"/><rect x="94" y="100" width="46" height="14" fill="#059669"/><rect x="44" y="118" width="46" height="14" fill="#059669"/><rect x="94" y="118" width="46" height="14" fill="#059669"/>
+    <text x="86" y="145" font-size="10" fill="#047857" text-anchor="middle">INT4 격자 값 q (1/4 크기)</text>
+    <!-- kernel -->
+    <rect x="290" y="60" width="200" height="96" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="1.6"/>
+    <text x="390" y="86" font-size="12" font-weight="700" fill="#d97706" text-anchor="middle">커널 (dequant-on-the-fly)</text>
+    <text x="390" y="112" font-size="11" fill="#92620c" text-anchor="middle">x̂ = s · q   (격자 → 실수)</text>
+    <text x="390" y="132" font-size="10" fill="#92620c" text-anchor="middle">읽는 대역폭 1/4 · 변환 비용은 커널 내부</text>
+    <!-- tensor core -->
+    <rect x="586" y="60" width="170" height="96" rx="10" fill="#ffffff" stroke="#059669" stroke-width="1.6"/>
+    <text x="671" y="86" font-size="12" font-weight="700" fill="#059669" text-anchor="middle">텐서코어</text>
+    <text x="671" y="112" font-size="11" fill="#047857" text-anchor="middle">FP16 곱셈 · FP32 누적</text>
+    <text x="671" y="132" font-size="10" fill="#047857" text-anchor="middle">정밀도 유지</text>
+    <!-- arrows -->
+    <line x1="198" y1="108" x2="284" y2="108" stroke="#5a626e" stroke-width="1.6" marker-end="url(#qar)"/>
+    <line x1="494" y1="108" x2="580" y2="108" stroke="#5a626e" stroke-width="1.6" marker-end="url(#qar)"/>
+    <text x="240" y="96" font-size="10" fill="#5a626e" text-anchor="middle">압축 상태로 읽기</text>
+    <text x="537" y="96" font-size="10" fill="#5a626e" text-anchor="middle">실수로 곱함</text>
+    <text x="16" y="200" font-size="11" fill="#5a626e">→ 디코드(메모리 병목)에서 가중치 읽기가 1/4이 되는 이득이 그대로 속도가 된다(8.3절).</text>
+    <text x="16" y="218" font-size="11" fill="#5a626e">→ 프리필(컴퓨트 병목)에서는 dequant 비용이 병목이 될 수 있다 — FP8·네이티브 FP4 텐서코어가 이 경계를 안으로 당겨온 것.</text>
+  </svg>
+  <figcaption>그림 1-2. dequant-on-the-fly. 양자화는 "저장·이동"의 기술이고 계산은 고정밀 누적 — Marlin 커널(8.1절)이 이 패턴의 대표 구현이다.</figcaption>
+  </figure>
+
 
   <h2><span class="secno">1.5</span>1장 요약</h2>
   <ul>
     <li>부동소수점은 지수(범위)+가수(정밀도) 배분, 정수는 균등 격자 — BF16이 표준인 이유는 범위.</li>
     <li>양자화 = 스케일·제로포인트로 정의된 격자 매핑 — 비트 1 증가 시 오차 절반.</li>
     <li>클리핑 딜레마(아웃라이어 vs 오차)가 모든 방법론의 출발점.</li>
-    <li>그룹화(per-channel·G=128)가 4비트의 실용성을 만든다 — 오버헤드 ~12.5%.</li>
+    <li>그룹화(per-channel·G=128)가 4비트의 실용성을 만든다 — 스케일 오버헤드는 +0.125bpw 수준.</li>
   </ul>
 
   <div class="footnav">
@@ -517,6 +583,7 @@ canvas{display:block;max-width:100%}
     <li><strong>8비트:</strong> 격자가 충분히 촘촘해 RTN으로도 품질 손실이 사실상 관측되지 않습니다 — Nagel 화이트페이퍼(2021 <a class="cite" href="#ref-14">[14]</a>)가 W8A8 RTN이 FP32 대비 0.7% 이내로 유지됨을 보고하며, 8비트 양자화가 "공짜"로 여겨지는 근거이고 FP8(6장)이 표준 선택이 된 이유이기도 합니다.</li>
     <li><strong>4비트 per-tensor:</strong> 격자가 16단계뿐인데 아웃라이어 하나가 스케일을 밀어붙이면 <strong>대다수 값이 최저 격자에 묶여</strong> 퍼플렉시티가 폭발합니다. GPTQ 논문의 실측(OPT-175B 4비트: RTN 10.54 vs FP16 8.34, 3비트 RTN은 7,300)이 그 증거이며(3.3절), 단일 그룹 4비트는 실전에서 쓰기 어렵습니다.</li>
     <li><strong>4비트 per-group(128):</strong> 스케일을 128값마다 따로 잡으면 격자가 국소 분포에 밀착해 다시 쓸 만해집니다 — 그룹화가 "RTN이 4비트에서 생존"하는 조건이지만, 채널별 아웃라이어 문제는 남습니다(5장).</li>
+    <li><strong>그런데 왜 하필 4비트인가:</strong> 3~8비트 추론 scaling law(35,000+ 실험 <a class="cite" href="#ref-20">[20]</a>)의 결론 — <strong>"같은 총 비트 예산에서 4비트가 거의 보편적으로 최적"</strong>. 같은 메모리라면 "60B 4비트"가 "30B 8비트"보다 낫다는 것 — 양자화 연구가 4비트에 몰린 이유 자체가 scaling law입니다.</li>
   </ul>
 
   <h2><span class="secno">2.2</span>RTN의 구조적 한계 — 오차가 혼자 결괄</h2>
@@ -541,7 +608,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">2.3</span>왜 LLM 가중치는 특히 까다로운가</h2>
   <ul>
-    <li><strong>아웃라이어 채널:</strong> LLM의 활성에는 몇 개의 차원이 나머지보다 수십~수백 배 큰 값(아웃라이어 특징)을 갖는 현상이 있고(5장), 이 채널과 <em>결합되는 가중치 행</em>의 값 분포도 넓어집니다.</li>
+    <li><strong>아웃라이어 채널:</strong> LLM의 활성에는 몇 개의 차원이 나머지보다 최대 20배 큰 값(아웃라이어 특징)을 갖는 현상이 있고(5장), 이 채널과 <em>결합되는 가중치 행</em>의 값 분포도 넓어집니다.</li>
     <li><strong>전파 깊이:</strong> 수십~수백 층을 거치며 작은 오차도 누적·증폭됩니다 — 각 층의 1% 오차가 40층을 거치면 무시 못 합니다.</li>
     <li><strong>스케일의 계층 구조:</strong> 층별·채널별 가중치 분포 차이가 커서 per-tensor 스케일 하나로는 감당이 안 됩니다(1.3절 그룹화가 답).</li>
   </ul>
@@ -565,7 +632,7 @@ canvas{display:block;max-width:100%}
     <div class="kicker">제3장 · PTQ I</div>
     <h1 class="ch-title">GPTQ — 오차 보상의 수학</h1>
     <p class="ch-lead">
-      2장의 직관을 알고리즘으로 만든 것이 GPTQ(Frantar et al., 2023)입니다 —
+      2장의 직관을 알고리즘으로 만든 것이 GPTQ(Frantar et al., 2023 <a class="cite" href="#ref-1">[1]</a>)입니다 —
       <strong>"각 가중치의 반올림 오차를 남은 가중치에 분배해 상쇄"</strong>하는 보상 체계.
       4비트에서 RTN과 차이를 만드는 첫 실용 기술입니다.
     </p>
@@ -590,7 +657,7 @@ canvas{display:block;max-width:100%}
     OBQ는 <strong>한 가중치를 양자화할 때마다 그 오차를 헤시안 역으로 나눠 남은 모든 가중치에
     분배(보상)</strong>합니다 — "w₁을 4로 반올림하며 생긴 오차를 w₂·w₃에 미리 빼서 저장"하는 것.
     하지만 OBQ는 가중치 하나당 행렬 갱신이 필요해 <strong>느립니다</strong>. GPTQ의 기여는 절차를
-    재구성해 <strong>대규모 모델에서도 실용적인 시간</strong>(가중치 GB당 수십 분~수십 분 단위)에
+    재구성해 <strong>대규모 모델에서도 실용적인 시간</strong>(단일 A100에서 13B 약 21분·175B 약 4시간)에
     처리한 것입니다:
   </p>
   <ul>
@@ -648,8 +715,8 @@ canvas{display:block;max-width:100%}
     유지하는 것만으로 4비트 양자화 품질이 크게 회복됩니다 — 논문의 핵심 실험(OPT-1.3B, INT3-g128):
     RTN 퍼플렉시티 119.00 → 활성 크기 기준으로 상위 <strong>0.1%만</strong> FP16 유지하면 25.03, 1%면 16.91.
     결정적으로 <strong>가중치 크기 기준 선택은 108.71로 거의 효과가 없고 랜덤은 119.76</strong> —
-    "salient는 가중치가 아니라 활성이 정의한다"는 AWQ 제목의 실증입니다 — 양자화를 "생략"하는 게 아니라
-    <strong>보호</strong>하는 두 가지 방법:
+    "salient는 가중치가 아니라 활성이 정의한다"는 AWQ 제목의 실증입니다.
+    그렇다면 salient를 보호하는 방법은 어떤 것들이 있을까 — 두 가지 직관적 선택지가 있지만 둘 다 함정입니다:
   </p>
   <ul>
     <li><strong>혼합 정밀도(mixed precision):</strong> salient 채널만 FP16 — 가장 직접적이지만 커널이 가중치 형식을 섞어 처리해야 해 <strong>하드웨어 효율이 나빠집니다</strong>.</li>
@@ -729,7 +796,7 @@ canvas{display:block;max-width:100%}
   <h2><span class="secno">5.1</span>현상 — 0.1%의 차원이 분포를 지배한다</h2>
   <p>
     LLM의 활성에는 <strong>특정 소수 차원이 나머지보다 최대 20배 큰 값</strong>을 반복적으로 갖는 현상이
-    있습니다(시리즈 2권 "Massive Activations"의 어텐션 sink와 같은 뿌리). LLM.int8 논문은 이 차원이
+    있습니다(시리즈 2권 "Massive Activations"의 어텐션 sink와 같은 뿌리 <a class="cite" href="#ref-7">[7]</a>). LLM.int8 논문은 이 차원이
     전체의 <strong>약 0.1%</strong>이고 나머지 차원이 보통 [−3.5, 3.5] 범위일 때 아웃라이어는 [−60, −6] 또는
     [6, 60] 구간에 나타난다고 측정하며, SmoothQuant 논문은 <strong>6.7B를 넘기는 순간부터 체계적으로
     나타나기 시작한다</strong>고 정의합니다.
@@ -742,7 +809,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">5.2</span>LLM.int8() — 아웃라이어를 분리하라</h2>
   <p>
-    LLM.int8()(Dettmers et al., 2022)의 해법은 <strong>아웃라이어 차원을 찾아 FP16 경로로 분리</strong>하는 것 —
+    LLM.int8()(Dettmers et al., 2022 <a class="cite" href="#ref-4">[4]</a>)의 해법은 <strong>아웃라이어 차원을 찾아 FP16 경로로 분리</strong>하는 것 —
     대다수 차원은 INT8×INT8, 소수 아웃라이어 차원만 FP16으로 계산해 합산합니다.
     대규모 모델(175B)에서 품질을 유지하는 것이 실증됐지만, <strong>두 경로를 분리 계산하는 오버헤드가
     있습니다</strong> — BLOOM-176B 단일 요청에서 약 <strong>6% 감속</strong>(배치가 커지면 흡수되고, GPU 수를
@@ -753,7 +820,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">5.3</span>SmoothQuant — 아웃라이어를 가중치로 이주</h2>
   <p>
-    SmoothQuant(Xiao et al., 2022)의 발상: 활성은 런타임에 매번 새로 만들어지니 어렵지만
+    SmoothQuant(Xiao et al., 2022 <a class="cite" href="#ref-3">[3]</a>)의 발상: 활성은 런타임에 매번 새로 만들어지니 어렵지만
     <strong>가중치는 정적</strong>입니다. 활성을 s로 나누고 가중치를 s로 곱하는 등가변환(AWQ 4.2절과 같은 원리)을
     <strong>전체 행렬 균형이 맞도록</strong> 적용하면 — 활성의 아웃라이어가 가중치 쪽으로 "이주"해
     양쪽 모두 다루기 쉬운 분포가 됩니다:
@@ -793,10 +860,47 @@ canvas{display:block;max-width:100%}
       LLM.int8은 아웃라이어를 <em>분리</em>, SmoothQuant는 <em>이주</em>, 회전은 <em>재배치</em>합니다.
       하다마드 회전은 직교 변환이라 출력 분포가 변하지 않는다는 것이 수학적 핵심 — 이 아이디어는
       8.2절의 NVFP4 서빙에서도 실제로 쓰입니다("Hadamard 입력 변환이 커널에 퓨즈됨"). vLLM 문서가
-      언급했던 QuIP 스타일 hadacard transform_config가 같은 계열입니다. 연구 계열로 SpinQuant 등이
+      언급했던 QuIP 스타일 Hadamard transform_config가 같은 계열입니다. 연구 계열로 SpinQuant 등이
       있으며(회전 행렬을 학습), 활성 4비트(W4A4)의 실용성은 이 회전 계열이 열어준 영역입니다.
     </p>
   </div>
+
+
+  <figure class="fig">
+  <svg viewBox="0 0 780 260" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
+    <defs><marker id="qar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5a626e"/></marker></defs>
+    <rect x="0" y="0" width="780" height="260" fill="#fafbfd"/>
+    <text x="16" y="24" font-size="13" font-weight="700" fill="#26262a">아웃라이어 대응 3계열 — 분리 · 이주 · 회전</text>
+    <!-- panel 1: separate -->
+    <rect x="20" y="44" width="236" height="150" rx="10" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+    <text x="138" y="68" font-size="12" font-weight="700" fill="#d97706" text-anchor="middle">① 분리 — LLM.int8</text>
+    <rect x="40" y="82" width="196" height="26" rx="6" fill="#dbeafe"/><text x="138" y="99" font-size="10" fill="#1d4ed8" text-anchor="middle">99.9% 차원 → INT8×INT8</text>
+    <rect x="40" y="116" width="196" height="26" rx="6" fill="#fde3b8"/><text x="138" y="133" font-size="10" fill="#92620c" text-anchor="middle">아웃라이어 0.1% → FP16 경로</text>
+    <text x="138" y="164" font-size="10" fill="#5a626e" text-anchor="middle">두 경로를 합산 — 오버헤드 있음</text>
+    <!-- panel 2: migrate -->
+    <rect x="272" y="44" width="236" height="150" rx="10" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+    <text x="390" y="68" font-size="12" font-weight="700" fill="#059669" text-anchor="middle">② 이주 — SmoothQuant</text>
+    <rect x="292" y="84" width="90" height="30" rx="6" fill="#fee2e2"/><text x="337" y="103" font-size="10" fill="#991b1b" text-anchor="middle">활성 (큼)</text>
+    <rect x="398" y="84" width="90" height="30" rx="6" fill="#e5e7eb"/><text x="443" y="103" font-size="10" fill="#4b5563" text-anchor="middle">가중치 (작음)</text>
+    <path d="M 360 128 L 420 128" stroke="#5a626e" stroke-width="1.6" marker-end="url(#qar2)"/>
+    <text x="390" y="122" font-size="10" fill="#047857" text-anchor="middle">s로 균형 재배분</text>
+    <rect x="292" y="140" width="90" height="30" rx="6" fill="#e5e7eb"/><text x="337" y="159" font-size="10" fill="#4b5563" text-anchor="middle">활성 (균형)</text>
+    <rect x="398" y="140" width="90" height="30" rx="6" fill="#e5e7eb"/><text x="443" y="159" font-size="10" fill="#4b5563" text-anchor="middle">가중치 (균형)</text>
+    <text x="390" y="184" font-size="10" fill="#5a626e" text-anchor="middle">W8A8 실용화 — α로 강도 조절</text>
+    <!-- panel 3: rotate -->
+    <rect x="524" y="44" width="236" height="150" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="642" y="68" font-size="12" font-weight="700" fill="#2563eb" text-anchor="middle">③ 회전 — QuaRot 계열</text>
+    <circle cx="642" cy="128" r="44" fill="none" stroke="#bfdbfe" stroke-width="2"/>
+    <circle cx="672" cy="112" r="5" fill="#dc2626"/><circle cx="614" cy="144" r="5" fill="#dc2626"/>
+    <line x1="642" y1="128" x2="642" y2="128" stroke="none"/>
+    <path d="M 672 112 A 44 44 0 0 1 614 144" fill="none" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="4 3"/>
+    <circle cx="642" cy="84" r="4" fill="#2563eb"/><circle cx="642" cy="172" r="4" fill="#2563eb"/>
+    <text x="642" y="206" font-size="10" fill="#1d4ed8" text-anchor="middle">좌표계를 돌려 아웃라이어를 모든 차원에 분산</text>
+    <text x="16" y="226" font-size="11" fill="#5a626e">회전은 출력을 유지하는 직교 변환(계산 불변성) — W4A4(활성까지 4비트)를 연 구현은 NVFP4 서빙에도 등장(8.2절).</text>
+    <text x="16" y="244" font-size="11" fill="#5a626e">분리는 "제외", 이주는 "재분배", 회전은 "재배치" — 같은 문제의 세 방향.</text>
+  </svg>
+  <figcaption>그림 5-1. 아웃라이어 대응의 3계열. LLM.int8(분리)·SmoothQuant(이주)·QuaRot 계열(회전)은 모두 "출력은 그대로, 분포만 다루기 쉽게"라는 같은 원리의 다른 방향이다.</figcaption>
+  </figure>
 
   <h2><span class="secno">5.5</span>5장 요약</h2>
   <ul>
@@ -828,7 +932,7 @@ canvas{display:block;max-width:100%}
     INT8의 격자는 균등합니다 — 값이 크든 작든 오차가 같습니다. FP8은 지수 비트가 있어
     <strong>값이 클수록 격자도 넓어지고 작을수록 촘촘해지는</strong> 자동 적응 격자입니다.
     가중치 분포(대체로 0 중심·로그 스케일)에 이 구조가 잘 맞아, <strong>캘리브레이션 없이
-    min/max 스케일만으로도 품질 손실이 거의 없는</strong> 8비트가 됩니다(2장 RTN 8비트 관찰의 포맷 버전).
+    min/max 스케일만으로도 품질 손실이 거의 없는</strong> 8비트가 됩니다(2장 RTN 8비트 관찰의 포맷 버전 — 형식 정의는 NVIDIA·Intel·Arm의 FP8 논문 <a class="cite" href="#ref-22">[22]</a>).
   </p>
   <ul>
     <li><strong>가중치 FP8의 두 방식:</strong> ① <strong>온라인(dynamic) 양자화</strong> — FP16 체크포인트를 로드 시 FP8로 변환(vLLM <code>--quantization fp8</code>), 준비 없이 적용되지만 스케일 단위가 거침(per-tensor). ② <strong>체크포인트 저장형 FP8</strong> — 변환 시점에 채널별·블록별 스케일을 정밀 계산해 저장(Qwen 등 공식 FP8 체크포인트).</li>
@@ -851,7 +955,7 @@ canvas{display:block;max-width:100%}
       <tr><td>하드웨어</td><td>AMD 등 폭넓은 지원</td><td>Blackwell 텐서코어 네이티브</td></tr>
     </tbody>
   </table></div>
-  <p class="tbl-note">표 6-1. FP4 블록 스케일 두 표준.</p>
+  <p class="tbl-note">표 6-1. FP4 블록 스케일 두 표준. MX 계열은 AMD·Arm·Intel·Meta·Microsoft·NVIDIA·Qualcomm이 OCP 표준으로 공동 규격화한 Microscaling 포맷(<a class="cite" href="#ref-28">[28]</a>).</p>
   <p>
     실제 사례의 수치 — gpt-oss(2025-08 <a class="cite" href="#ref-12">[12]</a>)는 <strong>"네이티브 MXFP4로 양자화된
     상태"</strong>로 공개됐고, 그 덕분에 <strong>117B 파라미터·토큰당 5.1B 활성 모델이 단일 80GB GPU 안에서
@@ -866,7 +970,7 @@ canvas{display:block;max-width:100%}
   <p>
     OpenAI gpt-oss(2025-08)는 MoE 전문가 가중치를 <strong>MXFP4로 "처음부터" 저장</strong>해 배포한
     대표 사례입니다 — 117B 파라미터 모델이 단일 80GB GPU에 들어가는 것이 포맷 덕분이라는 점에서
-    "양자화 친화적 설계"의 시대가 왔음을 보여줍니다(정확한 구성 — 어텐션 층은 bf16 유지 등 — 리서치 검증 대기).
+    "양자화 친화적 설계"의 시대가 왔음을 보여줍니다(구성 — MoE 가중치만 MXFP4·어텐션은 bf16 — 은 6.2절).
     체크포인트 자체가 저비트 포맷이면 <em>다운로드·로드·메모리가 전부 저비트</em> — 변환 파이프라인이 사라집니다.
   </p>
 
@@ -916,7 +1020,7 @@ canvas{display:block;max-width:100%}
   <ul>
     <li><strong>필요성:</strong> PTQ의 붕괴 지점(4비트 이하·2비트)에서 QAT는 훈련으로 회복합니다 — 근본적으로 "모델의 분포"를 격자에 맞게 바꾸는 유일한 방법.</li>
     <li><strong>비용:</strong> 재훈련 데이터·컴퓨트·시간이 필요 — 실무에서는 "대형 모델의 전체 재훈련"이 어렵기 때문에 <strong>PTQ가 우세한 현실</strong>(8장 의사결정).</li>
-    <li><strong>학습된 스케일(LSQ):</strong> 스케일을 파라미터로 학습해 격자를 데이터에 맞게 조정하는 기법 계열.</li>
+    <li><strong>학습된 스케일(LSQ, ICLR 2020 <a class="cite" href="#ref-27">[27]</a>):</strong> 스케일(step size)을 파라미터로 학습해 격자를 데이터에 맞게 조정하는 기법 — 2/3/4비트에서 당시 ImageNet 최고 정확도·3비트가 전정밀과 일치함을 보여 연구 계보의 뿌리가 됩니다.</li>
   </ul>
 
   <h2><span class="secno">7.2</span>하드웨어 벤더의 QAT·QAD — 4비트의 공식화</h2>
@@ -934,7 +1038,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">7.3</span>BitNet — 1.58비트의 극단</h2>
   <p>
-    BitNet(Microsoft Research 계열)은 가중치를 <strong>3개 값 {−1, 0, 1}</strong>로만 표현합니다 —
+    BitNet(Microsoft Research <a class="cite" href="#ref-6">[6]</a>)은 가중치를 <strong>3개 값 {−1, 0, 1}</strong>로만 표현합니다 —
     log₂3 ≈ <strong>1.58비트</strong>. 핵심은 <strong>"PTQ로 3값에 밀어 넣는" 것이 아니라 처음부터
     ternary로 훈련</strong>하는 것입니다(2.7비트 이하로 PTQ가 불가능함을 보여주는 사례이기도 합니다).
     논문의 결론: 같은 모델 크기·훈련 토큰 수 조건에서 FP16 Transformer LLM과 <strong>퍼플렉시티·
@@ -986,19 +1090,20 @@ canvas{display:block;max-width:100%}
   <div class="tbl-wrap"><table>
     <thead><tr><th>라이브러리·커널</th><th>형식</th><th>특성</th></tr></thead>
     <tbody>
-      <tr><td><strong>Marlin</strong> <a class="cite" href="#ref-15">[15]</a></td><td>INT4(GPTQ/AWQ 변형)·FP8·FP4</td><td>혼합입력(FP16 활성×INT4 가중치) 커널 — 이론 최대 <strong>3.87×</strong>(스케일 오버헤드로 4× 아님), 이전 커널의 배치 1~2 한계를 <strong>배치 16~32까지</strong> 유지, vLLM 통합 최대 2.8×. Hopper는 미최적화 → 후속 Machete</td></tr>
+      <tr><td><strong>Marlin</strong> <a class="cite" href="#ref-15">[15]</a><a class="cite" href="#ref-11">[11]</a></td><td>INT4(GPTQ/AWQ 변형)·FP8·FP4</td><td>혼합입력(FP16 활성×INT4 가중치) 커널 — 이론 최대 <strong>3.87×</strong>(스케일 오버헤드로 4× 아님), 이전 커널의 배치 1~2 한계를 <strong>배치 16~32까지</strong> 유지, vLLM 통합 최대 2.8×. Hopper는 미최적화 → 후속 Machete</td></tr>
       <tr><td>ExLlamaV2→V3</td><td>EXL2(가변 2~8bpw)→EXL3(QTIP 계열)</td><td>로컬 추론 커뮤니티 표준 — 중요 열에 비트를 더 배분해 임의 평균 비트레이트. V2는 아카이브·개발은 V3로 이동</td></tr>
       <tr><td>bitsandbytes</td><td>NF4·int8</td><td><strong>로드 시(on-the-fly)</strong> 양자화 — 체크포인트 변환 불필요, 메모리 절감·QLoRA 학습이 목적(속도 이득은 주장하지 않음)</td></tr>
       <tr><td>llama.cpp GGUF</td><td>k-quants(Q4_K_M 등)</td><td>CPU/애플 실리콘 포괄 — 개인 하드웨어의 주류 형식</td></tr>
       <tr><td>AutoGPTQ·AutoAWQ</td><td>GPTQ·AWQ</td><td>변환 도구 — <strong>2025년 봄 공식 아카이브</strong>(4월·5월). 후속은 GPTQModel·LLM Compressor(vLLM이 AutoAWQ 흡수). 기존 체크포인트는 vLLM·SGLang이 *_marlin 커널로 계속 실행</td></tr>
     </tbody>
   </table></div>
-  <p class="tbl-note">표 8-1. 커널·라이브러리 지도. Marlin은 "dequant 후 FP16 연산"(1.4절)의 대표 구현 — <strong>활성을 16비트로 유지하는 W4A16</strong>이 서빙 표준 경로이며, 이는 "가중치 압축은 저장·이동의 기술, 계산은 고정밀"이라는 1장의 원칙과 정확히 일치합니다. Hopper에서는 Marlin이 구형 명령(약 37% peak 손실)을 써서 후속 <strong>Machete</strong>(wgmma·TMA, 4비트 70B에서 29~42% 향상)가 표준 커널로 이어집니다.</p>
+  <p class="tbl-note">표 8-1. 커널·라이브러리 지도. Marlin은 "dequant 후 FP16 연산"(1.4절)의 대표 구현 — <strong>활성을 16비트로 유지하는 W4A16</strong>이 서빙 표준 경로이며, 이는 "가중치 압축은 저장·이동의 기술, 계산은 고정밀"이라는 1장의 원칙과 정확히 일치합니다. Hopper에서는 Marlin이 구형 명령(약 37% peak 손실)을 써서 후속 <strong>Machete</strong>(wgmma·TMA, 4비트 70B에서 29~42% 향상)가 표준 커널로 이어집니다(<a class="cite" href="#ref-16">[16]</a>).</p>
 
   <h2><span class="secno">8.2</span>엔진 지원 매트릭스 — vLLM 기준</h2>
   <p>
-    vLLM 공식 문서(2026 기준)의 지원 현황 — <strong>"형식이 있어도 하드웨어 세대가 맞아야"</strong> 한다는
-    실무 포인트가 전체를 관통합니다:
+    vLLM 공식 문서(2026 기준 <a class="cite" href="#ref-8">[8]</a>)의 지원 현황 — <strong>"형식이 있어도 하드웨어 세대가 맞아야"</strong> 한다는
+    실무 포인트가 전체를 관통합니다. SGLang(<a class="cite" href="#ref-9">[9]</a>)도 유사한 매트릭스를 제공하되 NVIDIA GPU에서
+    <strong>gptq는 제거되고 gptq_marlin만 허용</strong>이며 Marlin 커널은 CUDA 전용입니다:
   </p>
   <div class="tbl-wrap"><table>
     <thead><tr><th>형식</th><th>하드웨어 요건</th><th>특징</th></tr></thead>
@@ -1011,7 +1116,7 @@ canvas{display:block;max-width:100%}
       <tr><td>온라인 양자화</td><td>서버 기동 시 FP16 → FP8 변환</td><td>체크포인트 변환 없이 적용(6.1절)</td></tr>
     </tbody>
   </table></div>
-  <p class="tbl-note">표 8-1b. vLLM 양자화 지원 매트릭스(공식 문서 기준 — 버전·하드웨어는 현행 문서 확인 필수). W8A8 체크포인트라도 활성 양자화 커널이 없으면 <b>무손실 W8A16(16비트 활성)으로 자동 폴백</b>하므로 로그를 확인하세요.</p>
+  <p class="tbl-note">표 8-2. vLLM 양자화 지원 매트릭스(공식 문서 기준 — 버전·하드웨어는 현행 문서 확인 필수). W8A8 체크포인트라도 활성 양자화 커널이 없으면 <b>무손실 W8A16(16비트 활성)으로 자동 폴백</b>하므로 로그를 확인하세요.</p>
 
   <h2><span class="secno">8.3</span>"양자화하면 항상 빨라지나?" — 정직한 답</h2>
   <p>
@@ -1023,8 +1128,8 @@ canvas{display:block;max-width:100%}
     (Marlin 논문 <a class="cite" href="#ref-15">[15]</a>). 배치가 커지면 이 조건이 깨져 dequant가 병목이 됩니다.
     <strong>공식 데이터의 가장 깨끗한 데모</strong>는 llama.cpp 벤치(Llama-3.1-8B <a class="cite" href="#ref-10">[10]</a>)입니다 —
     프롬프트 처리(프리필)는 F16 923 t/s vs Q4_K_M 822 t/s로 <em>오히려 11% 느리고</em>,
-    텍스트 생성(디코드)은 29.2 t/s vs 71.9 t/s로 <strong>2.5× 빠릅니다</strong>. vLLM 이슈의 정리 문구도
-    같습니다: "양자화는 <em>지연(latency)은 줄이지만 스루풋(throughput)은 줄이지 않는다</em>".
+    텍스트 생성(디코드)은 29.2 t/s vs 71.9 t/s로 <strong>2.5× 빠릅니다</strong>(공식 quantize 문서 <a class="cite" href="#ref-24">[24]</a>).
+    vLLM 이슈의 정리 문구도 같습니다: "양자화는 <em>지연(latency)은 줄이지만 스루풋(throughput)은 줄이지 않는다</em>".
     위 데모에서 직접 확인:
   </p>
   <div class="w-box" id="w3-widget">
@@ -1067,7 +1172,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">8.4</span>파인튜닝의 관문 — QLoRA</h2>
   <p>
-    QLoRA(arXiv 2305.14314)는 파인튜닝 맥락에서 양자화의 가치를 확장한 연구입니다 —
+    QLoRA(Dettmers et al., 2023 <a class="cite" href="#ref-5">[5]</a>)는 파인튜닝 맥락에서 양자화의 가치를 확장한 연구입니다 —
     <strong>4비트로 양자화된 베이스 모델 위에 저랭크 어댑터(LoRA)를 학습</strong>해
     단일 GPU에서 대형 모델 파인튜닝을 가능하게 했습니다. 핵심 구성:
   </p>
@@ -1091,7 +1196,7 @@ canvas{display:block;max-width:100%}
       <tr><td>4비트 이하·신규 모델 설계</td><td><strong>QAT·ternary</strong></td><td>PTQ 붕괴 지점 — 훈련으로만 진입(7장)</td></tr>
     </tbody>
   </table></div>
-  <p class="tbl-note">표 8-2. 상황별 선택 지도. 공통 원칙: <b>① 워크로드의 병목이 메모리인지 컴퓨트인지 먼저 판정</b>(8.3절) <b>② 품질 민감 능력(코드·수학)이 있으면 8비트부터</b>(9장 FAQ) <b>③ 체크포인트 가용성·GPU 세대가 종종 최종 결정 요인</b>. 대규모 평가 논문의 권고도 참고 — ICML 2024 평가(<a class="cite" href="#ref-18">[18]</a>): <strong>13B 미만은 W8, 13B 이상은 W4</strong>(2% 손실 기준), COLM 2025(<a class="cite" href="#ref-19">[19]</a>): <strong>4비트 weight-only는 거의 무손실·3비트부터 위험</strong>, 난이도 높은 태스크(AIME류)는 최대 4× 더 열화.</p>
+  <p class="tbl-note">표 8-3. 상황별 선택 지도. 공통 원칙: <b>① 워크로드의 병목이 메모리인지 컴퓨트인지 먼저 판정</b>(8.3절) <b>② 품질 민감 능력(코드·수학)이 있으면 8비트부터</b>(9장 FAQ) <b>③ 체크포인트 가용성·GPU 세대가 종종 최종 결정 요인</b>. 대규모 평가 논문의 권고도 참고 — ICML 2024 평가(<a class="cite" href="#ref-18">[18]</a>): <strong>13B 미만은 W8, 13B 이상은 W4</strong>(2% 손실 기준), COLM 2025(<a class="cite" href="#ref-19">[19]</a>): <strong>4비트 weight-only는 거의 무손실·3비트부터 위험</strong>, 난이도 높은 태스크(AIME류)는 최대 4× 더 열화.</p>
 
   <h2><span class="secno">8.6</span>8장 요약</h2>
   <ul>
@@ -1150,7 +1255,9 @@ canvas{display:block;max-width:100%}
       <strong>수학·코드·다단계 추론 같은 정밀 능력에서 먼저 티가 납니다</strong>(ICML 2024: "수학 과제가
       상식 과제보다 훨씬 민감", COLM 2025: AIME류에서 최대 4× 열화). 2비트는 명확한 대가가
       있습니다(GSM8K 0.51→0.04). AWQ 논문의 2비트 붕괴 실측도 있습니다 — OPT-2.7B INT2에서
-    FP16 12.47 vs <strong>RTN 193,210</strong>(완전 붕괴) vs GPTQ 28.15 vs AWQ+GPTQ 25.70. 실무 절차: 자기 워크로드 대표 샘플로 FP16 대비 다운스트림 비교
+    FP16 12.47 vs <strong>RTN 193,210</strong>(완전 붕괴) vs GPTQ 28.15 vs AWQ+GPTQ 25.70. 한편 지식·회상
+    쪽은 8비트까지 안전합니다 — 지식 저장 용량은 파라미터당 2비트이고 int8 양자화로도 유지된다는
+    scaling law(<a class="cite" href="#ref-21">[21]</a>). 실무 절차: 자기 워크로드 대표 샘플로 FP16 대비 다운스트림 비교
       → 허용 가능하면 4비트 → 더 내려가면 회전·QAT 검토(9.1 표의 계층 순서).
     </p>
   </div>
@@ -1180,7 +1287,7 @@ canvas{display:block;max-width:100%}
       창 전략만 바꿔도 GPT-2-large에서 19.44 → 16.44로 달라지는 함정이 있습니다. 다운스트림과도
       불일치합니다(단일 벤치는 노이즈가 큼 — COLM 2025에서 4비트 GPTQ가 BF16보다 높은 AIME
       점수를 기록한 사례). 양자화 평가 표준은 <strong>동일 토크나이저·코퍼스의 FP16 원본 대비
-      ppl/KLD</strong> 스크리닝 + <strong>자기 워크로드에 맞는 다운스트림 벤치</strong>(lm-eval 등) 조합입니다(8장 체크리스트).
+      ppl/KLD</strong> 스크리닝 + <strong>자기 워크로드에 맞는 다운스트림 벤치</strong>(lm-evaluation-harness <a class="cite" href="#ref-25">[25]</a> 등) 조합입니다(8장 체크리스트).
     </p>
   </div>
 
@@ -1206,7 +1313,7 @@ canvas{display:block;max-width:100%}
     <p class="ch-lead">본문에 사용된 핵심 용어를 가나다순으로 정리합니다.</p>
   </div>
   <dl class="glossary">
-    <dt>아웃라이어 특징(outlier feature)</dt><dd>활성의 소수 차원이 나머지보다 수십~수백 배 큰 현상 — W8A8·저비트 실패의 원인(5장).</dd>
+    <dt>아웃라이어 특징(outlier feature)</dt><dd>활성의 소수 차원(약 0.1%)이 나머지보다 최대 20배 큰 현상 — W8A8·저비트 실패의 원인(5장).</dd>
     <dt>AWQ</dt><dd>활성 크기로 salient 채널을 찾아 per-channel 스케일링으로 보호하는 4비트 PTQ(4장).</dd>
     <dt>BitNet b1.58</dt><dd>가중치를 {−1,0,1} 3값으로 훈련하는 ternary 모델 계열 — 1.58비트(7장).</dd>
     <dt>BF16</dt><dd>지수 8비트(FP32 동일 범위)+가수 7비트 — 현대 LLM 표준 16비트(1.1절).</dd>
@@ -1249,7 +1356,7 @@ canvas{display:block;max-width:100%}
     <p class="ch-lead">본문의 인용 chip(<span class="cite">[N]</span>)은 각 항목으로 연결됩니다.</p>
   </div>
   <div class="refs">
-        <div class="ref" id="ref-1"><span class="rid">[1]</span><span><span class="t">GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers</span><br><span class="a">Frantar et al. — ICLR 2023 · OBQ의 실용화 — 헤시안 기반 오차 보상.</span><br><span class="u">https://arxiv.org/abs/2210.17323</span></span></div>
+    <div class="ref" id="ref-1"><span class="rid">[1]</span><span><span class="t">GPTQ: Accurate Post-Training Quantization for Generative Pre-trained Transformers</span><br><span class="a">Frantar et al. — ICLR 2023 · OBQ의 실용화 — 헤시안 기반 오차 보상.</span><br><span class="u">https://arxiv.org/abs/2210.17323</span></span></div>
     <div class="ref" id="ref-2"><span class="rid">[2]</span><span><span class="t">AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration</span><br><span class="a">Lin et al. — MLSys 2024 · 1% salient 채널의 per-channel scaling 보호.</span><br><span class="u">https://arxiv.org/abs/2306.00978</span></span></div>
     <div class="ref" id="ref-3"><span class="rid">[3]</span><span><span class="t">SmoothQuant: Accurate and Efficient Post-Training Quantization for Large Language Models</span><br><span class="a">Xiao et al. — ICML 2023 · 활성 아웃라이어를 가중치로 이주(α 강도).</span><br><span class="u">https://arxiv.org/abs/2212.08911</span></span></div>
     <div class="ref" id="ref-4"><span class="rid">[4]</span><span><span class="t">LLM.int8(): 8-bit Matrix Multiplication for Transformers at Scale</span><br><span class="a">Dettmers et al. — NeurIPS 2022 · 아웃라이어 차원 FP16 분리.</span><br><span class="u">https://arxiv.org/abs/2208.07339</span></span></div>
@@ -1260,7 +1367,8 @@ canvas{display:block;max-width:100%}
     <div class="ref" id="ref-9"><span class="rid">[9]</span><span><span class="t">SGLang 공식 문서 — quantization</span><br><span class="a">FP8·NVFP4 KV 등 양자화 설정.</span><br><span class="u">https://docs.sglang.ai/</span></span></div>
     <div class="ref" id="ref-10"><span class="rid">[10]</span><span><span class="t">llama.cpp — GGUF·k-quants</span><br><span class="a">CPU/애플 실리콘 추론 생태계 — Q4_K_M 등 계열.</span><br><span class="u">https://github.com/ggml-org/llama.cpp</span></span></div>
     <div class="ref" id="ref-11"><span class="rid">[11]</span><span><span class="t">Marlin: Mixed-Precision Auto-RTL Kernel Generation (Marlin 커널)</span><br><span class="a">FP16×INT4 최적화 커널 — vLLM 표준 경로.</span><br><span class="u">https://github.com/IST-DASLab/marlin</span></span></div>
-    <div class="ref" id="ref-12"><span class="rid">[12]</span><span><span class="t">gpt-oss — OpenAI 오픈 모델 (MXFP4 네이티브)</span><br><span class="a">MoE 전문가 가중치 MXFP4 체크포인트 — 120B·20B.</span><br><span class="u">https://openai.com/index/introducing-gpt-oss/</span></span></div>https://openai.com/index/introducing-gpt-oss/</span></span></div>
+    <div class="ref" id="ref-12"><span class="rid">[12]</span><span><span class="t">gpt-oss — OpenAI 오픈 모델 (MXFP4 네이티브)</span><br><span class="a">MoE 전문가 가중치 MXFP4 체크포인트 — 120B·20B.</span><br><span class="u">https://openai.com/index/introducing-gpt-oss/</span></span></div>
+    <div class="ref" id="ref-13"><span class="rid">[13]</span><span><span class="t">QuaRot: Outlier-Free 4-Bit Quantization of Transformers through Low-Rank Rotation</span><br><span class="a">2024 · Hadamard 회전으로 아웃라이어 제거 — W4A4·KV 4비트, LLaMa2-70B ppl 손실 0.47.</span><br><span class="u">https://arxiv.org/abs/2404.00456</span></span></div>
     <div class="ref" id="ref-14"><span class="rid">[14]</span><span><span class="t">A White Paper on Neural Network Quantization</span><br><span class="a">Nagel et al. (Qualcomm) — 2021 · 대칭/비대칭·캘리브레이션·W8A8 0.7% 이내 근거.</span><br><span class="u">https://arxiv.org/abs/2106.08295</span></span></div>
     <div class="ref" id="ref-15"><span class="rid">[15]</span><span><span class="t">MARLIN: Mixed-Precision Auto-Regressive Parallel Inference on Large Language Models</span><br><span class="a">Frantar et al. — 2024 · FP16×INT4 커널 — 이론 최대 3.87×·배치 16~32까지 이득.</span><br><span class="u">https://arxiv.org/abs/2408.11743 · https://github.com/IST-DASLab/marlin</span></span></div>
     <div class="ref" id="ref-16"><span class="rid">[16]</span><span><span class="t">Introducing Machete — mixed-input GEMM kernel for NVIDIA Hopper GPUs (Red Hat 공식 블로그)</span><br><span class="a">2024-10 · Marlin의 Hopper 후계자 — wgmma·TMA, 4비트 70B에서 29~42% 향상.</span><br><span class="u">https://developers.redhat.com/articles/2024/10/14/introducing-machete-mixed-input-gemm-kernel</span></span></div>
@@ -1274,7 +1382,9 @@ canvas{display:block;max-width:100%}
     <div class="ref" id="ref-24"><span class="rid">[24]</span><span><span class="t">llama.cpp — k-quants 양자화 문서·PR</span><br><span class="a">Q4_K = 4.5bpw 슈퍼블록 구조·Q4_K_M = 중요 텐서 절반 Q6_K 믹스·공식 속도 표.</span><br><span class="u">https://github.com/ggml-org/llama.cpp/blob/master/tools/quantize/README.md</span></span></div>
     <div class="ref" id="ref-25"><span class="rid">[25]</span><span><span class="t">lm-evaluation-harness (EleutherAI)</span><br><span class="a">60+ 벤치·vLLM 백엔드 지원 — 양자화 품질·성능 동시 측정.</span><br><span class="u">https://github.com/EleutherAI/lm-evaluation-harness</span></span></div>
     <div class="ref" id="ref-26"><span class="rid">[26]</span><span><span class="t">How Quantization Aware Training Enables Low-Precision Accuracy Recovery (NVIDIA 공식 블로그)</span><br><span class="a">QAT·QAD 방식·권장 학습량(사전학습의 1% 미만)·Nemotron Super 4~22% 회복.</span><br><span class="u">https://developer.nvidia.com/blog/how-quantization-aware-training-enables-low-precision-accuracy-recovery</span></span></div>
-    <div class="ref" id="ref-13"><span class="rid">[13]</span><span><span class="t">QuaRot: Outlier-Free 4-Bit Quantization of Transformers through Low-Rank Rotation</span><br><span class="a">2024 · Hadamard 회전으로 아웃라이어 제거 — W4A4·KV 4비트, LLaMa2-70B ppl 손실 0.47.</span><br><span class="u">https://arxiv.org/abs/2404.00456</span></span></div>
+    <div class="ref" id="ref-27"><span class="rid">[27]</span><span><span class="t">Learned Step Size Quantization (LSQ)</span><br><span class="a">Esser et al. (IBM) — ICLR 2020 · 스케일을 학습 파라미터로 — 3비트가 전정밀과 일치.</span><br><span class="u">https://arxiv.org/abs/1902.08153</span></span></div>
+    <div class="ref" id="ref-28"><span class="rid">[28]</span><span><span class="t">Microscaling Data Formats for Deep Learning (OCP MX Specification)</span><br><span class="a">Darvish Rouhani et al. — 2023 · MXFP8/6/4·MXINT8 표준 — 32값당 E8M0 스케일.</span><br><span class="u">https://arxiv.org/abs/2310.10537 · https://www.opencompute.org/documents/ocp-microscaling-formats-mx-v1-0-spec-final-pdf</span></span></div>
+
   </div>
 
   <div class="footnav">
@@ -1472,7 +1582,7 @@ function fit(cv){
     st.bits = +e.target.value;
     draw();
   });
-  var presets = {"qm-preset-8b":[8,16],"qm-preset-70b":[70,16],"qm-preset-120b":[117,4.5],"qm-preset-671b":[671,8]};
+  var presets = {"qm-preset-8b":[8,16],"qm-preset-70b":[70,16],"qm-preset-120b":[117,4.25],"qm-preset-671b":[671,8]};
   Object.keys(presets).forEach(function(id){
     document.getElementById(id).addEventListener("click", function(){
       st.B = presets[id][0]; st.bits = presets[id][1];
