@@ -183,6 +183,7 @@ canvas{display:block;max-width:100%}
 .refs{font-family:var(--sans);font-size:14px}
 .refs .ref{display:flex;gap:14px;padding:13px 4px;border-bottom:1px solid var(--line-soft);line-height:1.7}
 .refs .ref .rid{flex:none;font-weight:800;color:var(--target);min-width:44px}
+.refs .ref > span:last-child{min-width:0;overflow-wrap:anywhere}
 .refs .ref .t{font-weight:700}
 .refs .ref .a{color:var(--soft);font-size:13px}
 .refs .ref .u{color:var(--target);font-size:12.5px;word-break:break-all}
@@ -195,6 +196,7 @@ canvas{display:block;max-width:100%}
 @media(max-width:760px){.two-col{grid-template-columns:1fr}}
 
 @media(max-width:1080px){
+  .m{white-space:normal}
   #sidebar{transform:translateX(-100%);transition:transform .25s;box-shadow:0 0 40px rgba(0,0,0,.15)}
   #sidebar.open{transform:none}
   #menu-btn{display:block}
@@ -410,65 +412,63 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">1.2</span>KV 캐시는 무엇을, 왜 저장하나</h2>
   <p>
-    어텐션에서 각 토큰의 K·V는 <strong>미래의 모든 토큰이 참조해야 하는 값</strong>입니다. 디코드 중 새 토큰이
-    생성될 때마다 과거 토큰들의 K·V를 <em>다시 계산</em>하면 프리필을 매 스텝 반복하는 꼴이 되므로, 한 번 계산한
+    인과 어텐션에서 이후 토큰은 앞선 토큰의 K·V를 참조합니다. 디코드 중 새 토큰이
+    생성될 때마다 과거 토큰들의 K·V를 <em>다시 계산</em>하는 비용을 줄이기 위해, 한 번 계산한
     K·V를 <strong>캐시에 저장</strong>해 재사용합니다 — 이것이 KV 캐시입니다. 저장되는 것은 층마다·헤드마다의
     K와 V 두 세트입니다. 흥미롭게도 FFN 층 자체도 "키-값 메모리"로 해석되는 관점(<a class="cite" href="#ref-15">[15]</a>)이
-    있지만, 런타임에 <em>캐시되는</em> 것은 어텐션의 K·V뿐입니다.
+    있습니다. 아래 식은 각 층에서 같은 구조의 K·V를 저장하는 모델에 적용합니다.
   </p>
   <div class="formula">
     KV(bytes/토큰) = 2 × L × H<sub>kv</sub> × d<sub>head</sub> × B
     <span class="note">L = 층 수 · H_kv = KV 헤드 수(GQA) · d_head = 헤드 차원 · B = 정밀도 바이트(bf16=2) · "2"는 K와 V · 전체 = 위 값 × 컨텍스트 × 배치</span>
   </div>
   <div class="co math">
-    <div class="co-title">📐 계산 예시 — Llama 3 8B</div>
+    <div class="co-title">📐 계산 예시 — Llama 3.1 8B</div>
     <p>
-      32층 · KV 헤드 8(GQA) · 헤드 차원 128 · bf16 →
+      32층 · KV 헤드 8(GQA) · 헤드 차원 128 · BF16 →
       <span class="m">2 × 32 × 8 × 128 × 2B = 131,072B = 128 KiB/토큰</span>.
-      즉 컨텍스트 1만 토큰이면 <strong>1.25GB</strong>, 128K면 <strong>16GB</strong> — 요청 하나만으로 8B 모델(bf16 16GB)과
-      <strong>같은 크기</strong>가 됩니다. 가중치와 캐시가 1:1이 되는 순간, 배치는 2로 상한이 걸립니다.
+      컨텍스트 10,000토큰이면 약 <strong>1.22 GiB</strong>, 131,072토큰이면 정확히 <strong>16 GiB</strong>입니다.
+      BF16 8B 가중치 약 16 GB(14.9 GiB)와 비슷한 규모입니다. 동시 요청 상한은 가중치·활성·런타임을 뺀 KV 예산에 따라 달라집니다.
     </p>
   </div>
   <p>
     이때 캐시되는 양은 <strong>Q에는 전혀 비례하지 않는다</strong>는 점을 기억하세요(1권 시리즈, 2권 4장).
     Q는 계산에만 쓰이고 버려집니다 — 그래서 Q 헤드를 32개로 유지하면서 K·V 헤드만 8개로 줄이는 GQA가
-    성립하는 것입니다. 이 축을 극단까지 밀어붙인 것이 MLA(2장)입니다. 참고로 vLLM 논문은 당신 시스템 기준 <strong>"토큰당 KV 800KB"</strong>(OPT-13B 실측)를 예시로 들며, 요청 전체가 1.6GB에 달할 수 있다고 지적합니다 <a class="cite" href="#ref-1">[1]</a> — 모델이 커질수록 이 수치가 커지는 추세입니다.
+    성립하는 것입니다. MLA는 KV 헤드를 공유하는 대신 저차원 잠재 표현을 캐시합니다(2장).
   </p>
 
   <h2><span class="secno">1.3</span>크기 시나리오 — 숫자로 체감하기</h2>
   <div class="tbl-wrap"><table>
     <thead><tr><th>모델</th><th>구성</th><th class="num">KiB/토큰</th><th class="num">32K 컨텍스트</th><th class="num">128K 컨텍스트</th><th>비고</th></tr></thead>
     <tbody>
-      <tr><td>Llama 3 8B (GQA)</td><td>32층 · KV 8 · bf16</td><td class="num">128</td><td class="num">4 GB</td><td class="num">16 GB</td><td>가중치(bf16 16GB)와 동급</td></tr>
-      <tr><td>Llama 3 70B (GQA)</td><td>80층 · KV 8 · bf16</td><td class="num">320</td><td class="num">10 GB</td><td class="num">40 GB</td><td>가중치(bf16 140GB)의 29%</td></tr>
-      <tr><td>같은 모델 MHA였다면</td><td>80층 · KV 64 · bf16</td><td class="num">2,560</td><td class="num">80 GB</td><td class="num">320 GB</td><td>GQA의 8배 — GQA 도입 이유</td></tr>
-      <tr><td>DeepSeek-V3 (MLA)</td><td>61층 · latent 576 · bf16</td><td class="num">≈70</td><td class="num">≈2.2 GB</td><td class="num">≈8.8 GB</td><td>70B급 품질에서 압도적으로 작음</td></tr>
-      <tr><td>위 + FP8 양자화</td><td>바이트 절반</td><td class="num">64</td><td class="num">2 GB</td><td class="num">8 GB</td><td>5장의 절약이 여기 더해짐</td></tr>
+      <tr><td>Llama 3.1 8B (GQA)</td><td>32층 · KV 8 · BF16</td><td class="num">128</td><td class="num">4 GiB</td><td class="num">16 GiB</td><td>가중치와 비슷한 규모</td></tr>
+      <tr><td>Llama 3.1 70B (GQA)</td><td>80층 · KV 8 · BF16</td><td class="num">320</td><td class="num">10 GiB</td><td class="num">40 GiB</td><td>가중치 약 140 GB</td></tr>
+      <tr><td>가상의 70B MHA</td><td>80층 · KV 64 · BF16</td><td class="num">2,560</td><td class="num">80 GiB</td><td class="num">320 GiB</td><td>같은 차원의 GQA 대비 8배</td></tr>
+      <tr><td>DeepSeek-V3 (MLA)</td><td>61층 · KV latent 512 + RoPE 64 · BF16</td><td class="num">68.63</td><td class="num">2.14 GiB</td><td class="num">8.58 GiB</td><td>압축 표현만 저장</td></tr>
+      <tr><td>Llama 3.1 8B + FP8 KV</td><td>값당 1바이트</td><td class="num">64</td><td class="num">2 GiB</td><td class="num">8 GiB</td><td>스케일 오버헤드 제외</td></tr>
     </tbody>
   </table></div>
-  <p class="tbl-note">표 1-1. 모델별 KV 캐시 크기(단일 요청, bf16 기준, 배치 1). MLA 수치는 2권·DeepSeek 문서 기준이며 5장에서 양자화를 더하면 또 반으로 줄어듭니다 — "구조 → 양자화"가 곱셈으로 쌓이는 것을 보세요.</p>
+  <p class="tbl-note">표 1-1. 단일 요청의 KV 데이터 크기. 여기서 32K와 128K는 32,768과 131,072토큰입니다. 패딩·블록 테이블·스케일을 제외한 값입니다.</p>
   <div class="co warn">
     <div class="co-title">⚠️ 배치를 곱하면 이야기가 달라진다</div>
     <p>
-      위는 배치 1입니다. 서빙은 배치가 본체인데 — Llama 3 8B에 128K 컨텍스트 요청이 <strong>32개 동시에</strong> 들어오면
-      16GB × 32 = <strong>512GB</strong>. 8×80GB HBM으로도 부족합니다. KV 캐시는 컴퓨트가 아니라 <strong>용량</strong>으로
-      스루풋의 상한을 결정합니다 — 이것이 PagedAttention(3장)·양자화(5장)가 "속도"가 아니라 "수율"의 기술인 이유입니다.
+      Llama 3.1 8B에서 128K 요청 32개가 동시에 실행되면 KV만 <strong>16 GiB × 32 = 512 GiB</strong>입니다.
+      여러 GPU에 나누려면 가중치 복제 여부와 요청 배치를 함께 계산해야 합니다. 같은 수의 GPU라도 요청이 한 워커에 몰리면 KV 공간이 먼저 찰 수 있습니다.
     </p>
   </div>
 
   <h2><span class="secno">1.4</span>디코드의 ITL 수학 — 캐시가 커지면 토큰이 느려진다</h2>
   <p>
-    디코드 스텝마다 어텐션은 <strong>지금까지의 전체 KV 캐시를 읽어야</strong> 합니다. HBM 대역폭이 고정되어 있으므로,
+    전역 어텐션은 디코드 스텝마다 과거 토큰의 KV를 참조합니다. 이를 모두 HBM에서 한 번 읽는다고 가정하면,
     캐시가 커질수록 토큰 하나당 최소 시간이 선형으로 늘어납니다:
   </p>
   <div class="formula">
     ITL<sub>min</sub> ≈ <span class="frac"><span class="fn">가중치 + KV 캐시</span><span class="fd">HBM 대역폭</span></span>
-    <span class="note">H100 3.35TB/s 기준: 가중치 16GB → 4.8ms · KV 16GB(128K 컨텍스트) → +4.8ms ⇒ ITL 하한이 2배로 증가</span>
+    <span class="note">H100 SXM 3.35 TB/s에서 가중치 16 GB 읽기 약 4.8 ms · KV 16 GiB 읽기 약 5.1 ms. 캐시 재사용과 연산·통신을 제외한 대역폭 모형입니다.</span>
   </div>
   <p>
-    즉 <strong>긴 컨텍스트 모델은 "같은 GPU인데 더 느려진다"</strong> — 배치 1 기준으로 4K 컨텍스트 ITL이 ~5ms라면,
-    128K에서는 ~10ms까지 늘어날 수 있습니다. 이 완화 방법이 딱 두 가지입니다: <strong>덜 저장하거나(2·5·6장),
-    덜 읽거나(6장 희소)</strong>. 3장(관리)과 4장(재사용)은 이 두 축의 주변을 정리하는 기술입니다.
+    이 모형에서 문맥이 길수록 KV 읽기 비중이 커집니다. KV 차원이나 정밀도를 줄이면 두 단계 모두에서 저장량이 줄고,
+    희소 어텐션은 참조할 위치를 줄일 수 있습니다. 3장은 할당 효율을, 4장은 프리필 재사용을 다룹니다.
   </p>
 
   <h2><span class="secno">1.5</span>KV 캐시의 수명주기 — 생기고, 쓰이고, 사라진다</h2>
@@ -476,7 +476,9 @@ canvas{display:block;max-width:100%}
     <li><strong>생성(프리필):</strong> 프롬프트 전 토큰의 K·V를 한 번에 계산해 캐시에 대량 기록 — 이때 메모리 요구량이 순간 최대가 됩니다.</li>
     <li><strong>생성(디코드):</strong> 매 스텝 새 토큰 1개분의 K·V를 추가 기록 — 캐시가 한 토큰씩 계속 자랍니다.</li>
     <li><strong>사용(어텐션):</strong> 매 스텝 전체 캐시를 읽어 새 토큰의 표현을 계산 — 1.4절의 ITL 비용.</li>
-    <li><strong>폐기:</strong> ① 요청 완료 시 전량 해제, ② <strong>선점(preemption)</strong> — 메모리 부족 시 진행 중 요청을 쫓아냄(vLLM은 쫓겨난 요청을 <em>재계산</em>하거나 CPU로 스왑), ③ 투기적 디코딩(시리즈 1권 <a class="cite" href="#ref-16">[16]</a>)의 거절 토큰 롤백, ④ 하이브리드 SSM(8장)의 순환 상태 복원.</li>
+    <li><strong>해제와 재사용.</strong> 요청이 끝나면 점유가 해제됩니다. 재사용 가능한 접두어 블록은 캐시에 남을 수 있습니다.
+      메모리가 부족하면 실행 중 요청을 선점할 수 있고, 투기적 디코딩에서는 거절된 후보의 KV를 되돌립니다.
+      <a class="cite" href="#ref-16">[16]</a><a href="../5-serving/serving-book.html#ch3">5권 3장</a></li>
   </ul>
   <div class="co intuition">
     <div class="co-title">💡 직관 — KV 캐시는 "임차 보증금 + 관리비"</div>
@@ -492,8 +494,8 @@ canvas{display:block;max-width:100%}
     <div class="w-body">
       <div class="w-controls">
         <span>프리셋</span>
-        <button class="w-btn" id="kv-preset-8b">Llama 3 8B (GQA)</button>
-        <button class="w-btn sub" id="kv-preset-70b">Llama 3 70B</button>
+        <button class="w-btn" id="kv-preset-8b">Llama 3.1 8B (GQA)</button>
+        <button class="w-btn sub" id="kv-preset-70b">Llama 3.1 70B</button>
         <button class="w-btn sub" id="kv-preset-mla">DeepSeek-V3 (MLA)</button>
         <button class="w-btn sub" id="kv-preset-mha">가상 MHA 70B</button>
       </div>
@@ -502,8 +504,8 @@ canvas{display:block;max-width:100%}
         <input type="range" id="kv-ls" min="4" max="120" step="1" value="32">
         <span>KV 헤드 <output id="kv-h">8</output></span>
         <input type="range" id="kv-hs" min="1" max="64" step="1" value="8">
-        <span>헤드 차원 <output id="kv-d">128</output></span>
-        <input type="range" id="kv-ds" min="64" max="256" step="16" value="128">
+        <span><span id="kv-d-label">헤드 차원</span> <output id="kv-d">128</output></span>
+        <input type="range" id="kv-ds" min="64" max="576" step="16" value="128" aria-labelledby="kv-d-label">
         <span>정밀도 <output id="kv-p">bf16</output></span>
         <input type="range" id="kv-ps" min="1" max="2" step="1" value="2">
         <span>컨텍스트(K) <output id="kv-c">128</output></span>
@@ -514,14 +516,14 @@ canvas{display:block;max-width:100%}
       <canvas id="kv-canvas" width="760" height="230" data-h="230"></canvas>
       <div class="w-readout">
         <div class="kpi"><div class="v" id="kv-per">128 KiB</div><div class="l">토큰당 KV</div></div>
-        <div class="kpi"><div class="v" id="kv-total">16.0 GB</div><div class="l">총 KV 캐시</div></div>
-        <div class="kpi"><div class="v" id="kv-itl">4.8 ms</div><div class="l">ITL 하한(3.35TB/s)</div></div>
-        <div class="kpi"><div class="v" id="kv-batch-max">1</div><div class="l">80GB에 들어가는 최대 배치*</div></div>
+        <div class="kpi"><div class="v" id="kv-total">16.0 GiB</div><div class="l">총 KV 캐시</div></div>
+        <div class="kpi"><div class="v" id="kv-itl">5.1 ms</div><div class="l">KV 읽기 시간(3.35 TB/s)</div></div>
+        <div class="kpi"><div class="v" id="kv-batch-max">4</div><div class="l">64 GiB KV 예산의 최대 배치</div></div>
       </div>
       <div class="w-note">
-        *최대 배치는 "80GB에서 가중치(예시 16GB)를 뺀 공간에 몇 요청이 들어가나"의 단순 계산입니다 —
-        실제로는 활성·오버헤드·프리필 여유가 더 필요합니다. 슬라이더를 바꿔보면 <b>층수·헤드·정밀도·컨텍스트·배치가
-        어떤 항에 곱해지는지</b>가 즉시 보입니다 — 2장(헤드 줄이기)·5장(바이트 줄이기)의 절약이 어느 축인지도.
+        K는 1,024토큰입니다. GPU에서 가중치와 런타임을 제외한 KV 예산을 64 GiB로 가정합니다.
+        읽기 시간은 전체 KV를 한 번 읽는 비용입니다. MLA 프리셋은 K·V 헤드 대신 512개 잠재 요소와
+        64개 위치 요소를 저장합니다.
       </div>
     </div>
   </div>
@@ -568,7 +570,7 @@ canvas{display:block;max-width:100%}
       <tr><td>MQA</td><td class="num">1</td><td class="num">16 KiB</td><td>저하 — 디코딩은 최대 ~12× 빠름</td></tr>
     </tbody>
   </table></div>
-  <p class="tbl-note">*Llama 3 8B급(32층·헤드차원 128·bf16) 단일 요청 환산. GQA 논문의 실용 기술: <b>원 학습 컴퓨트의 ~5%만으로 MHA 체크포인트를 GQA로 uptrain</b> 가능.</p>
+  <p class="tbl-note">*Llama 3.1 8B급(32층·헤드차원 128·bf16) 단일 요청 환산. GQA 논문의 실용 기술: <b>원 학습 컴퓨트의 ~5%만으로 MHA 체크포인트를 GQA로 uptrain</b> 가능.</p>
   <div class="co intuition">
     <div class="co-title">💡 직관 — 왜 8개로 줄여도 괜찮나</div>
     <p>
@@ -587,7 +589,7 @@ canvas{display:block;max-width:100%}
   </p>
   <div class="formula">
     캐시/토큰/층 = c<sub>KV</sub>(latent, 512차원) + k<sub>rope</sub>(decoupled RoPE, 64차원) = <strong>576 요소</strong>
-    <span class="note">DeepSeek-V3 기준 61층 → 토큰당 576×61×2B ≈ 70 KiB. MHA 등가(128헤드×128×2×61층 ≈ 3.9MB/토큰) 대비 <strong>~98% 절감</strong> — V2 논문 보고치는 구성 대비 93.3% 절감·스루풋 5.76×</span>
+    <span class="note">DeepSeek-V3의 BF16 가정에서 576×61×2바이트 = 68.63 KiB/토큰. DeepSeek-V2는 별도의 DeepSeek 67B 기준선과 비교해 캐시 93.3% 감소를 보고했습니다.</span>
   </div>
   <figure class="fig">
   <svg viewBox="0 0 780 240" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
@@ -742,7 +744,7 @@ canvas{display:block;max-width:100%}
       <div class="w-controls">
         <span>요청 수 <output id="pg-n">8</output></span>
         <input type="range" id="pg-ns" min="2" max="16" value="8">
-        <span>평균 길이(토큰) <output id="pg-len">1500</output></span>
+        <span>기준 길이(토큰) <output id="pg-len">1500</output></span>
         <input type="range" id="pg-lens" min="200" max="8000" step="100" value="1500">
         <span>최대 컨텍스트 <output id="pg-max">8192</output></span>
         <input type="range" id="pg-maxs" min="1024" max="32768" step="1024" value="8192">
@@ -757,7 +759,7 @@ canvas{display:block;max-width:100%}
       <div class="w-note">
         각 요청은 "최대 컨텍스트만큼 <b>연속</b> 확보"가 필요합니다(연속 할당 방식). 실제 생성 길이는 무작위로
         더 짧으므로 예약 낭비가 생기고, 흩어진 빈 조각은 연속이 아니면 못 씁니다. <b>페이징</b>은 16토큰 블록으로
-        쪼개 남는 조각까지 사용합니다 — 활용률 차이가 곧 "같은 GPU로 처리 가능한 동시 요청 수"의 차이입니다.
+        쪼개 필요한 만큼 할당합니다. 남은 블록으로 현재 배치의 평균 할당량과 같은 요청을 몇 개 더 담을 수 있는지 표시합니다.
       </div>
     </div>
   </div>
@@ -807,9 +809,9 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">4.1</span>원리 — 계산했던 K·V를 다시 쓰기</h2>
   <p>
-    두 요청이 같은 접두어를 공유하면, 그 부분의 K·V는 <strong>입력이 같으면 계산 결과도 같습니다</strong>
-    (어텐션은 결정적). 따라서 한 번 계산해 저장해두면, 이후 요청은 프리필을 그 지점까지만 수행하고
-    <em>캐시에서 이어받아</em> 디코드를 시작합니다. 절약 = 공유 접두어 길이 ÷ 전체 프롬프트 길이.
+    모델·어댑터·토큰 위치가 같으면 인과 어텐션의 접두어 KV를 뒤에 이어지는 토큰과 독립적으로 계산할 수 있습니다.
+    다음 요청은 <strong>공유 접두어의 KV를 읽고 새 접미부만 프리필</strong>합니다. 새 토큰은 여전히 공유 접두어에
+    어텐션할 수 있으므로, 생략한 토큰 비율과 TTFT 단축률은 서로 다를 수 있습니다.
   </p>
   <figure class="fig">
   <svg viewBox="0 0 780 240" xmlns="http://www.w3.org/2000/svg" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif">
@@ -831,20 +833,20 @@ canvas{display:block;max-width:100%}
     <text x="600" y="76" font-size="10.5" fill="#047857">→ 재사용</text>
     <!-- numbers -->
     <rect x="24" y="188" width="732" height="40" rx="10" fill="#f2f1ea" stroke="#e4ddcb"/>
-    <text x="390" y="213" text-anchor="middle" font-size="12" fill="#5d626c">절감률 = 공유 접두어 ÷ 전체 프롬프트. 예: 8,000 / 10,000 = <tspan font-weight="700" fill="#115e59">프리필 80% 생략 → TTFT 비례 단축</tspan></text>
+    <text x="390" y="213" text-anchor="middle" font-size="12" fill="#5d626c">접두어 8,000 / 전체 10,000 = <tspan font-weight="700" fill="#115e59">캐시 적중 시 입력 토큰 80% 재계산 생략</tspan></text>
   </svg>
   <figcaption><b>그림 4-1.</b> Prefix caching의 절감 구조. 히트율은 워크로드가 결정합니다 — 시스템 프롬프트가 고정된 챗봇·few-shot·에이전트(툴 출력 반복)에서 특히 높습니다.</figcaption>
   </figure>
 
   <h2><span class="secno">4.2</span>구현 — 어떻게 "같은 접두어"를 찾나</h2>
   <ul>
-    <li><strong>vLLM (automatic prefix caching):</strong> 블록 단위 <strong>해시</strong>로 접두어 일치를 판별 — 3장의 페이징과 결합해 공유 블록을 copy-on-write로 재사용. 켜기만 하면 자동 적용됩니다.</li>
+    <li><strong>vLLM(automatic prefix caching).</strong> 앞선 블록의 해시와 토큰 ID 등을 이용해 같은 접두어의 완성된 블록을 재사용합니다. 캐시 적중은 프리필 계산을 줄입니다. 디코드 토큰 수와 각 토큰이 참고하는 문맥 길이는 그대로입니다. <a class="cite" href="#ref-18">[18]</a></li>
     <li><strong>SGLang (RadixAttention)</strong><a class="cite" href="#ref-3">[3]</a>: 접두어를 <strong>radix 트리</strong>로 관리 — 가지가 갈라지는 지점까지 트리에 남아 있어, 접두어가 부분적으로만 겹쳐도 가장 긴 공통 접두어까지 히트. 캐시 히트율 50~99% 구간에서 cache-aware 스케줄링이 최적의 96%를 달성했고, 운영 배포(Chatbot Arena)에서 <strong>52~74% 히트율</strong>, 히트 시 첫 토큰 지연 평균 <strong>1.7× 감소</strong>, 전체 스루풋 최대 <strong>6.4×</strong>를 보고했습니다. 캐시 조회 오버헤드는 무히트 시에도 0.3% 미만.</li>
     <li><strong>계층 캐시 (LMCache 등):</strong> GPU 메모리가 넘치는 KV를 <strong>CPU RAM·디스크로 계층 저장</strong>해 재사용 범위를 시간·공간적으로 확장(7장).</li>
   </ul>
 
     <div class="widget">
-    <div class="w-head">🧮 데모 ③ · prefix caching 시뮬레이터 — TTFT·비용 절감 계산</div>
+    <div class="w-head">🧮 데모 ③ · prefix caching 시뮬레이터 — 첫 요청과 후속 요청</div>
     <div class="w-body">
       <div class="w-controls">
         <span>요청 수 <output id="pf-n">20</output></span>
@@ -855,13 +857,12 @@ canvas{display:block;max-width:100%}
         <input type="range" id="pf-news" min="200" max="4000" step="100" value="1500">
         <span>프리필 속도 <output id="pf-speed">12000</output> tok/s</span>
         <input type="range" id="pf-speeds" min="4000" max="40000" step="2000" value="12000">
-        <button class="w-btn" id="pf-run">▶ 시뮬레이션</button>
       </div>
       <canvas id="pf-canvas" width="760" height="240" data-h="240"></canvas>
       <div class="w-readout">
-        <div class="kpi"><div class="v" id="pf-ttft-no">–</div><div class="l">캐시 없이 TTFT</div></div>
-        <div class="kpi"><div class="v" id="pf-ttft-yes">–</div><div class="l">캐시 히트 TTFT</div></div>
-        <div class="kpi"><div class="v" id="pf-save">–</div><div class="l">프리필 절감률</div></div>
+        <div class="kpi"><div class="v" id="pf-ttft-no">–</div><div class="l">캐시 미스 프리필 추정</div></div>
+        <div class="kpi"><div class="v" id="pf-ttft-yes">–</div><div class="l">캐시 히트 프리필 추정</div></div>
+        <div class="kpi"><div class="v" id="pf-save">–</div><div class="l">전체 요청의 프리필 토큰 절감</div></div>
       </div>
       <div class="w-note" id="pf-note"></div>
     </div>
@@ -873,17 +874,15 @@ canvas{display:block;max-width:100%}
     조금씩 다르므로 공식 문서(<a class="cite" href="#ref-20">[20]</a>) 기준으로 확인하는 습관이 필요합니다:
   </p>
   <ul>
-    <li><strong>OpenAI:</strong> 캐싱이 <em>자동</em>으로 적용됩니다(1,024토큰 이상부터) — 2024-10 발표 당시 히트 입력은 50% 할인이었으나 <strong>현행 문서 기준 대부분 모델은 0.1×</strong>(최대 95% 할인)로 내려왔습니다. 새 모델 계열은 <strong>캐시 쓰기 요금</strong>(30분 TTL 1.25× / 1시간 TTL 2.5×)이 신설되어 "캐시 유지 비용"이 생겼습니다. 히트는 <strong>렌더링된 전체 프리픽스 정확 일치</strong>가 조건이며 <code>prompt_cache_key</code>로 같은 캐시 쪽으로 라우팅을 유도할 수 있습니다.</li>
-    <li><strong>Anthropic:</strong> <code>cache_control</code>로 캐시할 지점을 <em>명시적으로</em> 지정(최대 4 breakpoints) — 캐시 <strong>쓰기 1.25×</strong>(1시간 TTL은 2×), <strong>읽기 0.1×</strong>로 정확 배율이 공개돼 있습니다. 공식 수치: 긴 프롬프트에서 <strong>비용 최대 90%·지연 최대 85% 절감</strong>(100K 토큰 책 대화 TTFT 11.5s → 2.4s). 히트 조건은 <strong>"100% 동일한 프롬프트 세그먼트"</strong>입니다.</li>
-    <li><strong>DeepSeek:</strong> 디스크 기반 컨텍스트 캐싱이 기본 적용 — 2024-08 발표 당시 <strong>히트 입력 0.1×</strong>였고, <strong>현행은 히트 = 미스의 2~3.3% 수준</strong>까지 내려갔습니다(시간대별 가격 체계). 에이전트 워크로드 비용을 지배하는 요소가 됩니다.</li>
+    <li><strong>OpenAI.</strong> 지원 모델에서 프롬프트 캐싱이 자동 적용됩니다. 반복되는 지시문을 앞에 두고 <code>usage</code>의 캐시 토큰으로 적중 여부를 확인합니다.</li>
+    <li><strong>Anthropic.</strong> <code>cache_control</code>로 캐시 구간을 지정할 수 있습니다. 캐시 생성과 읽기 토큰에 별도 요율이 적용됩니다.</li>
+    <li><strong>DeepSeek.</strong> 컨텍스트 캐싱이 자동 적용되며 캐시 히트·미스 토큰이 별도로 집계됩니다.</li>
   </ul>
   <div class="co warn">
     <div class="co-title">⚠️ 캐시 히트율을 깎는 흔한 실수</div>
     <p>
-      ① <strong>동적 내용을 접두어 앞에 배치</strong>(타임스탬프·사용자 이름) — 한 토큰만 달라도 <em>이후 전체가 무효</em>.
-      ② 매 요청 시스템 프롬프트를 재작성. ③ 요청을 <strong>서로 다른 인스턴스로 라우팅</strong>(캐시는 인스턴스 로컬).
-      ④ TTL 만료를 고려하지 않은 배치 설계. 프롬프트 구조 설계 단계에서 "바뀌는 것을 뒤로"를 지키는 것이
-      prefix caching 최적화의 본체입니다.
+      반복되는 지시문·도구 스키마를 앞에 두고 타임스탬프나 사용자 입력은 뒤에 둡니다. 한 토큰이 달라지면 그 뒤는
+      접두어로 재사용할 수 없습니다. 로컬 캐시를 쓰는 배포에서는 워커 배정, 관리형 API에서는 만료와 요율도 함께 봅니다.
     </p>
   </div>
 
@@ -957,7 +956,7 @@ canvas{display:block;max-width:100%}
     <li><strong>✓ 일반적으로 안전:</strong> 추론형 모델 Qwen3-30B-A3B-Thinking은 최대 1~2점 하락(GPQA 회복률 97%가 최저), 장컨텍스트 검색 Llama-3.3-70B MRCR 97~98% 회복.</li>
     <li><strong>✗ 발견된 실패 사례:</strong> Hopper FA3 경로에서 FP32 누적 정밀도 손실로 128K 검색 과제가 <strong>91% → 13%</strong>로 붕괴 — 2단계 누적 수정으로 89% 복원. "같은 FP8이라도 구현 경로에 따라 다르다"는 교훈.</li>
     <li><strong>성능:</strong> Llama-3.1-8B 단일 요청 ITL 기울기가 BF16의 <strong>54%</strong>로 완화 — <strong>손익분기 ~7K 토큰</strong>(그 이상 길수록 FP8이 유리). 동시성 8에서 출력 스루풋 +14.9%.</li>
-    <li><strong>권고:</strong> 장컨텍스트·디코드 중심 서빙은 기본 옵션으로. 단, 7K 미만 짧은 컨텍스트·head_dim 256 프리필·슬라이딩 윈도우 다수 레이어(gpt-oss류)는 비권장(<code>--kv-cache-dtype-skip-layers sliding_window</code>로 층별 회피 가능).</li>
+    <li><strong>적용.</strong> 위 손익분기점은 해당 모델과 커널의 측정값입니다. 지원 경로에서 대표 입력으로 FP8 스케일을 캘리브레이션할 수 있습니다. BF16 기준선과 실제 문맥 분포에서 품질, KV 용량, TTFT·ITL을 비교합니다. <a class="cite" href="#ref-18">[18]</a></li>
   </ul>
 
   <h2><span class="secno">5.4</span>FP4 — 모델 설계와 결합된 프론티어 단계</h2>
@@ -1109,21 +1108,19 @@ canvas{display:block;max-width:100%}
     </p>
   </div>
   <ul>
-    <li><strong>필요 조건 — KV 전송:</strong> 전송 시간이 프리필 절감을 상회하면 무의미하므로 고대역폭 상호연결이 전제입니다. 다행히 오버헤드는 작아서 DistServe 측정에서 <strong>전체 지연의 0.1% 미만</strong>(요청 95% 이상이 30ms 미만) — 최적화 대상이지 장애물은 아닙니다.</li>
+    <li><strong>KV 전송.</strong> 전송, 워커 대기, KV 복원 시간이 지연에 추가됩니다. 목표 문맥 길이와 부하에서 실제 전송 시간과 꼬리 지연을 함께 측정합니다.</li>
     <li><strong>배치 전략도 정반대:</strong> 프리필은 소수 시퀀스로도 컴퓨트가 포화되므로 <strong>작은 배치</strong>가 원칙, 디코드는 단일 잡이 대역폭 병목이라 <strong>큰 배치</strong>(수백)가 핵심 — "최적 배치 크기가 단계마다 다르다"는 것도 분리의 이유입니다.</li>
     <li><strong>하드웨어 이기종 매칭(Splitwise):</strong> 디코드는 컴퓨트를 과소 활용하므로 저전력·저비용 하드웨어로 옮길 수 있습니다 — ISCA 2024 Best Paper Splitwise(<a class="cite" href="#ref-33">[33]</a>)는 같은 전제에서 <strong>1.4× 처리량 @ 20% 비용 절감</strong>(또는 동일 비용·전력에서 2.35×)을 보고합니다.</li>
-    <li><strong>구현 상태(2026):</strong> vLLM은 <code>--kv-transfer-config</code>로 9종 커넥터(NIXL·Mooncake·LMCache·Offloading 등)를 지원하고, SGLang(<a class="cite" href="#ref-19">[19]</a>)은 <code>--disaggregation-mode prefill|decode</code> + Mooncake 전송 백엔드(기본)를 제공합니다. CNCF Sandbox llm-d는 NIXL 전송 + 캐시 어웨어 라우팅으로 쿠버네티스 수준에서 표준화를 진행 중입니다.</li>
+    <li><strong>구현.</strong> vLLM은 <code>--kv-transfer-config</code>로 커넥터를 지정합니다. SGLang은
+      <code>--disaggregation-mode</code>와 전송 백엔드를 지정합니다. 배선과 워커 배정은 <a href="../5-serving/serving-book.html#ch4">5권 4장</a>에서 다룹니다. <a class="cite" href="#ref-19">[19]</a></li>
     <li><strong>시리즈 연결:</strong> 하이브리드 SSM 모델(2권 8장)에서는 전송 대상이 KV 캐시만이 아니라 <strong>선형 층의 순환 상태</strong>까지 포함됩니다 — SSM 상태는 "토큰 단위 블록" 개념이 없는 고정 크기 스냅샷이라 KV 블록 체계와 비호환(vLLM은 동일 물리 메모리에 두 세트의 전송 디스크립터를 두는 방식으로 해결, bf16 기준 요청당 ~50MB의 불필요 전송 제거).</li>
   </ul>
   <div class="co warn">
-    <div class="co-title">⚠️ P/D 분리는 스루풋 기술이 아니다</div>
+    <div class="co-title">P/D 분리를 평가하는 기준</div>
     <p>
-      vLLM 공식 문서(<a class="cite" href="#ref-18">[18]</a>)가 명시하는 주의사항: P/D 분리는 TTFT·ITL(SLO) 튜닝용이며 <strong>"throughput을 개선하지
-      않는다"</strong> — 분리 자체가 자원을 추가하는 구조이고 전송 오버헤드가 있기 때문입니다. 스루풋이 목표라면
-      3장(PagedAttention)·4장(prefix caching)이 우선이고, <strong>지연 SLO(긴 프롬프트의 TTFT·디코드 안정성)가
-      목표일 때만</strong> 분리를 검토하세요. 또한 캐시 히트와의 상호작용도 설계 포인트입니다 — 프리필 인스턴스가
-      4장의 prefix 캐시를 갖고 있다면, 같은 접두어는 디코드 쪽이 아니라 <strong>프리필 쪽으로 라우팅</strong>되어야
-      이득입니다(llm-d의 캐시 어웨어 라우팅이 하는 일).
+      P/D 분리의 이점은 TTFT와 꼬리 ITL을 다른 자원에서 조정할 수 있다는 점입니다. 같은 GPU 예산에서 통합 구성과
+      분리 구성을 비교하며 지연 SLO를 충족한 요청/초와 KV 전송 지연을 확인합니다. 프리필의 접두어 적중률과
+      대기량에 따라 어느 워커가 더 빨리 처리할지도 달라집니다. <a class="cite" href="#ref-18">[18]</a>
     </p>
   </div>
 
@@ -1133,10 +1130,16 @@ canvas{display:block;max-width:100%}
     <strong>클러스터 전체의 자원 풀</strong>로 관리할 수 있습니다. 대표 구현 두 계보의 실측 수치:
   </p>
   <ul>
-    <li><strong>Mooncake(Kimi 서빙 플랫폼, FAST 2025 Best Paper <a class="cite" href="#ref-12">[12]</a>):</strong> 프리필·디코드 클러스터 분리 + GPU 클러스터의 유휴 CPU·DRAM·SSD로 <strong>분산 KV 캐시 풀</strong>을 구성. 수천 노드에서 <strong>일 1,000억+ 토큰</strong> 처리, 실 워크로드에서 SLO를 지키며 <strong>75% 더 많은 요청</strong> 수용. 자체 Transfer Engine은 4×200Gbps RoCE에서 <strong>87 GB/s</strong>, 8×400Gbps에서 <strong>190 GB/s</strong>(TCP 대비 2.4×/4.6×) — Llama-3-70B 128K 토큰의 KV(약 40GB)도 수십 만 분의 초 단위로 이동 가능한 수준입니다.</li>
-    <li><strong>LMCache(계층 저장 미들웨어 <a class="cite" href="#ref-14">[14]</a>):</strong> GPU→CPU RAM→로컬 디스크→Redis/S3까지 계층 저장, 엔진 독립 데몬으로 동작(엔진 크래시와 운명 공유 안 함). vLLM 결합 시 다중 회전 QA·문서 분석 워크로드에서 <strong>최대 15× 스루풋</strong>(KV 전송 압축·스트리밍은 CacheGen 계열 <a class="cite" href="#ref-22">[22]</a>). 비접두어 KV 재사용(CacheBlend <a class="cite" href="#ref-23">[23]</a>)은 RAG류 워크로드에서 <strong>TTFT 2.2~3.3× 감소·스루풋 2.8~5×</strong>를 품질 무손실로 달성합니다.</li>
+    <li><strong>Mooncake.</strong> 프리필·디코드 풀을 분리하고 유휴 CPU·DRAM·SSD로 분산 KV 풀을 구성합니다.
+      FAST 2025 논문은 기존 Kimi 시스템 대비 A800·H800 클러스터에서 각각 115%·107% 더 많은 요청을 처리했다고 보고합니다.
+      네트워크 대역폭이 190 GB/s인 예에서도 40 GiB를 통째로 전송하려면 대역폭만으로 약 0.23초가 필요합니다.
+      실제 전송량과 지연은 분할, 압축, 중첩 실행에 따라 달라집니다. <a class="cite" href="#ref-12">[12]</a></li>
+    <li><strong>LMCache.</strong> GPU 밖에 KV를 보관해 재사용 범위를 넓힙니다. CacheGen은 KV를 압축해 전송량을 줄이고,
+      CacheBlend는 앞에 다른 문맥이 붙은 조각을 재사용할 때 일부 KV를 다시 계산합니다.
+      <a class="cite" href="#ref-14">[14]</a><a class="cite" href="#ref-22">[22]</a><a class="cite" href="#ref-23">[23]</a></li>
     <li><strong>히트 기반 라우팅:</strong> 새 요청의 접두어를 해시·트리로 조회해 <strong>캐시가 있는 인스턴스로 요청을 보내는</strong> 스케줄링(4.2절의 라우팅 문제를 클러스터 규모로 확장).</li>
-    <li><strong>경제성 — 가격표로 증명되는 "캐시 자산" 시대:</strong> DeepSeek V3.2-Exp(2025-09)는 캐시 히트 입력을 미스 대비 <strong>10×</strong> 저렴하게 책정했고, Claude Opus도 동일한 10× 구조(4.3절 표). 모델 제공자 입장에서 <em>캐시 히트는 실제로 10배 싸게 만들 수 있는 비용 구조</em>라는 뜻 — 히트율이 곧 단위 비용을 결정하는 시대가 되었습니다.</li>
+    <li><strong>재사용 비용.</strong> 캐시에서 읽어오는 비용과 프리필을 다시 하는 비용을 비교합니다.
+      재사용이 드문 데이터는 오래 보관할수록 저장 비용이 늘어납니다.</li>
   </ul>
   <div class="co warn">
     <div class="co-title">⚠️ KV 스토어의 전제와 함정</div>
@@ -1150,7 +1153,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">7.3</span>7장 요약</h2>
   <ul>
-    <li><strong>P/D 분리:</strong> 프리필(컴퓨트·작은 배치)·디코드(메모리·큰 배치)를 분리 — 지연 SLO 기준 goodput 2.1×~7.4×. 단 <strong>스루풋 기술이 아니라 SLO 기술</strong>이며, 대가는 KV 전송(실측 오버헤드 0.1% 미만).</li>
+    <li><strong>P/D 분리.</strong> 프리필과 디코드의 자원을 독립적으로 배정합니다. 캐시 전송 비용을 포함한 goodput으로 평가합니다.</li>
     <li><strong>KV 스토어:</strong> Mooncake(일 1,000억 토큰 규모)·LMCache(15×)가 증명하는 "캐시 = 클러스터 자산" — 히트 기반 라우팅·계층 저장이 표준 아키텍처로.</li>
     <li><strong>전제 조건:</strong> 모델·정밀도 바인딩, 저장 비용, 워크로드 분석이 선행되어야 합니다.</li>
   </ul>
@@ -1179,18 +1182,17 @@ canvas{display:block;max-width:100%}
     forward로 활성·오버헤드를 측정한 뒤, 남은 HBM을 <strong>KV 캐시 블록 풀</strong>로 할당합니다.
     이 "남은 공간 = KV 풀"이 배치·컨텍스트의 실제 상한입니다.
   </p>
-  <pre><code><span class="c"># GPU 메모리에서 KV 풀이 차지할 비율을 올려 캐시 용량 확보</span>
+  <pre><code><span class="c"># 엔진 전체 GPU 메모리 예산과 요청의 최대 문맥 길이 지정</span>
 vllm serve meta-llama/Llama-3.1-8B-Instruct \
-  --gpu-memory-utilization 0.92 \      <span class="c"># 기본 0.9 — 다른 프로세스와 공유 시 조정</span>
-  --max-model-len 32768 \              <span class="c"># 컨텍스트 상한 (KV 풀 계산에 반영)</span>
-  --block-size 16                      <span class="c"># 페이징 블록 크기 (기본 16)</span></code></pre>
+  --gpu-memory-utilization 0.92 \
+  --max-model-len 32768</code></pre>
   <div class="co tip">
     <div class="co-title">🛠 핵심 감각 — KV 풀 크기 = 배치 × 길이의 예산</div>
     <p>
       <code>--gpu-memory-utilization</code>을 올리면 KV 풀이 커져 <strong>더 많은 동시 요청·긴 컨텍스트</strong>를
-      수용하지만, 다른 프로세스와 충돌하면 OOM입니다. 반대로 <code>--max-model-len</code>을 줄이면
-      요청당 KV 예약이 줄어 <strong>배치가 늘어납니다</strong> — "길이 vs 동시성"의 첫 번째 다이얼입니다.
-      시작 로그의 <code>GPU KV cache size</code> 줄과 <code>max concurrency</code> 추정치를 반드시 확인하세요.
+      수용할 여지가 생깁니다. <code>--max-model-len</code>은 입력과 출력을 합친 요청 길이의 상한입니다.
+      필요한 블록은 실제 토큰에 맞춰 할당되므로 짧은 요청에도 상한 전체를 예약하지는 않습니다.
+      시작 로그의 KV 토큰 용량과 최대 길이 기준 동시성 추정치에서 배포 가능한 범위를 확인합니다. <a class="cite" href="#ref-18">[18]</a>
     </p>
   </div>
 
@@ -1221,7 +1223,7 @@ vllm serve meta-llama/Llama-3.1-8B-Instruct \
     <p>지표의 정의는 NVIDIA NIM 벤치마크 문서(<a class="cite" href="#ref-24">[24]</a>)를 기준으로 삼으면 팀 간 비교가 꼬이지 않습니다.</p>
   <ul>
     <li><strong>TTFT (첫 토큰까지 시간):</strong> 프리필 지배. prefix caching 효과는 여기서 직접 확인 — 히트 요청의 TTFT가 비히트 대비 몇 배 줄어드나.</li>
-    <li><strong>ITL / TPOT (토큰 간 지연):</strong> 디코드 품질 지표. <strong>컨텍스트 길이별로 쪼개서</strong> 보는 것이 핵심 — 4K 요청과 100K 요청의 ITL이 얼마나 달라지는지가 KV 대역폭 병목(1.4절)의 실측입니다.</li>
+    <li><strong>ITL과 TPOT.</strong> ITL은 연속 토큰 사이의 간격이고, TPOT는 첫 토큰 이후의 요청별 평균 간격입니다. 문맥 길이별로 나눠 보면 긴 요청에서 토큰 지연이 얼마나 커지는지 확인할 수 있습니다.</li>
     <li><strong>스루풋·동시성:</strong> 목표 지연(예: p99 ITL ≤ 50ms)에서 몇 요청을 돌릴 수 있는가 — KV 풀 크기·양자화·희소화가 이 수를 바꿉니다.</li>
     <li><strong>캐시 히트율:</strong> 접두어 캐시 히트 토큰 ÷ 총 프롬프트 토큰 — 워크로드별로 기록해두면 라우팅·프롬프트 설계 개선의 근거가 됩니다.</li>
   </ul>
@@ -1325,7 +1327,7 @@ vllm serve meta-llama/Llama-3.1-8B-Instruct \
   <h2><span class="secno">9.3</span>미래 — 캐시가 '자산'이 되는 시대</h2>
   <ul>
     <li><strong>캐시의 상품화:</strong> prefix 캐시가 인스턴스 로컬 자원에서 <strong>분산 캐시 스토어</strong>(7장)로 이동하며,
-      "이 요청의 접두어를 내 캐시가 갖고 있다"는 것이 라우팅·가격의 기준이 되는 방향. API 가격의 캐시 히트 10× 할인(4.3절)이
+      "이 요청의 접두어를 내 캐시가 갖고 있다"는 것이 라우팅·가격의 기준이 되는 방향. API의 캐시 읽기 할인(4.3절)이
       그 신호이고, KV 캐시를 fleet 전체의 영구 자원으로 만드는 스타트업(LMCache 팀의 Tensormesh, 시드 후 $24.5M+ 투자 유치)까지
       등장했습니다 — "캐시 인프라"가 독립 산업이 되는 단계입니다.</li>
     <li><strong>계층화의 심화:</strong> GPU HBM → GPU 메모리 → CPU RAM → NVMe의 다단계 KV 계층에서
@@ -1406,39 +1408,39 @@ vllm serve meta-llama/Llama-3.1-8B-Instruct \
     <p class="ch-lead">본문 각주 [n]이 연결되는 문헌·문서 목록입니다. 공식 문서·기술보고서 기반 항목은 URL로 연결됩니다.</p>
   </div>
   <div class="refs">
-    <div class="ref" id="ref-1"><span class="rid">[1]</span><span><span class="t">Efficient Memory Management for Large Language Model Serving with PagedAttention</span><br><span class="a">Kwon et al. — SOSP 2023 · vLLM의 태동 논문(단편화 분석·블록 테이블·CoW).</span><br><span class="u">https://arxiv.org/abs/2309.06180</span></span></div>
-    <div class="ref" id="ref-2"><span class="rid">[2]</span><span><span class="t">Orca: A Distributed Serving System for Transformer-Based Generative Models</span><br><span class="a">Yu et al. — OSDI 2022 · iteration-level scheduling(continuous batching)의 원형.</span><br><span class="u">https://www.usenix.org/conference/osdi22/presentation/yu</span></span></div>
-    <div class="ref" id="ref-3"><span class="rid">[3]</span><span><span class="t">SGLang — RadixAttention 기반 서빙 프레임워크</span><br><span class="a">Zheng et al. · 접두어 radix 트리·캐시 라우팅·구조적 생성 통합.</span><br><span class="u">https://arxiv.org/abs/2312.07104 · https://github.com/sgl-project/sglang</span></span></div>
-    <div class="ref" id="ref-4"><span class="rid">[4]</span><span><span class="t">DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model (MLA)</span><br><span class="a">DeepSeek-AI · 2024-05 · KV 캐시 93.3% 절감·스루풋 5.76× 보고.</span><br><span class="u">https://arxiv.org/abs/2405.04434</span></span></div>
-    <div class="ref" id="ref-5"><span class="rid">[5]</span><span><span class="t">DeepSeek-V3 Technical Report</span><br><span class="a">DeepSeek-AI · 2024-12 · MLA 구성(latent 512+RoPE 64)·MoE·MTP.</span><br><span class="u">https://arxiv.org/abs/2412.19437</span></span></div>
-    <div class="ref" id="ref-6"><span class="rid">[6]</span><span><span class="t">KIVI: A Tuning-Free Asymmetric 2-bit Quantization for KV Cache</span><br><span class="a">Liu et al. · 2024 · 키 채널별·값 토큰별 2비트 양자화.</span><br><span class="u">https://arxiv.org/abs/2402.02750</span></span></div>
-    <div class="ref" id="ref-7"><span class="rid">[7]</span><span><span class="t">Efficient Streaming Language Models with Attention Sinks (StreamingLLM)</span><br><span class="a">Xiao et al. — 2023 · attention sink 발견·윈도 스트리밍.</span><br><span class="u">https://arxiv.org/abs/2309.17453</span></span></div>
-    <div class="ref" id="ref-8"><span class="rid">[8]</span><span><span class="t">H2O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models</span><br><span class="a">Zhang et al. — NeurIPS 2023 · heavy hitter 기반 KV 유지.</span><br><span class="u">https://arxiv.org/abs/2306.14048</span></span></div>
-    <div class="ref" id="ref-9"><span class="rid">[9]</span><span><span class="t">SnapKV: LLM Knows What You Are Looking For Before Generation</span><br><span class="a">Li et al. · NeurIPS 2024 · 관찰 윈도우 기반 KV 압축.</span><br><span class="u">https://arxiv.org/abs/2404.14469</span></span></div>
-    <div class="ref" id="ref-10"><span class="rid">[10]</span><span><span class="t">Quest: Query-Aware Sparsity for Efficient Long-Context LLM Inference</span><br><span class="a">Tang et al. — ICML 2024 · 쿼리 인식 페이지 조회.</span><br><span class="u">https://arxiv.org/abs/2406.10774</span></span></div>
-    <div class="ref" id="ref-11"><span class="rid">[11]</span><span><span class="t">Native Sparse Attention: Hardware-Aligned and Trainable Sparse Attention (NSA)</span><br><span class="a">DeepSeek-AI · 2025-02 · 사전학습 내장 희소 어텐션(시리즈 2권 8.3절 연결).</span><br><span class="u">https://arxiv.org/abs/2502.11089</span></span></div>
-    <div class="ref" id="ref-12"><span class="rid">[12]</span><span><span class="t">Mooncake: A KVCache-centric Disaggregated Architecture for LLM Serving</span><br><span class="a">Qin et al. — FAST 2025 Best Paper · Kimi 서빙 플랫폼 — 수천 노드·일 1,000억+ 토큰, Transfer Engine 87~190 GB/s(RDMA).</span><br><span class="u">https://arxiv.org/abs/2407.00079 · https://github.com/kvcache-ai/Mooncake</span></span></div>
-    <div class="ref" id="ref-13"><span class="rid">[13]</span><span><span class="t">DistServe: Disaggregating Prefill and Decoding for Goodput-optimized LLM Serving</span><br><span class="a">Zhong et al. — OSDI 2024 · P/D 분리의 대표 연구.</span><br><span class="u">https://arxiv.org/abs/2401.09670</span></span></div>
-    <div class="ref" id="ref-14"><span class="rid">[14]</span><span><span class="t">LMCache — KV 캐시 계층 저장 미들웨어</span><br><span class="a">GPU→CPU→디스크·S3 계층 저장·엔진 간 KV 공유(P2P)·PD 분리 지원 — vLLM 결합 시 최대 15× 스루풋 보고(arXiv:2510.09665).</span><br><span class="u">https://github.com/LMCache/LMCache · https://lmcache.ai</span></span></div>
-    <div class="ref" id="ref-15"><span class="rid">[15]</span><span><span class="t">Transformer Feed-Forward Layers Are Key-Value Memories</span><br><span class="a">Geva et al. — EMNLP 2021 · FFN의 메모리 해석(시리즈 2권 5.1절 연결).</span><br><span class="u">https://arxiv.org/abs/2104.02312</span></span></div>
-    <div class="ref" id="ref-16"><span class="rid">[16]</span><span><span class="t">시리즈 1권 · 투기적 디코딩 완전 정복</span><br><span class="a">같은 저장소 — ../1-speculative-decoding/speculative-decoding-book.html(드래프트 KV 롤백·상태 롤백 연결).</span></span></div>
-    <div class="ref" id="ref-17"><span class="rid">[17]</span><span><span class="t">시리즈 2권 · 트랜스포머 A-Z</span><br><span class="a">같은 저장소 — ../2-transformer-a-z/transformer-a2z.html(어텐션 진화·하이브리드 SSM·네이티브 스파스 연결).</span></span></div>
-    <div class="ref" id="ref-18"><span class="rid">[18]</span><span><span class="t">vLLM 공식 문서 — KV cache·prefix caching·양자화 옵션</span><br><span class="a">플래그·기본값은 사용 버전의 공식 문서 기준.</span><br><span class="u">https://docs.vllm.ai/</span></span></div>
-    <div class="ref" id="ref-19"><span class="rid">[19]</span><span><span class="t">SGLang 공식 문서 — RadixAttention·KV cache 관리</span><br><span class="a">prefix 캐시·계층 캐시 설정.</span><br><span class="u">https://docs.sglang.ai/</span></span></div>
-    <div class="ref" id="ref-20"><span class="rid">[20]</span><span><span class="t">API prompt caching 공식 문서 (OpenAI · Anthropic · DeepSeek)</span><br><span class="a">OpenAI: developers.openai.com/api/docs/guides/prompt-caching · Anthropic: platform.claude.com/docs/en/build-with-claude/prompt-caching · DeepSeek: api-docs.deepseek.com/quick_start/pricing — 가격·TTL은 자주 변경되므로 현행 문서 확인 필수.</span></span></div>
-    <div class="ref" id="ref-21"><span class="rid">[21]</span><span><span class="t">GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints</span><br><span class="a">Ainslie et al. — EMNLP 2023 Findings(시리즈 2권 4.2절 연결 · uptrain ~5%).</span><br><span class="u">https://arxiv.org/abs/2305.13245</span></span></div>
-    <div class="ref" id="ref-22"><span class="rid">[22]</span><span><span class="t">CacheGen: KV Cache Compression and Streaming for Fast Large Language Model Serving</span><br><span class="a">SIGCOMM 2024 · KV를 전송용 비트스트림으로 압축(크기 3.5~4.3×, 지연 3.2~3.7× 감소).</span><br><span class="u">https://arxiv.org/abs/2310.07240</span></span></div>
-    <div class="ref" id="ref-23"><span class="rid">[23]</span><span><span class="t">CacheBlend: RAG 청크 등 비접두어 KV 재사용</span><br><span class="a">2024 · 소수 토큰 선택 재계산으로 cross-attention 결손 보정 — TTFT 2.2~3.3× 감소·스루풋 2.8~5×·품질 무손실.</span><br><span class="u">https://arxiv.org/abs/2405.16444</span></span></div>
-    <div class="ref" id="ref-24"><span class="rid">[24]</span><span><span class="t">NVIDIA NIM 벤치마크 지표 정의 (TTFT·ITL/TPOT)</span><br><span class="a">공식 지표 정의 문서.</span><br><span class="u">https://docs.nvidia.com/nim/benchmarking/llm/metrics</span></span></div>
-    <div class="ref" id="ref-25"><span class="rid">[25]</span><span><span class="t">KVQuant: Towards 10 Million Context Length with 4-bit KV Cache</span><br><span class="a">Hooper et al. — NeurIPS 2024 · 캘리브레이션 기반·pre-RoPE 양자화·비균일 데이터타입.</span><br><span class="u">https://arxiv.org/abs/2401.18079</span></span></div>
-    <div class="ref" id="ref-26"><span class="rid">[26]</span><span><span class="t">Massive Activations in Large Language Models</span><br><span class="a">Sun et al. — COLM 2024 · attention sink의 수치적 실체(최대 100,000× 활성).</span><br><span class="u">https://arxiv.org/abs/2402.17762</span></span></div>
-    <div class="ref" id="ref-27"><span class="rid">[27]</span><span><span class="t">QuantSpec: Self-Speculative Decoding with Quantized KV Cache</span><br><span class="a">2025 · 상위 4비트 드래프트 + 전체 검증 — 수용률 89~94%·128K에서 2.49×.</span><br><span class="u">https://arxiv.org/abs/2502.10424</span></span></div>
-    <div class="ref" id="ref-28"><span class="rid">[28]</span><span><span class="t">PyramidKV: Dynamic KV Cache Management based on Pyramidal Information Funneling</span><br><span class="a">2024 · 층별 예산 차등(하위 넓게·상위 좁게).</span><br><span class="u">https://arxiv.org/abs/2406.02069</span></span></div>
-    <div class="ref" id="ref-29"><span class="rid">[29]</span><span><span class="t">TransMLA: Multi-Head Latent Attention for All Existing LLMs</span><br><span class="a">2025-02 · GQA 체크포인트의 MLA 변환 — KV 93% 압축·8K에서 10.6×.</span><br><span class="u">https://arxiv.org/abs/2502.07864</span></span></div>
-    <div class="ref" id="ref-30"><span class="rid">[30]</span><span><span class="t">FlashMLA (DeepSeek)</span><br><span class="a">MIT · MLA 전용 커널 — H800 최대 660 TFLOPS, Blackwell fused sparse 1460/950 TFLOPS, FP8 528B·FP4 288B/토큰·레이어 형식.</span><br><span class="u">https://github.com/deepseek-ai/FlashMLA</span></span></div>
-    <div class="ref" id="ref-31"><span class="rid">[31]</span><span><span class="t">State of FP8 KV-Cache (vLLM 공식 블로그)</span><br><span class="a">FP8 KV의 품질·성능 실증과 실패 사례(Hopper FA3 누적 정밀도 문제)·권고 정리.</span><br><span class="u">https://blog.vllm.ai/2026/04/22/fp8-kvcache.html</span></span></div>
-    <div class="ref" id="ref-32"><span class="rid">[32]</span><span><span class="t">Optimizing Inference with NVFP4 KV Cache (NVIDIA 공식 블로그)</span><br><span class="a">블록 스케일링 4비트 KV — FP8 대비 ~50% 추가 절감·품질 1% 미만 열화.</span><br><span class="u">https://developer.nvidia.com/blog/optimizing-inference-for-long-context-and-large-batch-sizes-with-nvfp4-kv-cache</span></span></div>
-    <div class="ref" id="ref-33"><span class="rid">[33]</span><span><span class="t">Splitwise: Efficient Generative LLM Inference Using Phase Splitting</span><br><span class="a">Patel et al. — ISCA 2024 Best Paper · 프리필/디코드 하드웨어 이기종 매칭 — 1.4× @ 20% 비용 절감.</span><br><span class="u">https://arxiv.org/abs/2311.18677</span></span></div>
+    <div class="ref" id="ref-1"><span class="rid">[1]</span><span><span class="t">Efficient Memory Management for Large Language Model Serving with PagedAttention</span><br><span class="a">Kwon et al. — SOSP 2023 · vLLM의 태동 논문(단편화 분석·블록 테이블·CoW).</span><br><a class="u" href="https://arxiv.org/abs/2309.06180">https://arxiv.org/abs/2309.06180</a></span></div>
+    <div class="ref" id="ref-2"><span class="rid">[2]</span><span><span class="t">Orca: A Distributed Serving System for Transformer-Based Generative Models</span><br><span class="a">Yu et al. — OSDI 2022 · iteration-level scheduling(continuous batching)의 원형.</span><br><a class="u" href="https://www.usenix.org/conference/osdi22/presentation/yu">https://www.usenix.org/conference/osdi22/presentation/yu</a></span></div>
+    <div class="ref" id="ref-3"><span class="rid">[3]</span><span><span class="t">SGLang — RadixAttention 기반 서빙 프레임워크</span><br><span class="a">Zheng et al. · 접두어 radix 트리·캐시 라우팅·구조적 생성 통합.</span><br><a class="u" href="https://arxiv.org/abs/2312.07104">https://arxiv.org/abs/2312.07104</a> · <a class="u" href="https://github.com/sgl-project/sglang">https://github.com/sgl-project/sglang</a></span></div>
+    <div class="ref" id="ref-4"><span class="rid">[4]</span><span><span class="t">DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model (MLA)</span><br><span class="a">DeepSeek-AI · 2024-05 · KV 캐시 93.3% 절감·스루풋 5.76× 보고.</span><br><a class="u" href="https://arxiv.org/abs/2405.04434">https://arxiv.org/abs/2405.04434</a></span></div>
+    <div class="ref" id="ref-5"><span class="rid">[5]</span><span><span class="t">DeepSeek-V3 Technical Report</span><br><span class="a">DeepSeek-AI · 2024-12 · MLA 구성(latent 512+RoPE 64)·MoE·MTP.</span><br><a class="u" href="https://arxiv.org/abs/2412.19437">https://arxiv.org/abs/2412.19437</a></span></div>
+    <div class="ref" id="ref-6"><span class="rid">[6]</span><span><span class="t">KIVI: A Tuning-Free Asymmetric 2-bit Quantization for KV Cache</span><br><span class="a">Liu et al. · 2024 · 키 채널별·값 토큰별 2비트 양자화.</span><br><a class="u" href="https://arxiv.org/abs/2402.02750">https://arxiv.org/abs/2402.02750</a></span></div>
+    <div class="ref" id="ref-7"><span class="rid">[7]</span><span><span class="t">Efficient Streaming Language Models with Attention Sinks (StreamingLLM)</span><br><span class="a">Xiao et al. — 2023 · attention sink 발견·윈도 스트리밍.</span><br><a class="u" href="https://arxiv.org/abs/2309.17453">https://arxiv.org/abs/2309.17453</a></span></div>
+    <div class="ref" id="ref-8"><span class="rid">[8]</span><span><span class="t">H2O: Heavy-Hitter Oracle for Efficient Generative Inference of Large Language Models</span><br><span class="a">Zhang et al. — NeurIPS 2023 · heavy hitter 기반 KV 유지.</span><br><a class="u" href="https://arxiv.org/abs/2306.14048">https://arxiv.org/abs/2306.14048</a></span></div>
+    <div class="ref" id="ref-9"><span class="rid">[9]</span><span><span class="t">SnapKV: LLM Knows What You Are Looking For Before Generation</span><br><span class="a">Li et al. · NeurIPS 2024 · 관찰 윈도우 기반 KV 압축.</span><br><a class="u" href="https://arxiv.org/abs/2404.14469">https://arxiv.org/abs/2404.14469</a></span></div>
+    <div class="ref" id="ref-10"><span class="rid">[10]</span><span><span class="t">Quest: Query-Aware Sparsity for Efficient Long-Context LLM Inference</span><br><span class="a">Tang et al. — ICML 2024 · 쿼리 인식 페이지 조회.</span><br><a class="u" href="https://arxiv.org/abs/2406.10774">https://arxiv.org/abs/2406.10774</a></span></div>
+    <div class="ref" id="ref-11"><span class="rid">[11]</span><span><span class="t">Native Sparse Attention: Hardware-Aligned and Trainable Sparse Attention (NSA)</span><br><span class="a">DeepSeek-AI · 2025-02 · 사전학습 내장 희소 어텐션(시리즈 2권 8.3절 연결).</span><br><a class="u" href="https://arxiv.org/abs/2502.11089">https://arxiv.org/abs/2502.11089</a></span></div>
+    <div class="ref" id="ref-12"><span class="rid">[12]</span><span><span class="t">Mooncake: A KVCache-centric Disaggregated Architecture for LLM Serving</span><br><span class="a">Qin et al. — FAST 2025 Best Paper · Kimi 서빙 플랫폼 — 수천 노드·일 1,000억+ 토큰, Transfer Engine 87~190 GB/s(RDMA).</span><br><a class="u" href="https://www.usenix.org/conference/fast25/presentation/qin">https://www.usenix.org/conference/fast25/presentation/qin</a> · <a class="u" href="https://github.com/kvcache-ai/Mooncake">https://github.com/kvcache-ai/Mooncake</a></span></div>
+    <div class="ref" id="ref-13"><span class="rid">[13]</span><span><span class="t">DistServe: Disaggregating Prefill and Decoding for Goodput-optimized LLM Serving</span><br><span class="a">Zhong et al. — OSDI 2024 · P/D 분리의 대표 연구.</span><br><a class="u" href="https://arxiv.org/abs/2401.09670">https://arxiv.org/abs/2401.09670</a></span></div>
+    <div class="ref" id="ref-14"><span class="rid">[14]</span><span><span class="t">LMCache — KV 캐시 계층 저장 미들웨어</span><br><span class="a">GPU→CPU→디스크·S3 계층 저장·엔진 간 KV 공유(P2P)·PD 분리 지원 — vLLM 결합 시 최대 15× 스루풋 보고(arXiv:2510.09665).</span><br><a class="u" href="https://github.com/LMCache/LMCache">https://github.com/LMCache/LMCache</a> · <a class="u" href="https://lmcache.ai">https://lmcache.ai</a></span></div>
+    <div class="ref" id="ref-15"><span class="rid">[15]</span><span><span class="t">Transformer Feed-Forward Layers Are Key-Value Memories</span><br><span class="a">Geva et al. — EMNLP 2021 · FFN의 메모리 해석(시리즈 2권 5.1절 연결).</span><br><a class="u" href="https://arxiv.org/abs/2012.14913">https://arxiv.org/abs/2012.14913</a></span></div>
+    <div class="ref" id="ref-16"><span class="rid">[16]</span><span><span class="t">시리즈 1권 · 투기적 디코딩 완전 정복</span><br><span class="a">같은 저장소 — ../1-speculative-decoding/speculative-decoding-book.html(드래프트 KV 롤백·상태 롤백 연결).</span><br><a class="u" href="../1-speculative-decoding/speculative-decoding-book.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-17"><span class="rid">[17]</span><span><span class="t">시리즈 2권 · 트랜스포머 A-Z</span><br><span class="a">같은 저장소 — ../2-transformer-a-z/transformer-a2z.html(어텐션 진화·하이브리드 SSM·네이티브 스파스 연결).</span><br><a class="u" href="../2-transformer-a-z/transformer-a2z.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-18"><span class="rid">[18]</span><span><span class="t">vLLM 공식 문서 — KV cache·prefix caching·양자화 옵션</span><br><span class="a">플래그·기본값은 사용 버전의 공식 문서 기준.</span><br><a href="https://docs.vllm.ai/en/stable/configuration/engine_args/">엔진 옵션</a> · <a href="https://docs.vllm.ai/en/stable/features/automatic_prefix_caching/">접두어 캐싱</a> · <a href="https://docs.vllm.ai/en/stable/features/quantization/quantized_kvcache/">KV 양자화</a> · <a href="https://docs.vllm.ai/en/stable/features/disagg_prefill/">P/D 분리</a></span></div>
+    <div class="ref" id="ref-19"><span class="rid">[19]</span><span><span class="t">SGLang 공식 문서 — RadixAttention·KV cache 관리</span><br><span class="a">prefix 캐시·계층 캐시 설정.</span><br><a class="u" href="https://docs.sglang.ai/">https://docs.sglang.ai/</a></span></div>
+    <div class="ref" id="ref-20"><span class="rid">[20]</span><span><span class="t">API prompt caching 공식 문서 (OpenAI · Anthropic · DeepSeek)</span><br><span class="a">모델별 최소 토큰 수, 만료 시간과 요율은 공식 문서를 참고합니다.</span><br><a href="https://developers.openai.com/api/docs/guides/prompt-caching">OpenAI</a> · <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Anthropic</a> · <a href="https://api-docs.deepseek.com/guides/kv_cache/">DeepSeek</a></span></div>
+    <div class="ref" id="ref-21"><span class="rid">[21]</span><span><span class="t">GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints</span><br><span class="a">Ainslie et al. — EMNLP 2023 Findings(시리즈 2권 4.2절 연결 · uptrain ~5%).</span><br><a class="u" href="https://arxiv.org/abs/2305.13245">https://arxiv.org/abs/2305.13245</a></span></div>
+    <div class="ref" id="ref-22"><span class="rid">[22]</span><span><span class="t">CacheGen: KV Cache Compression and Streaming for Fast Large Language Model Serving</span><br><span class="a">SIGCOMM 2024 · KV를 전송용 비트스트림으로 압축(크기 3.5~4.3×, 지연 3.2~3.7× 감소).</span><br><a class="u" href="https://arxiv.org/abs/2310.07240">https://arxiv.org/abs/2310.07240</a></span></div>
+    <div class="ref" id="ref-23"><span class="rid">[23]</span><span><span class="t">CacheBlend: RAG 청크 등 비접두어 KV 재사용</span><br><span class="a">2024 · 소수 토큰 선택 재계산으로 cross-attention 결손 보정 — TTFT 2.2~3.3× 감소·스루풋 2.8~5×·품질 무손실.</span><br><a class="u" href="https://arxiv.org/abs/2405.16444">https://arxiv.org/abs/2405.16444</a></span></div>
+    <div class="ref" id="ref-24"><span class="rid">[24]</span><span><span class="t">NVIDIA NIM 벤치마크 지표 정의 (TTFT·ITL/TPOT)</span><br><span class="a">공식 지표 정의 문서.</span><br><a class="u" href="https://docs.nvidia.com/nim/benchmarking/llm/metrics">https://docs.nvidia.com/nim/benchmarking/llm/metrics</a></span></div>
+    <div class="ref" id="ref-25"><span class="rid">[25]</span><span><span class="t">KVQuant: Towards 10 Million Context Length with 4-bit KV Cache</span><br><span class="a">Hooper et al. — NeurIPS 2024 · 캘리브레이션 기반·pre-RoPE 양자화·비균일 데이터타입.</span><br><a class="u" href="https://arxiv.org/abs/2401.18079">https://arxiv.org/abs/2401.18079</a></span></div>
+    <div class="ref" id="ref-26"><span class="rid">[26]</span><span><span class="t">Massive Activations in Large Language Models</span><br><span class="a">Sun et al. — COLM 2024 · attention sink의 수치적 실체(최대 100,000× 활성).</span><br><a class="u" href="https://arxiv.org/abs/2402.17762">https://arxiv.org/abs/2402.17762</a></span></div>
+    <div class="ref" id="ref-27"><span class="rid">[27]</span><span><span class="t">QuantSpec: Self-Speculative Decoding with Quantized KV Cache</span><br><span class="a">2025 · 상위 4비트 드래프트 + 전체 검증 — 수용률 89~94%·128K에서 2.49×.</span><br><a class="u" href="https://arxiv.org/abs/2502.10424">https://arxiv.org/abs/2502.10424</a></span></div>
+    <div class="ref" id="ref-28"><span class="rid">[28]</span><span><span class="t">PyramidKV: Dynamic KV Cache Management based on Pyramidal Information Funneling</span><br><span class="a">2024 · 층별 예산 차등(하위 넓게·상위 좁게).</span><br><a class="u" href="https://arxiv.org/abs/2406.02069">https://arxiv.org/abs/2406.02069</a></span></div>
+    <div class="ref" id="ref-29"><span class="rid">[29]</span><span><span class="t">TransMLA: Multi-Head Latent Attention for All Existing LLMs</span><br><span class="a">2025-02 · GQA 체크포인트의 MLA 변환 — KV 93% 압축·8K에서 10.6×.</span><br><a class="u" href="https://arxiv.org/abs/2502.07864">https://arxiv.org/abs/2502.07864</a></span></div>
+    <div class="ref" id="ref-30"><span class="rid">[30]</span><span><span class="t">FlashMLA (DeepSeek)</span><br><span class="a">MIT · MLA 전용 커널 — H800 최대 660 TFLOPS, Blackwell fused sparse 1460/950 TFLOPS, FP8 528B·FP4 288B/토큰·레이어 형식.</span><br><a class="u" href="https://github.com/deepseek-ai/FlashMLA">https://github.com/deepseek-ai/FlashMLA</a></span></div>
+    <div class="ref" id="ref-31"><span class="rid">[31]</span><span><span class="t">State of FP8 KV-Cache (vLLM 공식 블로그)</span><br><span class="a">FP8 KV의 품질·성능 실증과 실패 사례(Hopper FA3 누적 정밀도 문제)·권고 정리.</span><br><a class="u" href="https://blog.vllm.ai/2026/04/22/fp8-kvcache.html">https://blog.vllm.ai/2026/04/22/fp8-kvcache.html</a></span></div>
+    <div class="ref" id="ref-32"><span class="rid">[32]</span><span><span class="t">Optimizing Inference with NVFP4 KV Cache (NVIDIA 공식 블로그)</span><br><span class="a">블록 스케일링 4비트 KV — FP8 대비 ~50% 추가 절감·품질 1% 미만 열화.</span><br><a class="u" href="https://developer.nvidia.com/blog/optimizing-inference-for-long-context-and-large-batch-sizes-with-nvfp4-kv-cache">https://developer.nvidia.com/blog/optimizing-inference-for-long-context-and-large-batch-sizes-with-nvfp4-kv-cache</a></span></div>
+    <div class="ref" id="ref-33"><span class="rid">[33]</span><span><span class="t">Splitwise: Efficient Generative LLM Inference Using Phase Splitting</span><br><span class="a">Patel et al. — ISCA 2024 Best Paper · 프리필/디코드 하드웨어 이기종 매칭 — 1.4× @ 20% 비용 절감.</span><br><a class="u" href="https://arxiv.org/abs/2311.18677">https://arxiv.org/abs/2311.18677</a></span></div>
   </div>
 
   <div class="footnav">
@@ -1471,53 +1473,45 @@ function fit(cv){
 
 /* ---------- 데모 ① KV 캐시 계산기 ---------- */
 (function(){
-  var st = {L:32, H:8, D:128, B:2, C:128, batch:1};
-  var W_MODEL_GB = 16; // 가중치(예시: 8B bf16)
+  var st = {L:32, H:8, D:128, B:2, C:128, batch:1, mla:false};
+  var bytesPerGiB = 1024 ** 3, budgetGiB = 64;
   var cv = document.getElementById("kv-canvas");
-  function kvBytesPerTok(){ return 2 * st.L * st.H * st.D * st.B; }
-  function totalGB(){ return kvBytesPerTok() * st.C * 1000 * st.batch / (1024*1024*1024); }
-  function fmtGB(gb){ return gb >= 100 ? Math.round(gb)+" GB" : gb.toFixed(1)+" GB"; }
+  function kvBytesPerTok(){
+    var dimensions = st.mla ? st.D : 2 * st.H * st.D;
+    return st.L * dimensions * st.B;
+  }
+  function requestBytes(){ return kvBytesPerTok() * st.C * 1024; }
+  function formatGiB(value){
+    return value.toLocaleString("ko-KR", {minimumFractionDigits:1, maximumFractionDigits:1}) + " GiB";
+  }
   function draw(){
-    var f = fit(cv), ctx = f.ctx, W = f.W, H = f.H;
-    var kv = totalGB(), maxGB = Math.max(kv, W_MODEL_GB, 80);
-    ctx.clearRect(0,0,W,H);
+    var f = fit(cv), ctx = f.ctx, W = f.W;
+    var kvGiB = requestBytes() * st.batch / bytesPerGiB;
+    var width = W - 16;
     ctx.font = "12px 'Noto Sans KR', sans-serif";
-    ctx.fillStyle = "#26262a"; ctx.fillText("80GB GPU HBM 기준 스케일 (선형)", 6, 16);
-    var barW = W-160, x0 = 130, scale = barW/80;
-    function bar(y, gb, color, label){
-      var h = 34, w = gb*scale;
-      ctx.fillStyle = color; ctx.fillRect(x0, y, w, h);
-      ctx.fillStyle = "#565c63"; ctx.fillText(label, 6, y+h/2+4);
-      ctx.fillStyle = "#26262a";
-      ctx.fillText(fmtGB(gb), x0 + Math.min(w+8, barW-40), y+h/2+4);
-    }
-    bar(36, 80, "#e8ede8", "HBM 전체 80GB");
-    bar(78, W_MODEL_GB, "#4f46e5", "모델 가중치 (고정)");
-    bar(120, kv, kv > W_MODEL_GB ? "#dc2626" : "#d97706", "KV 캐시");
-    ctx.strokeStyle = "#87909a"; ctx.setLineDash([4,3]);
-    [36,78,120].forEach(function(y){ ctx.beginPath(); ctx.moveTo(x0,y); ctx.lineTo(x0+barW,y); ctx.stroke(); });
-    ctx.setLineDash([]);
+    ctx.fillStyle = "#26262a";
+    ctx.fillText("KV 예산 · 64 GiB", 8, 25);
+    ctx.fillStyle = "#e8ede8"; ctx.fillRect(8, 35, width, 34);
+    ctx.fillStyle = "#26262a";
+    ctx.fillText("요청이 사용하는 KV · " + formatGiB(kvGiB), 8, 115, width);
+    ctx.fillStyle = kvGiB > budgetGiB ? "#dc2626" : "#0d9488";
+    ctx.fillRect(8, 125, width * Math.min(kvGiB / budgetGiB, 1), 34);
     ctx.fillStyle = "#565c63";
-    ctx.fillText("토큰당 "+ (kvBytesPerTok()/1024).toFixed(1) +" KiB · 컨텍스트 "+st.C+"K × 배치 "+st.batch, x0+barW+30, 96);
+    ctx.fillText(kvGiB > budgetGiB ? "예산을 초과했습니다" : "남은 예산 " + formatGiB(budgetGiB-kvGiB), 8, 188);
   }
   function update(){
     document.getElementById("kv-l").textContent = st.L;
-    document.getElementById("kv-h").textContent = st.H;
+    document.getElementById("kv-h").textContent = st.mla ? "–" : st.H;
+    document.getElementById("kv-d-label").textContent = st.mla ? "캐시 요소/층" : "헤드 차원";
     document.getElementById("kv-d").textContent = st.D;
-    document.getElementById("kv-p").textContent = st.B === 1 ? "INT8" : "bf16";
+    document.getElementById("kv-p").textContent = st.B === 1 ? "8비트" : "BF16";
     document.getElementById("kv-c").textContent = st.C;
     document.getElementById("kv-b").textContent = st.batch;
-    var perKB = kvBytesPerTok()/1024;
-    document.getElementById("kv-per").textContent = perKB.toFixed(1) + " KiB";
-    var gb = totalGB();
-    document.getElementById("kv-total").textContent = fmtGB(gb);
-    var itl = (W_MODEL_GB + Math.min(gb, 40)) / 3.35;  // 3.35TB/s, KV 40GB 초과분은 희소 가정 없이 단순 표기
-    document.getElementById("kv-itl").textContent = (16/3.35 + 0).toFixed(1) + " ms +" + (Math.min(gb,40)/3.35).toFixed(1);
-    // 배치 상한: (80 - 가중치) / 요청당 KV
-    var free = 80 - W_MODEL_GB;
-    var perReqGB = kvBytesPerTok() * st.C * 1000 / (1024*1024*1024);
-    var maxB = Math.max(1, Math.floor(free / Math.max(perReqGB, 0.001)));
-    document.getElementById("kv-batch-max").textContent = maxB;
+    var total = requestBytes() * st.batch;
+    document.getElementById("kv-per").textContent = (kvBytesPerTok()/1024).toFixed(1) + " KiB";
+    document.getElementById("kv-total").textContent = formatGiB(total / bytesPerGiB);
+    document.getElementById("kv-itl").textContent = (total / 3.35e9).toFixed(1) + " ms";
+    document.getElementById("kv-batch-max").textContent = Math.floor(budgetGiB * bytesPerGiB / requestBytes());
     draw();
   }
   [["kv-ls","L"],["kv-hs","H"],["kv-ds","D"],["kv-cs","C"],["kv-bs","batch"]].forEach(function(p){
@@ -1528,14 +1522,15 @@ function fit(cv){
   document.getElementById("kv-ps").addEventListener("input", function(e){
     st.B = +e.target.value === 1 ? 1 : 2; update();
   });
-  function preset(l,h,d,c){ st.L=l; st.H=h; st.D=d; st.B=2; st.C=c; st.batch=1;
+  function preset(l,h,d,c,mla){ st.L=l; st.H=h; st.D=d; st.B=2; st.C=c; st.batch=1; st.mla=Boolean(mla);
     document.getElementById("kv-ls").value=l; document.getElementById("kv-hs").value=h;
+    document.getElementById("kv-hs").disabled=st.mla;
     document.getElementById("kv-ds").value=d; document.getElementById("kv-ps").value=2;
     document.getElementById("kv-cs").value=c; document.getElementById("kv-bs").value=1;
     update(); }
   document.getElementById("kv-preset-8b").addEventListener("click", function(){ preset(32,8,128,128); });
   document.getElementById("kv-preset-70b").addEventListener("click", function(){ preset(80,8,128,128); });
-  document.getElementById("kv-preset-mla").addEventListener("click", function(){ preset(61,1,288,128); });
+  document.getElementById("kv-preset-mla").addEventListener("click", function(){ preset(61,1,576,128,true); });
   document.getElementById("kv-preset-mha").addEventListener("click", function(){ preset(80,64,128,128); });
   update();
   window.addEventListener("resize", function(){ draw(); });
@@ -1545,24 +1540,30 @@ function fit(cv){
 (function(){
   var nReq = 8, avgLen = 1500, maxLen = 8192, cv = document.getElementById("pg-canvas");
   var UNIT = 16; // 블록 토큰
-  function draw(){
+  var lens = [];
+  function draw(redrawRequests){
     var f = fit(cv), ctx = f.ctx, W = f.W, H = f.H;
     ctx.clearRect(0,0,W,H);
-    var lens = [];
-    for (var i=0;i<nReq;i++) lens.push(Math.max(UNIT, Math.round(avgLen * (0.7 + Math.random() * 0.6))));
+    if (redrawRequests !== false) {
+      lens = Array.from({length:nReq}, function(){
+        return Math.min(maxLen, Math.max(UNIT, Math.round(avgLen * (0.7 + Math.random() * 0.6))));
+      });
+    }
     // 연속 할당: 최대 길이로 예약, 실제 사용만 채움 (단위: 토큰)
     var reserve = maxLen * nReq, used = lens.reduce(function(a,b){return a+b;},0);
     var cell = 10, cols = Math.floor((W-40)/cell), rows = 16, cells = cols*rows;
-    // grid: 페이징 — 필요 블록 수 = ceil(토큰 / 16)
-    var pageCells = Math.ceil(used / UNIT);
+    // 남은 블록과 마지막 블록의 빈 토큰은 요청마다 계산합니다.
+    var pageCells = lens.reduce(function(sum,length){ return sum + Math.ceil(length / UNIT); }, 0);
+    var budgetPages = Math.floor(reserve / UNIT);
+    var drawnCells = Math.round(cells * pageCells / budgetPages);
     var contUsed = Math.round(used/reserve*100);
     // 제목 1줄 (연속 할당 낭비 강조)
     ctx.font = "bold 12px 'Noto Sans KR', sans-serif";
     ctx.fillStyle = "#991b1b";
     ctx.fillText("연속 할당 활용률 " + contUsed + "% — 낭비 " + (100 - contUsed) + "% (예약 중 미사용)", 6, 16);
     // paged grid (전체 캐시를 페이지로)
-    ctx.fillStyle = "#115e59";
-    for (var c = 0; c < Math.min(pageCells, cells); c++){
+    for (var c = 0; c < cells; c++){
+      ctx.fillStyle = c < drawnCells ? "#115e59" : "#e2e8e5";
       var cx = c % cols, cy = Math.floor(c / cols);
       if (cy >= rows) break;
       ctx.fillRect(20 + cx*cell, 30 + cy*cell, cell-2, cell-2);
@@ -1572,10 +1573,10 @@ function fit(cv){
     ctx.fillStyle = "#115e59";
     ctx.fillText("페이징 활용률: " + Math.round(used / (pageCells*UNIT) * 100) + "% (테이블 오버헤드 제외)", 20, Math.min(30 + rows*cell + 24, H - 26));
     ctx.font = "11px 'Noto Sans KR', sans-serif"; ctx.fillStyle = "#87909a";
-    ctx.fillText("요청별 실제 길이: " + lens.join(" · "), 20, H - 8);
+    ctx.fillText("사용 중인 블록 " + pageCells + " / " + budgetPages, 20, H - 8);
     // KPI 갱신
     var perReqPages = Math.max(1, Math.ceil(pageCells / nReq));
-    var freeCells = Math.max(0, cells - pageCells);
+    var freeCells = Math.max(0, budgetPages - pageCells);
     document.getElementById("pg-util-cont").textContent = contUsed + "%";
     document.getElementById("pg-util-page").textContent = Math.round(used / (pageCells*UNIT) * 100) + "%";
     document.getElementById("pg-fit").textContent = "+" + Math.max(0, Math.floor(freeCells / perReqPages)) + "개";
@@ -1596,7 +1597,7 @@ function fit(cv){
   });
   document.getElementById("pg-run").addEventListener("click", update);
   update();
-  window.addEventListener("resize", draw);
+  window.addEventListener("resize", function(){ draw(false); });
 })();
 
 /* ---------- 데모 ③ prefix 히트 ---------- */
@@ -1606,27 +1607,27 @@ function fit(cv){
     var f = fit(cv), ctx = f.ctx, W = f.W, H = f.H;
     var ttftNo = (sys + neu) / speed * 1000;      // ms
     var ttftYes = neu / speed * 1000;
-    var save = 1 - neu/(sys+neu);
+    var save = (nReq-1) * sys / (nReq * (sys+neu));
     ctx.clearRect(0,0,W,H);
     ctx.font = "12px 'Noto Sans KR', sans-serif";
-    ctx.fillStyle = "#26262a"; ctx.fillText("요청별 TTFT (ms) — 공유 접두어 " + sys + " 토큰, 신규 " + neu + " 토큰", 6, 16);
+    ctx.fillStyle = "#26262a"; ctx.fillText("순차 요청의 프리필 시간 추정 (ms)", 6, 16);
     var bw = (W-60)/nReq, top = 30, bh = H-top-46;
     for (var i=0;i<nReq;i++){
       var x = 24 + i*bw;
-      ctx.fillStyle = "#dc2626"; ctx.fillRect(x, top, bw-6, bh);            // 캐시 없음
-      ctx.fillStyle = "#059669"; ctx.fillRect(x, top, bw-6, bh*(neu/(sys+neu))); // 히트
+      var height = bh * (i === 0 ? 1 : neu/(sys+neu));
+      ctx.fillStyle = i === 0 ? "#dc2626" : "#059669";
+      ctx.fillRect(x, top + bh - height, bw*0.8, height);
     }
-    ctx.fillStyle = "#dc2626"; ctx.fillText("캐시 없이", 24, top+bh+18);
-    ctx.fillStyle = "#059669"; ctx.fillText("히트 시(신규만 프리필)", 24, top+bh+34);
+    ctx.fillStyle = "#dc2626"; ctx.fillText("첫 요청 · 캐시 미스", 24, top+bh+18);
+    ctx.fillStyle = "#059669"; ctx.fillText("이후 요청 · 캐시 적중", 24, top+bh+34);
     ctx.strokeStyle = "#565c63";
     [top, top+bh].forEach(function(y){ ctx.beginPath(); ctx.moveTo(14,y); ctx.lineTo(W-14,y); ctx.stroke(); });
     document.getElementById("pf-ttft-no").textContent = Math.round(ttftNo) + " ms";
     document.getElementById("pf-ttft-yes").textContent = Math.round(ttftYes) + " ms";
     document.getElementById("pf-save").textContent = Math.round(save*100) + "%";
-    document.getElementById("pf-note").innerHTML =
-      "히트율 = 공유 접두어 비율 <b>" + Math.round(save*100) + "%</b> → 프리필 시간·비용이 그만큼 생략됩니다. " +
-      "단, 접두어 중 <b>토큰 1개만 바뀌어도 이후 전체는 무효</b>이므로 — 동적 내용(타임스탬프 등)을 접두어 앞에 두지 않는 " +
-      "<b>프롬프트 구조 설계</b>가 히트율의 본체입니다(4.3절).";
+    document.getElementById("pf-note").textContent =
+      "비어 있는 캐시에서 시작한 뒤 공유 접두어가 계속 유지된다고 가정합니다. 첫 요청만 전체 프롬프트를 계산하고 이후 "
+      + (nReq-1) + "개는 새 토큰만 프리필합니다. 시간은 일정한 토큰 처리 속도를 가정한 값이며 대기·전송 시간은 제외합니다.";
   }
   function update(){
     document.getElementById("pf-n").textContent = nReq;
@@ -1644,7 +1645,6 @@ function fit(cv){
       update();
     });
   });
-  document.getElementById("pf-run").addEventListener("click", update);
   update();
   window.addEventListener("resize", draw);
 })();

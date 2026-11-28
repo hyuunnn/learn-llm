@@ -547,10 +547,15 @@ canvas{display:block;max-width:100%}
     <li><strong>우선순위와 접두어.</strong> vLLM에서 <code>--scheduling-policy priority</code>는 요청 우선순위를 사용합니다. SGLang의 <code>lpm</code>은 재사용할 접두어가 긴 요청을 우선합니다. 우선순위를 적용할 때는 낮은 우선순위 요청의 대기 시간도 측정합니다. <a class="cite" href="#ref-4">[4]</a><a class="cite" href="#ref-5">[5]</a></li>
     <li><strong>테넌트 간 공정성.</strong> VTC는 클라이언트별 입력·출력 토큰에 가중치를 매겨 서비스 비용을 누적하고, 덜 서비스된 클라이언트를 우선합니다. 논문의 이론은 대기 요청이 계속 쌓인 클라이언트 간 <em>누적 서비스 비용 차이</em>에 상한을 둡니다. <a class="cite" href="#ref-6">[6]</a></li>
   </ul>
+  <p>
+    부하가 처리 용량을 넘을 때는 <strong>새 요청을 얼마나 대기열에 받을지</strong>도 결정해야 합니다.
+    대기열에 계속 쌓이면 GPU 처리량이 비슷해도 TTFT와 타임아웃이 늘어납니다. 요청 수나 대기 시간을
+    제한했다면, 완료된 요청의 지연과 함께 유입·거절·타임아웃 수를 따로 기록합니다.
+  </p>
   <h2><span class="secno">3.3</span>prefix-aware 라우팅 — 3권 4장의 시스템 버전</h2>
   <p>
-    3권 4장(prefix caching)을 클러스터 규모로 밀면 <strong>"이 접두어의 KV를 갖고 있는 인스턴스로
-    요청을 보내는" 라우팅</strong>이 스케줄링의 일부가 됩니다. 캐시가 따뜻한 워커에 대기 요청이
+    <a href="../3-kv-cache-optimization/kv-cache-book.html#ch4">3권 4장</a>에서 본 접두어 재사용은
+    클러스터에서 <strong>어느 워커에 요청을 보낼지</strong>에도 영향을 줍니다. 캐시가 따뜻한 워커에 대기 요청이
     몰려 있다면, 한산한 워커에서 일부 프리필을 다시 하는 쪽의 TTFT가 더 짧을 수 있습니다.
     4.3절에서 두 프로젝트가 캐시 적중과 현재 부하를 함께 반영하는 방식을 봅니다.
   </p>
@@ -582,7 +587,7 @@ canvas{display:block;max-width:100%}
   <h2><span class="secno">4.1</span>3권 7장 복습 — 확장 포인트</h2>
   <ul>
     <li><strong>독립된 자원 예산.</strong> DistServe는 평가 환경에서 90% 넘는 요청의 지연 목표를 충족하면서 기존 시스템보다 최대 7.4배 많은 요청을 받거나, 최대 12.6배 더 엄격한 SLO를 충족했습니다. Mooncake는 분리된 풀에 분산 KV 스토어를 결합한 사례입니다. <a class="cite" href="#ref-7">[7]</a><a class="cite" href="#ref-8">[8]</a></li>
-    <li><strong>인스턴스 비율.</strong> 같은 트래픽에서 프리필·디코드 풀의 인스턴스당 처리량과 대기 시간을 따로 잽니다. 예를 들어 워커당 프리필 4,000 입력 토큰/초, 디코드 1,000 출력 토큰/초가 목표 지연 내에서 측정됐다면, 9,000 입력·1,800 출력 토큰/초의 부하에는 각각 최소 3대·2대가 출발점입니다. 실제 배치는 히트율, 길이 분포, 전송 병목, 피크 부하로 보정합니다.</li>
+    <li><strong>인스턴스 비율.</strong> 같은 트래픽에서 프리필·디코드 풀의 인스턴스당 처리량과 대기 시간을 따로 잽니다. 예를 들어 인스턴스당 프리필 4,000 입력 토큰/초, 디코드 1,000 출력 토큰/초가 목표 지연 내에서 측정됐다면, 9,000 입력·1,800 출력 토큰/초의 부하에는 프리필 3개·디코드 2개 인스턴스가 초기 추정치입니다. 각 인스턴스가 쓰는 GPU 수와 전송·피크 부하까지 반영해 검증합니다.</li>
     <li><strong>라우팅.</strong> 프리필은 재사용 가능한 접두어와 대기 중인 입력 토큰을, 디코드는 진행 중인 요청 수와 KV 여유를 기준으로 삼을 수 있습니다.</li>
   </ul>
   <figure class="fig">
@@ -726,12 +731,14 @@ canvas{display:block;max-width:100%}
       <tr><td>한 GPU 풀에서 TTFT와 ITL 목표를 함께 맞추기 어려운가?</td><td>프리필·디코드 간섭</td><td>같은 GPU 예산에서 통합 구성과 P/D 분리 비교</td></tr>
       <tr><td>같은 접두어가 여러 워커로 흩어지는가?</td><td>중복 프리필</td><td>prefix caching과 부하를 반영한 캐시 인식 라우팅 비교</td></tr>
       <tr><td>메모리 부족으로 선점이 잦은가?</td><td>KV 용량 압박</td><td>실행 요청 상한·KV 용량·선점 횟수 점검</td></tr>
+      <tr><td>부하가 오를 때 대기열만 길어지는가?</td><td>처리 용량 포화</td><td>대기열 제한과 함께 거절·타임아웃·goodput 확인</td></tr>
     </tbody>
   </table></div>
+  <p class="tbl-note">표 6-1. 관찰한 증상에 따라 먼저 바꿔 볼 설정.</p>
 
   <h2><span class="secno">6.2</span>측정 — goodput과 포화 곡선</h2>
   <ul>
-    <li><strong>Goodput.</strong> 모든 지연 목표를 만족한 성공 요청 수를 측정 시간으로 나눕니다. 예를 들어 10초간 받은 100개 요청 중 82개가 TTFT와 TPOT 목표를 모두 만족하면 goodput은 8.2 요청/초입니다. 통과율도 함께 기록하면 목표 통과율을 지키는 최대 요청률을 찾을 수 있습니다.</li>
+    <li><strong>Goodput.</strong> 모든 지연 목표를 만족한 성공 요청 수를 측정 시간으로 나눕니다. 예를 들어 10초간 받은 100개 요청의 결과 중 82개가 TTFT와 TPOT 목표를 만족했다면, 해당 10초가 전체 측정 구간일 때 goodput은 8.2 요청/초입니다. 거절과 타임아웃까지 포함한 전체 유입 요청을 분모로 통과율을 함께 기록합니다.</li>
     <li><strong>부하를 올리며 한 변수씩 비교.</strong> 모델·GPU 수·입출력 길이 분포·도착 패턴을 고정하고, 캐시가 찬 상태인지도 맞춥니다. 요청률별로 p95/p99 TTFT·ITL, goodput, 오류율을 기록합니다. P/D를 평가할 때는 프리필·디코드 대기와 KV 전송 지연을 따로 기록합니다.</li>
     <li><strong>ITL과 TPOT.</strong> ITL은 개별 토큰 사이 간격이고, TPOT는 요청별로 첫 토큰 이후의 시간을 평균한 값입니다. 요청 내 한 번의 긴 멈춤은 평균 TPOT에서 작아질 수 있습니다. <code>vllm bench serve</code>의 <code>--goodput</code>은 <code>ttft</code>·<code>tpot</code>·<code>e2el</code> 기준을 받고, ITL은 별도로 보고할 수 있습니다. <a class="cite" href="#ref-18">[18]</a></li>
   </ul>
@@ -742,6 +749,12 @@ canvas{display:block;max-width:100%}
   --num-prompts 200 --seed 7 --request-rate 4 \
   --goodput ttft:1000 tpot:50 --percentile-metrics ttft,tpot,itl \
   --metric-percentiles 95,99</code></pre>
+  <p>
+    고정 동시성 테스트에서는 요청이 끝날 때 다음 요청을 보내므로 서버가 느려지면 유입률도 내려갈 수 있습니다.
+    포화점을 찾을 때는 완료와 독립적으로 도착 시간을 정하거나 실제 도착 기록을 재생합니다.
+    위 무작위 입력은 기본 측정용입니다. 캐시 라우팅을 평가할 때는 실제로 접두어를 재사용하는 입력을 준비하고,
+    급격히 요청이 몰리는 구간도 확인합니다. <a class="cite" href="#ref-18">[18]</a>
+  </p>
 
   <h2><span class="secno">6.3</span>비용 — 스케줄링이 바꾸는 단위 경제</h2>
   <ul>
@@ -784,15 +797,6 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">7.2</span>FAQ</h2>
   <div class="method m-orange">
-    <div class="m-head"><span class="m-name">Q. continuous batching은 그냥 기본값인데 왜 배웁니까?</span></div>
-    <p>
-      기본값이 된 이유를 이해해야 <strong>기본값이 깨지는 상황</strong>을 알 수 있습니다 — 예컨대
-      요청 길이가 전부 동일한 특수 워크로드에서는 static이 나쁘지 않고, <em>배치를 재편성하는
-      스케줄러 자체의 오버헤드</em>·선점 정책의 부작용은 여전히 튜닝 대상입니다. "왜 표준인가"를
-      알면 장애 시 원인 추적이 빨라집니다.
-    </p>
-  </div>
-  <div class="method m-orange">
     <div class="m-head"><span class="m-name">Q. chunked prefill의 청크 크기는 어떻게 고르나?</span></div>
     <p>
       출발점은 <strong>엔진 기본값</strong>이고, 판정 재료는 워크로드의 <strong>프롬프트/출력 길이 분포</strong>입니다
@@ -804,9 +808,9 @@ canvas{display:block;max-width:100%}
   <div class="method m-orange">
     <div class="m-head"><span class="m-name">Q. 선점이 잦으면 GPU를 더 사야 하나?</span></div>
     <p>
-      선점 폭풍은 <strong>용량 부족의 증상</strong>이지만, 원인은 세 가지로 나뉩니다 — ① 진짜 용량 부족(증설),
-      ② prefix 캐시 히트율이 낮아 재계산·중복 프리필이 많은 것(라우팅·캐시로 해결 — 3권 4장·4장),
-      ③ 스케줄러 설정(배치 상한·청크 크기) 불일치. ①을 결정하기 전에 ②③을 먼저 점검하는 것이 순서입니다.
+      먼저 요청 길이 분포와 실행 중인 시퀀스 수, KV 사용량을 함께 확인합니다.
+      실행 요청 상한을 낮추면 선점은 줄고 대기가 길어질 수 있습니다. 배치 한도와 KV 정밀도를 바꿔가며
+      목표 지연 안에서 처리할 수 있는 요청률을 비교한 뒤 증설을 판단합니다.
     </p>
   </div>
   <div class="method m-orange">

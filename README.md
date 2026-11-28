@@ -14,7 +14,7 @@
 
 ### 시리즈 1권 · [투기적 디코딩 완전 정복](1-speculative-decoding/speculative-decoding-book.html)
 LLM이 왜 한 토큰씩 생성하는지(메모리 병목)부터, 무손실을 보장하는 수정된 거절 샘플링의 수학,
-4대 방법론 계열(드래프트 모델/draft-free/헤드·MTP/EAGLE), 2025-26 핫한 신형(DFlash2·DSpark·DFly2),
+4대 방법론 계열(드래프트 모델/draft-free/헤드·MTP/EAGLE), 후속 드래프터(DFlash2·DSpark·DFly2),
 vLLM 실전 적용까지. **별첨 detail-drafters.html**에는 MTP·DFlash2·DSpark·DFly2의 내부 동작을
 그림·인터랙티브로 해설합니다. 자세한 소개: [1-speculative-decoding/README.md](1-speculative-decoding/README.md)
 
@@ -27,7 +27,7 @@ Attention의 정의 한 줄(2017)에서 2026년 구조 진화까지를 **6개 �
 ### 시리즈 3권 · [KV 캐시 & 어텐션 최적화](3-kv-cache-optimization/kv-cache-book.html)
 LLM 추론의 진짜 메모리 병목인 **KV 캐시를 다섯 계층으로 절약**하는 책 — 어텐션 구조(GQA·MLA),
 PagedAttention, prefix caching, KV 양자화(FP8·KIVI·FP4), 희소화·퇴출(StreamingLLM·H2O·SnapKV·
-Quest·NSA)까지, P/D 분리·KV 스토어(Mooncake) 등 2025-26 서빙 아키텍처의 최전선을 포함합니다.
+Quest·NSA)까지, P/D 분리·KV 스토어(Mooncake) 등의 서빙 구조를 다룹니다.
 인터랙티브 3종(KV 계산기·페이징 데모·prefix 히트 데모). 자세한 소개: [3-kv-cache-optimization/README.md](3-kv-cache-optimization/README.md)
 
 ### 시리즈 4권 · [양자화 완전 정복](4-quantization/quantization-book.html)

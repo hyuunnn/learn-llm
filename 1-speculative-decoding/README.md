@@ -17,7 +17,7 @@
 - **방법론 4계열** — 드래프트 모델 / draft-free / 헤드·MTP / 피처 공간·EAGLE (4~7장)
 - **2025-26 신형** — DFlash2·DSpark·DFly2·동적 드래프트·추론 모델 시대·배치 상호작용 (8장)
 - **실전** — vLLM `speculative_config`·수용 지표(τ) 측정·의사결정 트리·트러블슈팅 (9장)
-- **정리·FAQ·용어집·참고문헌 44건** (10장 + 부록)
+- **정리·FAQ·용어집·참고문헌 49건** (10장 + 부록)
 
 ## 구성
 
@@ -37,25 +37,26 @@
 
 ## 별첨 · detail-drafters.html
 
-요즘 핫한 드래프터 4종의 **내부 동작을 단계별 그림과 인터랙티브로** 해설하는 심화 문서:
+드래프터 4종의 **내부 동작을 단계별 그림과 인터랙티브로** 해설하는 심화 문서:
 
 - **MTP** — 분기(Medusa) vs 사슬 구조, 4단계 사이클 플레이어
-- **DFlash2** — 후미 감쇠 문제, 투탭 동적 합성곤·저랭크 경로 선택기, **선택기 ON/OFF 데모**
+- **DFlash2** — 후미 감쇠 문제, 투탭 동적 합성곱·저랭크 경로 선택기, **선택기 ON/OFF 데모**
 - **DSpark** — 준자기회귀 구조, 요청별 검증 길이 배정(confidence-scheduled) 시각화
 - **DFly2** — 체크포인트 네이티브, 공유 KV·희소 인덱스 재활용 메커니즘
 - **2026 현실 채용 지도** — 범용 주력/틈새 전용/연구 계보 3층위 정리
 
-## 인터랙티브 (본책 3종 + 별첨 2종)
+## 인터랙티브 (본책 2종 + 별첨 2종)
 
 1. **가속 배율 계산기** — α·γ·c 슬라이더 → 기대 토큰·가속·최적 γ
 2. **거절 샘플링 데모** — 드래프트 q는 어설퍼도 누적 출력이 타깃 p로 수렴하는 것을 확인
-3. 별첨: **MTP 사이클 플레이어**, **DFlash2 경로 선택기 데모**
+
+별첨에는 **MTP 사이클 플레이어**와 **DFlash2 경로 선택기 데모**가 있습니다.
 
 ## 기반 문헌
 
 학회 논문(ICML/NeurIPS/ASPLOS/ICLR/ACL) 20여 편 + vLLM·SGLang 공식 문서 + 서베이 2편 —
-본책 부록 B(44건)에서 각주 [n]과 연결됩니다. 대표: Leviathan(ICML'23)·Chen(DeepMind)·
-EAGLE-1/2/3·Medusa·DeepSeek-V3 TR·SpecInfer·SpecExec·MagicDec·Inco DFlash2·DSpark(2607.05147)·AngelSpec.
+본책 부록 B(49건)에서 각주 [n]과 연결됩니다. 대표: Leviathan(ICML'23)·Chen(DeepMind)·
+EAGLE-1/2/3·Medusa·DeepSeek-V3 TR·SpecInfer·SpecExec·MagicDec·Inco DFlash2·DSpark(2607.05147)·DFly2.
 
 ## 사용 방법
 

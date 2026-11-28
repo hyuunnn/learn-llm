@@ -184,6 +184,7 @@ canvas{display:block;max-width:100%}
 .refs{font-family:var(--sans);font-size:14px}
 .refs .ref{display:flex;gap:14px;padding:13px 4px;border-bottom:1px solid var(--line-soft);line-height:1.7}
 .refs .ref .rid{flex:none;font-weight:800;color:var(--target);min-width:44px}
+.refs .ref > span:last-child{min-width:0;overflow-wrap:anywhere}
 .refs .ref .t{font-weight:700}
 .refs .ref .a{color:var(--soft);font-size:13px}
 .refs .ref .u{color:var(--target);font-size:12.5px;word-break:break-all}
@@ -196,6 +197,7 @@ canvas{display:block;max-width:100%}
 @media(max-width:760px){.two-col{grid-template-columns:1fr}}
 
 @media(max-width:1080px){
+  .m{white-space:normal}
   html{scroll-padding-top:54px}
   #sidebar{transform:translateX(-100%);transition:transform .25s;box-shadow:0 0 40px rgba(0,0,0,.15)}
   #sidebar.open{transform:none}
@@ -258,7 +260,7 @@ canvas{display:block;max-width:100%}
     "어떤 모델이 어떤 구조를 채택했고, 왜 그렇게 바뀌었나"를 한눈에 정리합니다.
   </p>
   <div class="cover-meta">
-    버전 1.1 · 2026년 11월 · 단일 HTML 파일 (그림 9종, 인터랙티브 4종, 참고문헌 60건)<br>
+    버전 1.1 · 2026년 11월 · 단일 HTML 파일 (그림 9종, 인터랙티브 4종, 참고문헌 65건)<br>
     시리즈 2권 — 1권 «투기적 디코딩 완전 정복»과 이어집니다
   </div>
   <div class="cover-toc">
@@ -420,7 +422,7 @@ canvas{display:block;max-width:100%}
   <div class="co math">
     <div class="co-title">📐 왜 √d_k로 나누는가 — 소프트맥스 포화 방지</div>
     <p>
-      점곱의 기대값은 0이지만 <strong>분산이 d_k에 비례</strong>해 자라납니다(평균 0, 분산 d_k의 독립 성분의 합).
+      Q·K의 성분이 서로 독립이고 평균 0, 분산 1이라고 가정하면, 내적의 평균은 0이고 <strong>분산은 d_k</strong>입니다.
       d_k=64면 점수의 표준편차가 8 정도 — 점수 차가 커지면 소프트맥스가 <strong>포화</strong>되어 거의 one-hot이 되고,
       기울기가 소실됩니다. √d_k로 나누면 분산이 1로 정규화되어 소프트맥스가 적당히 분산된 상태를 유지합니다.
       아래 데모에서 스케일링 유무에 따라 가중치가 어떻게 달라지는지 직접 확인해보세요.
@@ -438,9 +440,8 @@ canvas{display:block;max-width:100%}
       </div>
       <canvas id="demo1-canvas" width="760" height="240" data-h="240"></canvas>
       <div class="w-note">
-        각 막대는 "sat"이 문장의 4개 토큰을 참고하는 어텐션 가중치입니다. <b>스케일링 끔</b> 상태에서
-        d_k=64의 원시 점곱은 점수가 커져 가중치가 거의 <b style="color:#dc2626">one-hot에 가깝게 포화</b>되고,
-        <b>√d_k 적용</b> 시에는 모든 토큰을 골고루 볼 수 있습니다 — 훈련 안정성의 핵심 장치입니다.
+        각 막대는 마스크를 적용하기 전의 어텐션 가중치입니다. 같은 내적 점수에 1/√d_k를 곱하면
+        점수 차가 작아지고, 소프트맥스의 가중치도 덜 한쪽으로 쏠립니다.
       </div>
     </div>
   </div>
@@ -574,7 +575,7 @@ canvas{display:block;max-width:100%}
     <text x="435" y="56" text-anchor="middle" font-size="11.5" fill="#3730a3" font-weight="700">Q·K·V 투영</text>
     <text x="435" y="72" text-anchor="middle" font-size="10" fill="#5d626c">Q 32×128 · K,V 8×128 (GQA)</text>
     <rect x="570" y="36" width="186" height="40" rx="9" fill="#eceefc" stroke="#4f46e5"/>
-    <text x="663" y="56" text-anchor="middle" font-size="11.5" fill="#3730a3" font-weight="700">RoPE → 점곡 → softmax</text>
+    <text x="663" y="56" text-anchor="middle" font-size="11.5" fill="#3730a3" font-weight="700">RoPE → 내적 → softmax</text>
     <text x="663" y="72" text-anchor="middle" font-size="10" fill="#5d626c">인과 마스크로 미래 차단</text>
     <g stroke="#8a8e98" fill="none" marker-end="url(#ar8)">
       <path d="M144,56 L176,56"/><path d="M300,56 L336,56"/><path d="M530,56 L566,56"/>
@@ -806,17 +807,16 @@ canvas{display:block;max-width:100%}
     <div class="kicker">제3장 · POSITION — 축②</div>
     <h1 class="ch-title">위치 인코딩의 진화</h1>
     <p class="ch-lead">
-      어텐션은 본질적으로 <strong>"집합(set)" 연산</strong>입니다 — 토큰 순서를 섞어도 점곡 결과가 같습니다.
-      그래서 순서 정보는 외부에서 주입해야 하는데, 이 "주입 방법"이 9년간 4세대에 걸쳐 진화했고,
-      컨텍스트 길이 경쟁(4K→1M)의 성패를 가른 숨은 축입니다.
+      셀프 어텐션에 토큰 순서를 알려주는 방법으로는 위치 임베딩, 어텐션 점수에 더하는 편향, Q·K 회전 등이 있습니다.
+      위치를 어디서 반영하는지에 따라 학습 때보다 긴 문맥을 처리하는 방법도 달라집니다.
     </p>
   </div>
 
   <h2><span class="secno">3.1</span>왜 위치가 필요한가 — 집합과 순서</h2>
   <p>
-    "개가 사람을 물었다"와 "사람이 개를 물었다"는 같은 토큰 집합입니다. 셀프 어텐션은 토큰 벡터끼리의
-    점곡만 하므로 순서를 구분하지 못하고, 위치 정보를 반드시 <em>토큰 표현에 더하거나</em>, <em>점수 계산에
-    섞어야</em> 합니다. 이 설계의 세대가 곧 컨텍스트 길이의 세대였습니다.
+    "개가 사람을 물었다"와 "사람이 개를 물었다"에는 같은 단어가 나옵니다. 마스크와 위치 정보가 없는
+    셀프 어텐션에서 입력 순서를 바꾸면 출력도 같은 순서로 재배열됩니다. 인과 마스크는 위치마다 볼 수 있는
+    토큰 범위를 다르게 만들어 순서 단서를 줍니다. NoPE 모델에서도 위치 정보가 학습된다는 관찰이 있습니다. <a class="cite" href="#ref-13">[13]</a>
   </p>
 
   <h2><span class="secno">3.2</span>1세대 — 사인파와 학습형 절대 위치 (2017–2021)</h2>
@@ -830,20 +830,19 @@ canvas{display:block;max-width:100%}
     <strong>RoPE(Rotary Position Embedding, RoFormer 2021)</strong><a class="cite" href="#ref-11">[11]</a>는 발상을 바꿉니다.
     위치 벡터를 더하지 않고, Q·K 벡터를 <strong>위치에 비례하는 각도로 회전</strong>시킵니다. 2차원 쌍을 하나의
     회전 단위로 보면, 토큰 m의 Q를 <span class="m">mθ</span>만큼, 토큰 n의 K를 <span class="m">nθ</span>만큼 돌렸을 때
-    점곡은 <strong>자동으로 (n−m)θ에만 의존</strong>합니다 — 절대 위치가 아니라 <em>상대 위치</em>가 자연스럽게 인코딩됩니다.
+    Q와 K의 내용 벡터를 고정하면, 위치에 따른 내적 변화는 <strong>각도 차 (n−m)θ</strong>로 결정됩니다.
   </p>
   <div class="co math">
     <div class="co-title">📐 RoPE의 핵심 성질 — 내적은 상대 거리의 함수</div>
     <p>
       회전 행렬은 직교(내적 보존)이므로, 회전된 Q·K의 내적은 회전되지 않은 내적에서 <strong>각도 차 (n−m)θ</strong>만큼의
-      위상 차이만 남습니다. 즉 <span class="m">⟨R(mθ)q, R(nθ)k⟩ = ⟨q, R((n−m)θ)k⟩</span>. 문장 앞부분에서도,
-      컨텍스트를 늘려도, 관계는 "상대 거리"로 계산됩니다. V에는 회전을 적용하지 않습니다(위치는 어텐션 점수에만 필요).
+      위상 차이만 남습니다. 즉 <span class="m">⟨R(mθ)q, R(nθ)k⟩ = ⟨q, R((n−m)θ)k⟩</span>. 이 식의 q와 k에는 토큰 내용과 이전 층이 만든 문맥 정보가 남아 있습니다. RoPE 회전은 Q와 K에 적용합니다.
     </p>
   </div>
-  <p>아래 데모에서 <strong>절대 위치를 바꿔도 내적이 바뀌지 않는 것</strong>(상대 거리만이 중요함)을 직접 확인해보세요.</p>
+  <p>데모에서 두 위치를 같은 간격만큼 옮기면, 고정된 Q·K의 내적이 유지됩니다.</p>
 
   <div class="widget">
-    <div class="w-head">🧮 데모 ② · RoPE — "내적은 상대 거리의 함수다"</div>
+    <div class="w-head">🧮 데모 ② · RoPE · 두 위치의 차이가 내적에 미치는 영향</div>
     <div class="w-body">
       <div class="w-controls">
         <span>토큰 A 위치 <output id="rope-m">4</output></span>
@@ -1091,9 +1090,9 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">5.5</span>MoE의 대가 — 라우팅 문제들</h2>
   <ul>
-    <li><strong>부하 불균형:</strong> 인기 전문가에 토큰이 쏠리면 처리량이 최악의 전문가에 묶입니다. 해법: 보조 손실(auxiliary loss, 초창기) → DeepSeek-V3의 <strong>aux-loss-free</strong>(라우팅 바이어스만 조정 — 보조 손실이 품질을 해치는 문제 제거).</li>
-    <li><strong>토큰 드롭:</strong> capacity factor를 넘으면 토큰이 버려집니다.</li>
-    <li><strong>전문가 병렬화(EP):</strong> 전문가를 여러 GPU에 분산하면 all-to-all 통신이 새 병목이 됩니다.</li>
+    <li><strong>부하 불균형.</strong> 인기 전문가에 토큰이 몰리면 가장 느린 전문가가 층의 실행 시간을 늘릴 수 있습니다. 훈련 때 보조 손실, 라우팅 바이어스 등의 방식으로 부하 균형을 유도합니다.</li>
+    <li><strong>라우팅 용량.</strong> 전문가별 용량을 제한하는 방식에서는 넘친 배정을 건너뛰거나 다시 배정합니다. 드롭 없이 처리하는 구현도 있습니다.</li>
+    <li><strong>전문가 병렬화(EP):</strong> 전문가를 여러 GPU에 분산하면 all-to-all 통신이 병목이 될 수 있습니다. GShard와 GLaM은 대규모 조건부 연산 사례입니다. <a class="cite" href="#ref-51">[51]</a><a class="cite" href="#ref-52">[52]</a></li>
     <li><strong>메모리:</strong> 총 파라미터가 커지므로 <strong>전부 메모리에 올려야</strong> 합니다 — "활성은 작아도 무겁다"가 MoE 서빙의 숙제입니다(1권의 메모리 논리와 연결).</li>
   </ul>
 
@@ -1111,14 +1110,13 @@ canvas{display:block;max-width:100%}
       </div>
       <canvas id="moe-canvas" width="760" height="250" data-h="250"></canvas>
       <div class="w-readout">
-        <div class="kpi"><div class="v" id="moe-dropped">0</div><div class="l">드롭된 토큰</div></div>
+        <div class="kpi"><div class="v" id="moe-dropped">0</div><div class="l">한도를 넘긴 전문가 배정</div></div>
         <div class="kpi"><div class="v" id="moe-max">–</div><div class="l">최다 배정 전문가</div></div>
-        <div class="kpi"><div class="v" id="moe-flops">–</div><div class="l">활성 FLOPs 비율</div></div>
+        <div class="kpi"><div class="v" id="moe-flops">–</div><div class="l">토큰당 선택 전문가 비율</div></div>
       </div>
       <div class="w-note">
-        토큰을 무작위(실제로는 태스크 분포를 따름)로 라우팅해봅니다. <b>capacity factor</b>를 낮추면 전문가별
-        처리 한도가 작아져 <b>토큰 드롭</b>이 늘고, 높이면 계산 낭비가 커집니다. 인기 편중(불균형)이 왜
-        aux-loss·바이어스 조정 같은 장치를 낳았는지 체감할 수 있습니다.
+        토큰마다 서로 다른 전문가 두 곳에 요청을 보냅니다. <b>Capacity factor</b>만 바꾸면 동일한 배정에서
+        처리 한도가 달라집니다. 토큰 하나가 전문가 한 곳의 한도를 넘겨도 다른 한 곳에서는 처리될 수 있습니다.
       </div>
     </div>
   </div>
@@ -1170,7 +1168,7 @@ canvas{display:block;max-width:100%}
   <h2><span class="secno">6.3</span>QK-norm — 어텐션 로짓 폭발 잡기</h2>
   <p>
     훈련 중 가끔 <strong>몇 개 스텝에서 loss가 수십 단위 급등</strong>(attention logit spike)했다가 회복하는 현상이
-    대형 훈련의 악몽이었습니다. 원인은 어텐션 로짓(Q·K 점곡)이 일부 헤드에서 비정상적으로 커지는 것으로 밝혀졌고,
+    대형 훈련의 악몽이었습니다. 원인은 어텐션 로짓(Q·K 내적)이 일부 헤드에서 비정상적으로 커지는 것으로 밝혀졌고,
     해법은 어텐션 직전에 <strong>Q와 K 벡터 자체를 정규화(QK-norm)</strong>하는 것입니다. Gemma 2·Chameleon·Qwen3·
     OLMo 2 등 2024년 이후 모델들이 채택했습니다 — "점수에 스케일링"(1.2절 √d_k)을 넘어 "입력 벡터를 정규화"하는
     한 단계 진화입니다.
@@ -1243,23 +1241,23 @@ canvas{display:block;max-width:100%}
       <tr><td>GPT-3</td><td>2020</td><td>LayerNorm (Pre)</td><td>학습형 절대</td><td>MHA</td><td>GELU MLP</td><td>175B · 2K 컨텍스트</td></tr>
       <tr><td><strong>Llama 1</strong></td><td>2023-02</td><td><strong>RMSNorm</strong></td><td><strong>RoPE</strong></td><td>MHA (GQA 없음)</td><td><strong>SwiGLU</strong></td><td>bias 제거 · 표준 레시피 성립</td></tr>
       <tr><td>Llama 2 / 3</td><td>2023-07 / 2024</td><td>RMSNorm</td><td>RoPE</td><td><strong>70B에서 GQA 시작(64Q/8KV)</strong> → 3 전체</td><td>SwiGLU</td><td>Llama 3: 어휘 128K, 15T 토큰</td></tr>
-      <tr><td>Mistral 7B</td><td>2023-09</td><td>RMSNorm</td><td>RoPE</td><td><strong>GQA + Sliding Window 8K</strong></td><td>SwiGLU</td><td>작은 모델 고효율의 선례</td></tr>
+      <tr><td>Mistral 7B</td><td>2023-09</td><td>RMSNorm</td><td>RoPE</td><td><strong>GQA + Sliding Window 4,096 <a class="cite" href="#ref-61">[61]</a></strong></td><td>SwiGLU</td><td>작은 모델 고효율의 선례</td></tr>
       <tr><td>Mixtral 8x7B</td><td>2023-12</td><td>RMSNorm</td><td>RoPE</td><td>GQA</td><td><strong>MoE (8전문가 top-2)</strong></td><td>총 47B / 활성 13B</td></tr>
       <tr><td>Gemma 2 / 3</td><td>2024-06 / 2025-03</td><td>RMSNorm + <strong>QK-norm</strong></td><td>RoPE</td><td><strong>local:global 5:1 교차</strong>(Gemma 3)</td><td>GeGLU</td><td>logit soft-capping(Gemma 2) · 128K</td></tr>
       <tr><td>Phi-3 / 4</td><td>2024 / 2024-12</td><td>LayerNorm (Pre)</td><td>RoPE</td><td>GQA</td><td>SwiGLU</td><td>"교과서 데이터" 품질 전략 · 소형 고품질</td></tr>
       <tr><td>Qwen 2.5 / 3</td><td>2024 / 2025-04</td><td>RMSNorm</td><td>RoPE (YaRN 확장)</td><td>GQA (Qwen3 일부 MoE)</td><td>SwiGLU / MoE</td><td>1M 컨텍스트 파생 · thinking 모드(Qwen3)</td></tr>
-      <tr><td>OLMo 2</td><td>2024-11</td><td>RMSNorm + QK-norm</td><td>RoPE</td><td>GQA</td><td>SwiGLU</td><td><strong>완전 오픈</strong>(데이터·코드·체크포인트 전부)</td></tr>
+      <tr><td>OLMo 2 7B <a class="cite" href="#ref-62">[62]</a></td><td>2024-11</td><td>RMSNorm + QK-norm</td><td>RoPE</td><td>MHA (32Q/32KV)</td><td>SwiGLU</td><td><strong>완전 오픈</strong>(데이터·코드·체크포인트 전부)</td></tr>
       <tr><td><strong>DeepSeek-V2 / V3</strong></td><td>2024-05 / 2024-12</td><td>RMSNorm</td><td>RoPE (MLA 분리 설계)</td><td><strong>MLA</strong></td><td><strong>MoE (세분화+공유, 256+1)</strong></td><td><strong>MTP 내장</strong> · KV 캐시 ~93% 절감 · 671B/37B</td></tr>
-      <tr><td>Kimi K2 <a class="cite" href="#app-b">[38]</a></td><td>2025-06</td><td>RMSNorm</td><td>RoPE</td><td><strong>MLA</strong></td><td><strong>MoE (384+1 전문가)</strong></td><td>1T/32B · MTP 내장 계승</td></tr>
+      <tr><td>Kimi K2 <a class="cite" href="#ref-63">[63]</a></td><td>2025-07</td><td>RMSNorm</td><td>RoPE</td><td><strong>MLA</strong></td><td><strong>MoE (384개 중 8개 + 공유 1개)</strong></td><td>1T/32B · 128K 컨텍스트</td></tr>
       <tr><td><strong>Qwen3-Next</strong> <a class="cite" href="#ref-36">[36]</a></td><td>2025-09</td><td>RMSNorm</td><td>RoPE</td><td><strong>선형(Gated DeltaNet) : Gated Attention = 3:1</strong></td><td><strong>MoE (512/10+1)</strong></td><td><strong>MTP 내장</strong> · 80B-A3B · 하이브리드 전환점</td></tr>
       <tr><td>Llama 4</td><td>2025-04</td><td>RMSNorm</td><td><strong>iRoPE</strong>(interleaved)</td><td>GQA</td><td><strong>MoE 전 전환</strong></td><td>모델 전체 MoE · 초장기 컨텍스트 지향</td></tr>
       <tr><td><strong>Kimi Linear</strong></td><td>2025-10</td><td>RMSNorm</td><td>RoPE</td><td><strong>KDA(델타넷) : MLA = 3:1</strong></td><td>MoE (48B-A3B)</td><td>KV 캐시 대폭 절감 · 1M 지향</td></tr>
-      <tr><td>MiniMax-M2 <a class="cite" href="#app-b">[39]</a></td><td>2025-10</td><td>RMSNorm + QK-norm</td><td>RoPE (부분)</td><td><strong>풀 GQA</strong></td><td>MoE (230B/10B)</td><td><strong>MTP 없음 — 예외 사례</strong></td></tr>
-      <tr><td><strong>GLM-5</strong> <a class="cite" href="#app-b">[39]</a></td><td>2026-02</td><td>RMSNorm</td><td>RoPE</td><td><strong>MLA + DSA(네이티브 스파스)</strong></td><td>MoE (256/8)</td><td>744B/약 40B · 1M 컨텍스트</td></tr>
+      <tr><td>MiniMax-M2 <a class="cite" href="#ref-64">[64]</a></td><td>2025-10</td><td>RMSNorm + QK-norm</td><td>RoPE (부분)</td><td><strong>풀 GQA</strong></td><td>MoE (230B/10B)</td><td><strong>MTP 없음 — 예외 사례</strong></td></tr>
+      <tr><td><strong>GLM-5</strong> <a class="cite" href="#ref-65">[65]</a></td><td>2026-02</td><td>RMSNorm</td><td>RoPE</td><td><strong>MLA + DSA(네이티브 스파스)</strong></td><td>MoE (256/8)</td><td>744B/40B · DSA 채택</td></tr>
       <tr><td><strong>Inkling 2 Mini</strong> <a class="cite" href="#ref-33">[33]</a></td><td>2026-11</td><td>RMSNorm</td><td>학습형 상대 위치 로짓</td><td><strong>SWA 5 : 풀 1 교차</strong> + <strong>중간 12층 ×3 루프</strong></td><td>MoE (128/8)</td><td><strong>DSpark 드래프터 내장</strong> · 26.4B/3.4B · 1M</td></tr>
     </tbody>
   </table></div>
-  <p class="tbl-note">표 7-1. 주요 공개 모델의 구조 채택 지도 (공식 기술보고서·config 기준). Raschka의 아키텍처 갤러리·비교 글 <a class="cite" href="#ref-51">[51]</a><a class="cite" href="#ref-52">[52]</a>이 다루는 축과 대응되며, 다이어그램은 이 책 오리지널입니다. DeepSeek·하이브리드·루프 계열의 상세는 8·9장.</p>
+  <p class="tbl-note">표 7-1. 주요 공개 모델의 구조 채택 지도 (공식 기술보고서·config 기준). Raschka의 아키텍처 갤러리·비교 글 <a class="cite" href="#ref-41">[41]</a><a class="cite" href="#ref-42">[42]</a>이 다루는 축과 대응되며, 다이어그램은 이 책 오리지널입니다. DeepSeek·하이브리드·루프 계열의 상세는 8·9장.</p>
 
   <h2><span class="secno">7.3</span>지도에서 읽히는 세 가지 패턴</h2>
   <ol>
@@ -1304,11 +1302,11 @@ canvas{display:block;max-width:100%}
   <ul>
     <li><strong>세분화 전문화(fine-grained experts):</strong> 전문가를 작게 많이 쪼개(256개) top-8로 조합 — 전문가 조합의 자유도를 높여 품질 확보(DeepSeek-MoE 논문의 후속).</li>
     <li><strong>공유 전문가(shared expert) 1개:</strong> 모든 토큰이 항상 통과하는 공통 전문가를 둬 문맥 공통 지식을 분리 — 라우팅 전문가들은 차별화에만 집중.</li>
-    <li><strong>aux-loss-free 부하 균형:</strong> 전통의 보조 손실(auxiliary loss)은 품질을 해치는 부작용이 있어, 라우팅 <strong>바이어스만 오프라인으로 조정</strong>해 균형을 맞춥니다 — 균형과 품질의 충돌을 제거한 설계(최초 도입은 DeepSeek-V2, 2024-05). 또한 node-limited routing으로 all-to-all 통신을 억제해 <strong>훈련·추론 토큰 드롭 0</strong>을 달성했습니다.</li>
+    <li><strong>부하 균형.</strong> V3는 훈련 스텝마다 과부하 전문가의 라우팅 바이어스를 낮추고 여유가 있는 전문가의 바이어스를 높입니다. 바이어스는 top-k 선택에만 쓰고 출력 혼합 가중치는 원래 점수에서 계산합니다. 개별 시퀀스의 극단적 쏠림을 막는 보조 손실과 노드 간 통신을 줄이는 라우팅 제한도 사용합니다.</li>
   </ul>
   <p>
-    여기에 MLA(4.3절)와 MTP 내장(시리즈 1권 6.2절)까지 결합해 "MoE + MLA + MTP"가 2025~26년
-    프론티어 모델의 사실상 기본 골격이 됐습니다. 대조 사례: Qwen3는 <em>공유 전문가를 폐기</em>한 128/8 구성으로 같은 품질을 냈고, MiniMax-M2는 아예 MTP를 넣지 않았습니다 — 강제 관습이 아니라 선택지라는 뜻입니다. 9장에서 이 골격 위에 무엇이 얹히는지 계속합니다.
+    V3는 MoE에 MLA(4.3절)와 MTP(<a href="../1-speculative-decoding/speculative-decoding-book.html#ch6">1권 6장</a>)를 결합합니다.
+    세 기법은 각각 활성 연산량, KV 크기, 후보 토큰 예측을 다룹니다. 다른 모델은 이 가운데 필요한 기법을 골라 조합합니다.
   </p>
 
   <h2><span class="secno">8.2</span>어텐션을 아예 갈아엎다 — SSM과 선형 어텐션</h2>
@@ -1321,9 +1319,9 @@ canvas{display:block;max-width:100%}
     <div class="co deep" style="margin:0">
       <div class="co-title">🔬 어텐션 vs SSM</div>
       <p>
-        어텐션: 과거를 <strong>KV 캐시에 전부 저장</strong>하고 필요할 때 찾음 — 정밀한 recall, 비용 O(n²)·캐시 무한 증가.
-        SSM: 과거를 <strong>고정 크기 상태로 압축</strong>해 전이 — 토큰당 비용 O(1), 캐시가 커지지 않지만
-        압축이라 <em>정밀한 회상이 어렵다</em>.
+        전역 어텐션은 n토큰 프리필에서 쌍별 점수를 계산해 O(n²), KV는 O(n)입니다.
+        디코드의 새 토큰 하나는 과거 n개를 참조합니다. SSM은 고정 크기 상태를 토큰마다 갱신하므로
+        문맥 길이에 따른 상태 크기와 디코드 비용은 일정합니다.
       </p>
     </div>
     <div class="co deep" style="margin:0">
@@ -1338,13 +1336,13 @@ canvas{display:block;max-width:100%}
     <thead><tr><th>모델</th><th>연도</th><th>구성</th><th>특기사항</th></tr></thead>
     <tbody>
       <tr><td>Mamba / Mamba-2</td><td>2023-12 / 2024-06</td><td>selective SSM 순수 계열</td><td>선형 시간 · 상수 상태 · 언어 모델 스케일 입증</td></tr>
-      <tr><td>Jamba (AI21) <a class="cite" href="#ref-35">[35]</a></td><td>2024-03</td><td>Mamba : Attention = <strong>1:7</strong> 하이브리드 + MoE (52B/12B)</td><td>최초의 프로덕션급 하이브리드 · 256K 컨텍스트</td></tr>
+      <tr><td>Jamba (AI21) <a class="cite" href="#ref-35">[35]</a></td><td>2024-03</td><td>Mamba : Attention = <strong>7:1</strong> 하이브리드 + MoE (52B/12B)</td><td>MoE를 결합한 하이브리드 · 256K 컨텍스트</td></tr>
       <tr><td><strong>Qwen3-Next</strong> <a class="cite" href="#ref-36">[36]</a></td><td>2025-09</td><td><strong>Gated DeltaNet(선형) : Gated Attention = 3:1</strong> + 울트라 스파스 MoE(512/10+1) (80B-A3B)</td><td>디코드 &gt;10× 가속 주장 · MTP 내장(수용률 ~90%)</td></tr>
       <tr><td>MiniMax-01 <a class="cite" href="#ref-37">[37]</a></td><td>2025-01</td><td><strong>lightning attention(선형) : 소프트맥스 = 7:1</strong> + MoE (456B-A45.9B)</td><td>1M 학습 → <strong>4M 추론 외삽</strong></td></tr>
       <tr><td><strong>Kimi Linear</strong> <a class="cite" href="#ref-38">[38]</a></td><td>2025-10</td><td><strong>KDA(게이티드 델타넷 세분화) : MLA = 3:1</strong> + MoE (48B-A3B)</td><td>KV 캐시 <strong>최대 75% 절감</strong> · 1M 디코드 <strong>6×</strong> 공식 수치</td></tr>
     </tbody>
   </table></div>
-  <p class="tbl-note">표 8-1. 하이브리드·선형 어텐션 모델 계보(공개 보고 기준). 공통 패턴: <b>선형 층 3 : 어텐션 층 1</b> 내지 그 유사 비율이 2025년 이후의 관례로 굳어가고 있습니다. 그 외 Zamba(공유 어텐션 모듈) <a class="cite" href="#ref-55">[55]</a>, Samba(Mamba+SWA 교차) <a class="cite" href="#ref-56">[56]</a>, Bamba(IBM, ~2.5×) <a class="cite" href="#ref-57">[57]</a>, Falcon-H1(어텐션+SSM 병렬 결합) <a class="cite" href="#ref-58">[58]</a>가 이어졌습니다.</p>
+  <p class="tbl-note">표 8-1. 하이브리드·선형 어텐션 모델 계보(공개 보고 기준). 공통 패턴: <b>선형 층 3 : 어텐션 층 1</b> 내지 그 유사 비율이 2025년 이후의 관례로 굳어가고 있습니다. 그 외 Zamba(공유 어텐션 모듈) <a class="cite" href="#ref-55">[55]</a>, Samba(Mamba+SWA 교차) <a class="cite" href="#ref-56">[56]</a>, Bamba(IBM, 하이브리드 Mamba-2) <a class="cite" href="#ref-57">[57]</a>, Falcon-H1(어텐션+SSM 병렬 결합) <a class="cite" href="#ref-58">[58]</a>가 이어졌습니다.</p>
   <p>
     "왜 하이브리드인가"의 근거도 정리되어 있습니다. <em>Repeat After Me</em>(2024)<a class="cite" href="#ref-54">[54]</a>는
     복사·검색 과제에서 순수 SSM이 어텐션보다 열세임을 보였고, NVIDIA의 8B 규모 실증<a class="cite" href="#ref-53">[53]</a>은
@@ -1362,7 +1360,7 @@ canvas{display:block;max-width:100%}
     <li><strong>NSA (DeepSeek, 2025-02)</strong><a class="cite" href="#ref-30">[30]</a>: 압축·선택·슬라이딩 세 경로를 하드웨어 친화적으로 결합한 <strong>훈련 가능한 네이티브 스파스 어텐션</strong> — FlashAttention-2 대비 64K 디코딩 최대 <strong>11.6×</strong> 가속 보고.</li>
     <li><strong>MoBA (Moonshot, 2025-02)</strong><a class="cite" href="#ref-31">[31]</a>: 블록 단위로 "어느 블록을 볼지"를 <em>어텐션의 MoE처럼</em> 라우팅 — 희소가 어려운 상황에서는 풀 어텐션으로 자동 폴백.</li>
     <li><strong>DSA 계열 (DeepSeek, 2025-09~)</strong><a class="cite" href="#ref-49">[49]</a>: DeepSeek Sparse Attention — <strong>V3.2-Exp(2025-09)에서 데뷔 → V3.2(2025-12) 정식화</strong>되었고, <strong>GLM-5(2026-02, MLA+DSA 결합)</strong>까지 확산됐습니다. 사전학습 구조에 희소 어텐션이 스며든 사례.</li>
-    <li><strong>네이티브 스파스 체크포인트</strong>: DeepSeek-V4.1-Flash <a class="cite" href="#ref-39">[39]</a>(552B MoE — 프리필 활성 8B/디코드 활성 16B, FP4 KV 캐시)와 Tencent HY4 계열(2026)은 top-k 희소 어텐션 인덱스를 <strong>모델의 일부로 배포</strong> — 시리즈 1권 6.3절 DFly2가 이 인덱스를 재활용했던 이유입니다.</li>
+    <li><strong>네이티브 스파스 체크포인트</strong>: DeepSeek-V4.1-Flash <a class="cite" href="#ref-39">[39]</a>(552B MoE — 프리필 활성 8B/디코드 활성 16B, FP4 KV 캐시)는 입력에 따라 참조할 토큰을 고르는 희소 구조를 사용합니다. 가중치는 체크포인트에 저장하고 토큰의 위치 인덱스는 요청을 처리할 때 계산합니다.</li>
   </ul>
   <p>
     Gemma 2/3의 <strong>local:global 교차 배치</strong>(대부분 슬라이딩 윈도 층 + 몇 개의 전역 층)는 이 흐름의
@@ -1374,9 +1372,9 @@ canvas{display:block;max-width:100%}
     <thead><tr><th>시기</th><th>대표 모델</th><th>컨텍스트</th><th>가능하게 한 기술</th></tr></thead>
     <tbody>
       <tr><td>2019</td><td>GPT-2</td><td class="num">1K</td><td>학습형 절대 위치 (고정)</td></tr>
-      <tr><td>2022</td><td>GPT-3.5</td><td class="num">4K</td><td>RoPE · RLHF 서빙</td></tr>
-      <tr><td>2023</td><td>GPT-4 Turbo · Claude 2</td><td class="num">128K · 100K</td><td>RoPE 확장(PI/NTK) · ALiBi 계열</td></tr>
-      <tr><td>2024</td><td>Claude 2.1+ · Gemini 1.5 · Qwen 2.5</td><td class="num">200K · 1M · 1M(YaRN)</td><td>RoPE 확장 정교화(YaRN) · 링 어텐션 등</td></tr>
+      <tr><td>2023</td><td>Llama 2</td><td class="num">4K</td><td>RoPE · 모델의 학습 문맥 길이</td></tr>
+      <tr><td>2023</td><td>GPT-4 Turbo · Claude 2</td><td class="num">128K · 100K</td><td>공개 서비스의 지원 길이 예시</td></tr>
+      <tr><td>2024</td><td>Gemini 1.5</td><td class="num">1M</td><td>공개 서비스의 지원 길이 예시</td></tr>
       <tr><td>2025</td><td><strong>MiniMax-01</strong></td><td class="num"><strong>4M</strong></td><td><strong>선형 어텐션</strong> — n²·KV 문제를 구조로 제거</td></tr>
       <tr><td>2026</td><td>V4.1-Flash · HY4 계열</td><td class="num">수백K~M (희소)</td><td>네이티브 스파스 — 훈련부터 희소</td></tr>
     </tbody>
@@ -1550,12 +1548,10 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">9.4</span>희소의 시대 — 체크포인트에 구조가 포함되다</h2>
   <p>
-    8.3절의 네이티브 스파스가 2026년에 <strong>배포 형태</strong>까지 진화했습니다. DeepSeek-V4.1-Flash와
-    Tencent HY4 계열은 <strong>top-k 희소 어텐션 인덱스를 체크포인트의 일부</strong>로 공개합니다 — 이 인덱스가
-    "어느 토큰이 중요한지"의 계산을 미리 내장한 것이며, 드래프터(DFly2)·서빙 시스템이 이를 재활용합니다
-    (시리즈 1권 6.3절 연결). 더 놀라운 사실: <strong>Inkling-2-Mini 체크포인트에는 DSpark 3층 드래프터까지
-    내장</strong>되어 있어, 추측 디코딩이 기본 지원됩니다(시리즈 1권 6.3절의 DSpark가 그대로 등장).
-    구조 진화가 "논문 제안"에서 <strong>"체크포인트 명세"</strong>로 이동한 것이 2026년의 가장 큰 변화입니다.
+    희소 어텐션이 토큰별로 고른 인덱스는 추론 중에 계산됩니다. 같은 위치를 참조하는 다음 패스가
+    인덱스를 재사용하는 예가 GLM-5.4입니다. 한편 Inkling-2-Mini가 함께 배포한 DSpark는 체크포인트에
+    포함된 드래프터입니다. 두 기능을 구동하려면 실행 엔진이 해당 구조를 지원해야 합니다.
+    <a class="cite" href="#ref-60">[60]</a><a class="cite" href="#ref-33">[33]</a>
   </p>
 
   <h2><span class="secno">9.5</span>세 흐름의 수렴 — "컴퓨트를 어디에 쓸 것인가"</h2>
@@ -1574,7 +1570,7 @@ canvas{display:block;max-width:100%}
     <p>
       2017년 트랜스포머는 <em>"깊이를 고정하고 시간만 흘려보내는"</em> 구조였습니다. 2026년의 진화는
       <strong>깊이·너비·시간을 모두 유동 자원으로 바꾸는 것</strong> — 루프는 깊이를, 희소는 너비를, MTP·드래프터는
-      시간(토큰 수)을 절약합니다. 아키텍처의 미래는 "더 나은 고정 설계"가 아니라 <em>"컴퓨트 배분 정책"</em>입니다.
+      같은 토큰을 생성하는 데 필요한 타깃 검증 스텝 수를 줄일 수 있습니다. 아키텍처의 미래는 "더 나은 고정 설계"가 아니라 <em>"컴퓨트 배분 정책"</em>입니다.
     </p>
   </div>
 
@@ -1611,7 +1607,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">10.2</span>2027년 이후 — 조심스러운 예측</h2>
   <ul>
-    <li><strong>드래프터의 완전 내장화:</strong> MTP 내장이 표준이 된 것처럼, 스파스 인덱스·드래프트 가중치까지 포함한 체크포인트 명세(V4.1-Flash·HY4·DFly2 방향)가 확산될 것 — 서빙 엔진과 모델의 경계가 더 흐려집니다.</li>
+    <li><strong>드래프터의 완전 내장화:</strong> MTP 내장이 표준이 된 것처럼, 스파스 인덱서·드래프트 가중치를 포함한 체크포인트 명세가 확산될 것 — 서빙 엔진과 모델의 경계가 더 흐려집니다.</li>
     <li><strong>어텐션의 이원화:</strong> 전역 어텐션은 소수 층에만 남고, 대다수 층은 희소·선형·SSM이 차지하는 하이브리드가 장기 모델의 기본값이 될 가능성.</li>
     <li><strong>적응형 컴퓨트의 부상:</strong> 루프 수·드래프트 길이·검증 길이를 <em>요청·난이도별로 조절</em>하는 정책(투기적 디코딩 8장의 동적 γ와 같은 맥락)이 아키텍처 사양에 포함되는 방향.</li>
     <li><strong>표준의 지속:</strong> RMSNorm·RoPE·SwiGLU 코어는 당분간 유지 — "실패 비용이 큰 코어"는 천천히 바뀌는 것이 이 9년의 패턴입니다.</li>
@@ -1619,8 +1615,8 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">10.3</span>시리즈 연결 — 다음 학습으로</h2>
   <ul>
-    <li><strong>축⑥의 전체 이야기</strong>(토큰 예측·드래프터·수용률 수학)는 시리즈 1권 <a href="../1-speculative-decoding/speculative-decoding-book.html">«투기적 디코딩 완전 정복»</a><a class="cite" href="#ref-40">[40]</a>이 담당합니다 — 본 책 6.3절·9장과 정확히 맞물립니다.</li>
-    <li>축①③의 <strong>시스템·서빙 관점</strong>(KV 캐시 실전 관리, 스케줄링, 양자화)은 추론 최적화 심화 주제로 이어집니다 — KV 캐시는 <a href="../3-kv-cache-optimization/kv-cache-book.html">시리즈 3권 «KV 캐시 &amp; 어텐션 최적화»</a>, 가중치 양자화는 <a href="../4-quantization/quantization-book.html">4권 «양자화 완전 정복»</a>이 담당합니다.</li>
+    <li><strong>축⑥의 전체 이야기</strong>(토큰 예측·드래프터·수용률 수학)는 시리즈 1권 <a href="../1-speculative-decoding/speculative-decoding-book.html">«투기적 디코딩 완전 정복»</a><a class="cite" href="#ref-40">[40]</a>이 담당합니다 — 이 책의 9장과 연결됩니다.</li>
+    <li>축①③의 <strong>시스템·서빙 관점</strong>(KV 캐시 실전 관리, 스케줄링, 양자화)은 추론 최적화 심화 주제로 이어집니다 — KV 캐시는 <a href="../3-kv-cache-optimization/kv-cache-book.html">시리즈 3권 «KV 캐시 &amp; 어텐션 최적화»</a>, 가중치 양자화는 <a href="../4-quantization/quantization-book.html">4권 «양자화 완전 정복»</a>, 요청 스케줄링은 <a href="../5-serving/serving-book.html">5권 «서빙 시스템 심화»</a>로 이어집니다.</li>
     <li>이 책의 참고 자료(Raschka 갤러리 <a class="cite" href="#ref-41">[41]</a>·비교 글 <a class="cite" href="#ref-42">[42]</a>·Inside LLMs <a class="cite" href="#ref-43">[43]</a>)는 모델별 구조를 더 파고들 때의 1차 참고입니다.</li>
   </ul>
 
@@ -1628,7 +1624,7 @@ canvas{display:block;max-width:100%}
     <div class="co-title">💡 마치며 — A-Z의 결론 한 문장</div>
     <p>
       트랜스포머의 9년은 <strong>"Attention Is All You Need"라는 정의를 지키면서, 정의 바깥의 모든 것을
-      바꾼 9년</strong>이었습니다. Q·K·V 점곡과 가중 합이라는 정의는 남았고, 위치·개수·깊이·희소성·반복 —
+      바꾼 9년</strong>이었습니다. Q·K·V 내적과 가중 합이라는 정의는 남았고, 위치·개수·깊이·희소성·반복 —
       <em>정의를 둘러싼 모든 선택</em>이 계속 다시 설계되었습니다. 다음 모델 뉴스를 볼 때 이제 6개 축 중
       무엇이 바뀌었는지 스스로 읽을 수 있을 것입니다.
     </p>
@@ -1648,9 +1644,9 @@ canvas{display:block;max-width:100%}
     <p class="ch-lead">책에서 사용한 전공 용어를 개념군별로 정리합니다.</p>
   </div>
   <dl class="glossary">
-    <dt>셀프 어텐션(self-attention)</dt><dd>시퀀스 내 모든 토큰 쌍의 관련도를 Q·K 점곡으로 계산해 V의 가중 합으로 표현을 갱신하는 연산(1.2절).</dd>
+    <dt>셀프 어텐션(self-attention)</dt><dd>시퀀스 내 모든 토큰 쌍의 관련도를 Q·K 내적으로 계산해 V의 가중 합으로 표현을 갱신하는 연산(1.2절).</dd>
     <dt>Q·K·V</dt><dd>질문(Query)·열쇠(Key)·내용(Value) — 검색 비유로 어텐션의 세 입력 벡터.</dd>
-    <dt>scaled dot-product</dt><dd>점곡을 √d_k로 나눠 소프트맥스 포화를 막는 스케일링(1.2절).</dd>
+    <dt>scaled dot-product</dt><dd>내적을 √d_k로 나눠 소프트맥스 포화를 막는 스케일링(1.2절).</dd>
     <dt>Multi-Head(MHA)</dt><dd>차원을 조각내어 여러 부분공간에서 독립 어텐션 수행 후 concat(1.3절).</dd>
     <dt>인코더-디코더 · decoder-only</dt><dd>2017년 원문 구조 vs 다음 토큰 예측만 남긴 LLM 표준(1.4·2.1절).</dd>
     <dt>스케일링 법칙 · Chinchilla</dt><dd>손실의 멱함수 관계와 "토큰 ≈ 20×파라미터" 컴퓨트 최적 기준(2.3절).</dd>
@@ -1697,66 +1693,71 @@ canvas{display:block;max-width:100%}
     </p>
   </div>
   <div class="refs">
-    <div class="ref" id="ref-1"><span class="rid">[1]</span><span><span class="t">Attention Is All You Need</span><br><span class="a">Vaswani et al. — Google · NeurIPS 2017 · 2017-06 공개. 트랜스포머 원문.</span><br><span class="u">https://arxiv.org/abs/1706.03762</span></span></div>
-    <div class="ref" id="ref-2"><span class="rid">[2]</span><span><span class="t">Neural Machine Translation by Jointly Learning to Align and Translate</span><br><span class="a">Bahdanau et al. · ICLR 2015 · 어텐션 개념의 원조(2014).</span><br><span class="u">https://arxiv.org/abs/1409.0473</span></span></div>
-    <div class="ref" id="ref-3"><span class="rid">[3]</span><span><span class="t">Language Models are Unsupervised Multitask Learners (GPT-2)</span><br><span class="a">Radford et al. — OpenAI · 2019-02.</span></span></div>
-    <div class="ref" id="ref-4"><span class="rid">[4]</span><span><span class="t">Language Models are Few-Shot Learners (GPT-3)</span><br><span class="a">Brown et al. — OpenAI · NeurIPS 2020.</span><br><span class="u">https://arxiv.org/abs/2005.14165</span></span></div>
-    <div class="ref" id="ref-5"><span class="rid">[5]</span><span><span class="t">BERT: Pre-training of Deep Bidirectional Transformers</span><br><span class="a">Devlin et al. — NAACL 2019 · 2018-10 공개.</span><br><span class="u">https://arxiv.org/abs/1810.04805</span></span></div>
-    <div class="ref" id="ref-6"><span class="rid">[6]</span><span><span class="t">Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer (T5)</span><br><span class="a">Raffel et al. — JMLR 2020 · 2019-10 공개.</span><br><span class="u">https://arxiv.org/abs/1910.10683</span></span></div>
-    <div class="ref" id="ref-7"><span class="rid">[7]</span><span><span class="t">Scaling Laws for Neural Language Models</span><br><span class="a">Kaplan et al. — OpenAI · 2020-01.</span><br><span class="u">https://arxiv.org/abs/2001.08361</span></span></div>
-    <div class="ref" id="ref-8"><span class="rid">[8]</span><span><span class="t">Training Compute-Optimal Large Language Models (Chinchilla)</span><br><span class="a">Hoffmann et al. — DeepMind · NeurIPS 2022.</span><br><span class="u">https://arxiv.org/abs/2203.15556</span></span></div>
-    <div class="ref" id="ref-9"><span class="rid">[9]</span><span><span class="t">On Layer Normalization in the Transformer Architecture (Pre-LN 이론)</span><br><span class="a">Xiong et al. — ICML 2020.</span><br><span class="u">https://arxiv.org/abs/2002.04745</span></span></div>
-    <div class="ref" id="ref-10"><span class="rid">[10]</span><span><span class="t">Improving Language Understanding by Generative Pre-Training (GPT-1)</span><br><span class="a">Radford et al. — OpenAI · 2018-06.</span></span></div>
-    <div class="ref" id="ref-11"><span class="rid">[11]</span><span><span class="t">RoFormer: Enhanced Transformer with Rotary Position Embedding (RoPE)</span><br><span class="a">Su et al. · 2021-04 · NeuroComputing 2024.</span><br><span class="u">https://arxiv.org/abs/2104.09864</span></span></div>
-    <div class="ref" id="ref-12"><span class="rid">[12]</span><span><span class="t">Train Short, Test Long: Attention with Linear Biases (ALiBi)</span><br><span class="a">Press, Smith, Lewis — ICLR 2022.</span><br><span class="u">https://arxiv.org/abs/2108.12409</span></span></div>
-    <div class="ref" id="ref-13"><span class="rid">[13]</span><span><span class="t">NoPE 논문 2건</span><br><span class="a">① Haviv et al. — Findings EMNLP 2022(인과 마스크가 선행 토큰 수를 세어 위치를 근사) · ② Kazemnejad et al. — NeurIPS 2023(길이 일반화 과제에서 NoPE가 명시적 PE를 능가).</span><br><span class="u">https://arxiv.org/abs/2203.16634 · https://arxiv.org/abs/2305.19466</span></span></div>
-    <div class="ref" id="ref-14"><span class="rid">[14]</span><span><span class="t">Extending Context Window of LLMs via Position Interpolation (PI)</span><br><span class="a">Chen et al. — Meta · 2023-06.</span><br><span class="u">https://arxiv.org/abs/2306.15595</span></span></div>
-    <div class="ref" id="ref-15"><span class="rid">[15]</span><span><span class="t">YaRN: Efficient Context Window Extension of LLMs</span><br><span class="a">Peng et al. · ICLR 2024 · 2023-09 공개.</span><br><span class="u">https://arxiv.org/abs/2309.00071</span></span></div>
-    <div class="ref" id="ref-16"><span class="rid">[16]</span><span><span class="t">Fast Transformer Decoding: One Write-Head is All You Need (MQA)</span><br><span class="a">Shazeer · 2019-11.</span><br><span class="u">https://arxiv.org/abs/1911.02150</span></span></div>
-    <div class="ref" id="ref-17"><span class="rid">[17]</span><span><span class="t">GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints</span><br><span class="a">Ainslie et al. — Google · EMNLP 2023 Findings.</span><br><span class="u">https://arxiv.org/abs/2305.13245</span></span></div>
-    <div class="ref" id="ref-18"><span class="rid">[18]</span><span><span class="t">DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model (MLA)</span><br><span class="a">DeepSeek-AI · 2024-05. KV 캐시 ~93% 절감·스루풋 5.76× 보고.</span><br><span class="u">https://arxiv.org/abs/2405.04434</span></span></div>
-    <div class="ref" id="ref-19"><span class="rid">[19]</span><span><span class="t">FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness</span><br><span class="a">Dao et al. — NeurIPS 2022.</span><br><span class="u">https://arxiv.org/abs/2205.14135</span></span></div>
-    <div class="ref" id="ref-20"><span class="rid">[20]</span><span><span class="t">FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning</span><br><span class="a">Dao · 2023-07. FA3(2024, Hopper 대응)는 후속.</span><br><span class="u">https://arxiv.org/abs/2307.08691</span></span></div>
-    <div class="ref" id="ref-21"><span class="rid">[21]</span><span><span class="t">Transformer Feed-Forward Layers Are Key-Value Memories</span><br><span class="a">Geva et al. — EMNLP 2021.</span><br><span class="u">https://arxiv.org/abs/2104.02312</span></span></div>
-    <div class="ref" id="ref-22"><span class="rid">[22]</span><span><span class="t">GLU Variants Improve Transformer (SwiGLU)</span><br><span class="a">Shazeer · 2020-02.</span><br><span class="u">https://arxiv.org/abs/2002.05202</span></span></div>
-    <div class="ref" id="ref-23"><span class="rid">[23]</span><span><span class="t">Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer</span><br><span class="a">Shazeer et al. — ICLR 2017.</span><br><span class="u">https://arxiv.org/abs/1701.06538</span></span></div>
-    <div class="ref" id="ref-24"><span class="rid">[24]</span><span><span class="t">Switch Transformers: Scaling to Trillion Parameter Models</span><br><span class="a">Fedus, Zoph, Shazeer — JMLR 2022 · 2021-01 공개.</span><br><span class="u">https://arxiv.org/abs/2101.03961</span></span></div>
-    <div class="ref" id="ref-25"><span class="rid">[25]</span><span><span class="t">Mixtral of Experts</span><br><span class="a">Mistral AI · 2024-01 · 총 47B/활성 13B, 8 전문가 top-2.</span><br><span class="u">https://arxiv.org/abs/2401.04088</span></span></div>
-    <div class="ref" id="ref-26"><span class="rid">[26]</span><span><span class="t">DeepSeekMoE: Towards Ultimate Expert Specialization in MoE LLMs</span><br><span class="a">DeepSeek-AI · 2024-01 · 세분화 전문가+공유 전문가.</span><br><span class="u">https://arxiv.org/abs/2401.06066</span></span></div>
-    <div class="ref" id="ref-27"><span class="rid">[27]</span><span><span class="t">DeepSeek-V3 Technical Report</span><br><span class="a">DeepSeek-AI · 2024-12 · 671B/37B · MLA+MoE+MTP · aux-loss-free 균형.</span><br><span class="u">https://arxiv.org/abs/2412.19437</span></span></div>
-    <div class="ref" id="ref-28"><span class="rid">[28]</span><span><span class="t">Root Mean Square Layer Normalization (RMSNorm)</span><br><span class="a">Zhang &amp; Sennrich — NeurIPS 2019.</span><br><span class="u">https://arxiv.org/abs/1910.07467</span></span></div>
-    <div class="ref" id="ref-29"><span class="rid">[29]</span><span><span class="t">Mamba: Linear-Time Sequence Modeling with Selective State Spaces</span><br><span class="a">Gu &amp; Dao · 2023-12. Mamba-2(2024-06) 후속.</span><br><span class="u">https://arxiv.org/abs/2312.00752</span></span></div>
-    <div class="ref" id="ref-30"><span class="rid">[30]</span><span><span class="t">Native Sparse Attention: Hardware-Aligned and Trainable Sparse Attention (NSA)</span><br><span class="a">DeepSeek-AI · 2025-02.</span><br><span class="u">https://arxiv.org/abs/2502.11089</span></span></div>
-    <div class="ref" id="ref-31"><span class="rid">[31]</span><span><span class="t">MoBA: Mixture of Block Attention for Long-Context LLMs</span><br><span class="a">Moonshot AI · 2025-02.</span><br><span class="u">https://arxiv.org/abs/2502.13189</span></span></div>
-    <div class="ref" id="ref-32"><span class="rid">[32]</span><span><span class="t">Universal Transformers</span><br><span class="a">Dehghani et al. — ICLR 2019 · 2018-07 공개. 루프 구조의 직계 조상.</span><br><span class="u">https://arxiv.org/abs/1807.03819</span></span></div>
+    <div class="ref" id="ref-1"><span class="rid">[1]</span><span><span class="t">Attention Is All You Need</span><br><span class="a">Vaswani et al. — Google · NeurIPS 2017 · 2017-06 공개. 트랜스포머 원문.</span><br><a class="u" href="https://arxiv.org/abs/1706.03762">https://arxiv.org/abs/1706.03762</a></span></div>
+    <div class="ref" id="ref-2"><span class="rid">[2]</span><span><span class="t">Neural Machine Translation by Jointly Learning to Align and Translate</span><br><span class="a">Bahdanau et al. · ICLR 2015 · 어텐션 개념의 원조(2014).</span><br><a class="u" href="https://arxiv.org/abs/1409.0473">https://arxiv.org/abs/1409.0473</a></span></div>
+    <div class="ref" id="ref-3"><span class="rid">[3]</span><span><span class="t">Language Models are Unsupervised Multitask Learners (GPT-2)</span><br><span class="a">Radford et al. — OpenAI · 2019-02.</span><br><a class="u" href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf">원문 보기</a></span></div>
+    <div class="ref" id="ref-4"><span class="rid">[4]</span><span><span class="t">Language Models are Few-Shot Learners (GPT-3)</span><br><span class="a">Brown et al. — OpenAI · NeurIPS 2020.</span><br><a class="u" href="https://arxiv.org/abs/2005.14165">https://arxiv.org/abs/2005.14165</a></span></div>
+    <div class="ref" id="ref-5"><span class="rid">[5]</span><span><span class="t">BERT: Pre-training of Deep Bidirectional Transformers</span><br><span class="a">Devlin et al. — NAACL 2019 · 2018-10 공개.</span><br><a class="u" href="https://arxiv.org/abs/1810.04805">https://arxiv.org/abs/1810.04805</a></span></div>
+    <div class="ref" id="ref-6"><span class="rid">[6]</span><span><span class="t">Exploring the Limits of Transfer Learning with a Unified Text-to-Text Transformer (T5)</span><br><span class="a">Raffel et al. — JMLR 2020 · 2019-10 공개.</span><br><a class="u" href="https://arxiv.org/abs/1910.10683">https://arxiv.org/abs/1910.10683</a></span></div>
+    <div class="ref" id="ref-7"><span class="rid">[7]</span><span><span class="t">Scaling Laws for Neural Language Models</span><br><span class="a">Kaplan et al. — OpenAI · 2020-01.</span><br><a class="u" href="https://arxiv.org/abs/2001.08361">https://arxiv.org/abs/2001.08361</a></span></div>
+    <div class="ref" id="ref-8"><span class="rid">[8]</span><span><span class="t">Training Compute-Optimal Large Language Models (Chinchilla)</span><br><span class="a">Hoffmann et al. — DeepMind · NeurIPS 2022.</span><br><a class="u" href="https://arxiv.org/abs/2203.15556">https://arxiv.org/abs/2203.15556</a></span></div>
+    <div class="ref" id="ref-9"><span class="rid">[9]</span><span><span class="t">On Layer Normalization in the Transformer Architecture (Pre-LN 이론)</span><br><span class="a">Xiong et al. — ICML 2020.</span><br><a class="u" href="https://arxiv.org/abs/2002.04745">https://arxiv.org/abs/2002.04745</a></span></div>
+    <div class="ref" id="ref-10"><span class="rid">[10]</span><span><span class="t">Improving Language Understanding by Generative Pre-Training (GPT-1)</span><br><span class="a">Radford et al. — OpenAI · 2018-06.</span><br><a class="u" href="https://cdn.openai.com/research-covers/language-unsupervised/language_understanding_paper.pdf">원문 보기</a></span></div>
+    <div class="ref" id="ref-11"><span class="rid">[11]</span><span><span class="t">RoFormer: Enhanced Transformer with Rotary Position Embedding (RoPE)</span><br><span class="a">Su et al. · 2021-04 · NeuroComputing 2024.</span><br><a class="u" href="https://arxiv.org/abs/2104.09864">https://arxiv.org/abs/2104.09864</a></span></div>
+    <div class="ref" id="ref-12"><span class="rid">[12]</span><span><span class="t">Train Short, Test Long: Attention with Linear Biases (ALiBi)</span><br><span class="a">Press, Smith, Lewis — ICLR 2022.</span><br><a class="u" href="https://arxiv.org/abs/2108.12409">https://arxiv.org/abs/2108.12409</a></span></div>
+    <div class="ref" id="ref-13"><span class="rid">[13]</span><span><span class="t">NoPE 논문 2건</span><br><span class="a">① Haviv et al. — Findings EMNLP 2022(인과 마스크가 선행 토큰 수를 세어 위치를 근사) · ② Kazemnejad et al. — NeurIPS 2023(길이 일반화 과제에서 NoPE가 명시적 PE를 능가).</span><br><a class="u" href="https://arxiv.org/abs/2203.16634">https://arxiv.org/abs/2203.16634</a> · <a class="u" href="https://arxiv.org/abs/2305.19466">https://arxiv.org/abs/2305.19466</a></span></div>
+    <div class="ref" id="ref-14"><span class="rid">[14]</span><span><span class="t">Extending Context Window of LLMs via Position Interpolation (PI)</span><br><span class="a">Chen et al. — Meta · 2023-06.</span><br><a class="u" href="https://arxiv.org/abs/2306.15595">https://arxiv.org/abs/2306.15595</a></span></div>
+    <div class="ref" id="ref-15"><span class="rid">[15]</span><span><span class="t">YaRN: Efficient Context Window Extension of LLMs</span><br><span class="a">Peng et al. · ICLR 2024 · 2023-09 공개.</span><br><a class="u" href="https://arxiv.org/abs/2309.00071">https://arxiv.org/abs/2309.00071</a></span></div>
+    <div class="ref" id="ref-16"><span class="rid">[16]</span><span><span class="t">Fast Transformer Decoding: One Write-Head is All You Need (MQA)</span><br><span class="a">Shazeer · 2019-11.</span><br><a class="u" href="https://arxiv.org/abs/1911.02150">https://arxiv.org/abs/1911.02150</a></span></div>
+    <div class="ref" id="ref-17"><span class="rid">[17]</span><span><span class="t">GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints</span><br><span class="a">Ainslie et al. — Google · EMNLP 2023 Findings.</span><br><a class="u" href="https://arxiv.org/abs/2305.13245">https://arxiv.org/abs/2305.13245</a></span></div>
+    <div class="ref" id="ref-18"><span class="rid">[18]</span><span><span class="t">DeepSeek-V2: A Strong, Economical, and Efficient Mixture-of-Experts Language Model (MLA)</span><br><span class="a">DeepSeek-AI · 2024-05. KV 캐시 ~93% 절감·스루풋 5.76× 보고.</span><br><a class="u" href="https://arxiv.org/abs/2405.04434">https://arxiv.org/abs/2405.04434</a></span></div>
+    <div class="ref" id="ref-19"><span class="rid">[19]</span><span><span class="t">FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness</span><br><span class="a">Dao et al. — NeurIPS 2022.</span><br><a class="u" href="https://arxiv.org/abs/2205.14135">https://arxiv.org/abs/2205.14135</a></span></div>
+    <div class="ref" id="ref-20"><span class="rid">[20]</span><span><span class="t">FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning</span><br><span class="a">Dao · 2023-07. FA3(2024, Hopper 대응)는 후속.</span><br><a class="u" href="https://arxiv.org/abs/2307.08691">https://arxiv.org/abs/2307.08691</a></span></div>
+    <div class="ref" id="ref-21"><span class="rid">[21]</span><span><span class="t">Transformer Feed-Forward Layers Are Key-Value Memories</span><br><span class="a">Geva et al. — EMNLP 2021.</span><br><a class="u" href="https://arxiv.org/abs/2012.14913">https://arxiv.org/abs/2012.14913</a></span></div>
+    <div class="ref" id="ref-22"><span class="rid">[22]</span><span><span class="t">GLU Variants Improve Transformer (SwiGLU)</span><br><span class="a">Shazeer · 2020-02.</span><br><a class="u" href="https://arxiv.org/abs/2002.05202">https://arxiv.org/abs/2002.05202</a></span></div>
+    <div class="ref" id="ref-23"><span class="rid">[23]</span><span><span class="t">Outrageously Large Neural Networks: The Sparsely-Gated Mixture-of-Experts Layer</span><br><span class="a">Shazeer et al. — ICLR 2017.</span><br><a class="u" href="https://arxiv.org/abs/1701.06538">https://arxiv.org/abs/1701.06538</a></span></div>
+    <div class="ref" id="ref-24"><span class="rid">[24]</span><span><span class="t">Switch Transformers: Scaling to Trillion Parameter Models</span><br><span class="a">Fedus, Zoph, Shazeer — JMLR 2022 · 2021-01 공개.</span><br><a class="u" href="https://arxiv.org/abs/2101.03961">https://arxiv.org/abs/2101.03961</a></span></div>
+    <div class="ref" id="ref-25"><span class="rid">[25]</span><span><span class="t">Mixtral of Experts</span><br><span class="a">Mistral AI · 2024-01 · 총 47B/활성 13B, 8 전문가 top-2.</span><br><a class="u" href="https://arxiv.org/abs/2401.04088">https://arxiv.org/abs/2401.04088</a></span></div>
+    <div class="ref" id="ref-26"><span class="rid">[26]</span><span><span class="t">DeepSeekMoE: Towards Ultimate Expert Specialization in MoE LLMs</span><br><span class="a">DeepSeek-AI · 2024-01 · 세분화 전문가+공유 전문가.</span><br><a class="u" href="https://arxiv.org/abs/2401.06066">https://arxiv.org/abs/2401.06066</a></span></div>
+    <div class="ref" id="ref-27"><span class="rid">[27]</span><span><span class="t">DeepSeek-V3 Technical Report</span><br><span class="a">DeepSeek-AI · 2024-12 · 671B/37B · MLA+MoE+MTP · aux-loss-free 균형.</span><br><a class="u" href="https://arxiv.org/abs/2412.19437">https://arxiv.org/abs/2412.19437</a></span></div>
+    <div class="ref" id="ref-28"><span class="rid">[28]</span><span><span class="t">Root Mean Square Layer Normalization (RMSNorm)</span><br><span class="a">Zhang &amp; Sennrich — NeurIPS 2019.</span><br><a class="u" href="https://arxiv.org/abs/1910.07467">https://arxiv.org/abs/1910.07467</a></span></div>
+    <div class="ref" id="ref-29"><span class="rid">[29]</span><span><span class="t">Mamba: Linear-Time Sequence Modeling with Selective State Spaces</span><br><span class="a">Gu &amp; Dao · 2023-12. Mamba-2(2024-06) 후속.</span><br><a class="u" href="https://arxiv.org/abs/2312.00752">https://arxiv.org/abs/2312.00752</a></span></div>
+    <div class="ref" id="ref-30"><span class="rid">[30]</span><span><span class="t">Native Sparse Attention: Hardware-Aligned and Trainable Sparse Attention (NSA)</span><br><span class="a">DeepSeek-AI · 2025-02.</span><br><a class="u" href="https://arxiv.org/abs/2502.11089">https://arxiv.org/abs/2502.11089</a></span></div>
+    <div class="ref" id="ref-31"><span class="rid">[31]</span><span><span class="t">MoBA: Mixture of Block Attention for Long-Context LLMs</span><br><span class="a">Moonshot AI · 2025-02.</span><br><a class="u" href="https://arxiv.org/abs/2502.13189">https://arxiv.org/abs/2502.13189</a></span></div>
+    <div class="ref" id="ref-32"><span class="rid">[32]</span><span><span class="t">Universal Transformers</span><br><span class="a">Dehghani et al. — ICLR 2019 · 2018-07 공개. 루프 구조의 직계 조상.</span><br><a class="u" href="https://arxiv.org/abs/1807.03819">https://arxiv.org/abs/1807.03819</a></span></div>
     <div class="ref" id="ref-33"><span class="rid">[33]</span><span><span class="t">Introducing Inkling 2 Mini</span><br><span class="a">Thinking Machines Lab · 2026-11-20 · 아키텍처와 가변 루프 연구 모델의 평가.</span><br><a class="u" href="https://thinkingmachines.ai/news/inkling-2-mini/">공식 발표</a> · <a class="u" href="https://huggingface.co/blog/inkling2mini">Hugging Face 기술 소개</a></span></div>
-    <div class="ref" id="ref-34"><span class="rid">[34]</span><span><span class="t">LLM의 다음 변곡점: 루프 트랜스포머 (채널톡 기술블로그)</span><br><span class="a">Babel(ML Engineer, Channel Talk) · 2026-11-27. Inkling-2-Mini의 독립 벤치마크 분석 — 본 책 9장 일부 수치의 출처.</span><br><span class="u">https://tech.channel.io/kr/articles/978765a4</span></span></div>
-    <div class="ref" id="ref-35"><span class="rid">[35]</span><span><span class="t">Jamba: A Hybrid Transformer-Mamba Language Model</span><br><span class="a">AI21 Labs · 2024-03.</span><br><span class="u">https://arxiv.org/abs/2403.19887</span></span></div>
-    <div class="ref" id="ref-36"><span class="rid">[36]</span><span><span class="t">Qwen3-Next (하이브리드 선형 어텐션 + MoE)</span><br><span class="a">Qwen 팀 · 2025-09 · GDN:GA = 3:1, 512 전문가/10+1, MTP 내장(수용률 ~90%) — 공식 블로그 기준.</span><br><span class="u">https://qwen.ai/blog?id=4074cca80393150c248e508aa62983f9cb7d27cd</span></span></div>
-    <div class="ref" id="ref-37"><span class="rid">[37]</span><span><span class="t">MiniMax-01: lightning attention + MoE (4M 컨텍스트)</span><br><span class="a">MiniMax · 2025-01 · 456B/45.9B 활성 · 라이트닝 어텐션 7:1 · 1M 학습→4M 추론. arXiv:2501.08313.</span></span></div>
-    <div class="ref" id="ref-38"><span class="rid">[38]</span><span><span class="t">Kimi Linear (DeltaNet 하이브리드)</span><br><span class="a">Moonshot AI · 2025-10 · KDA:MLA 3:1 · KV 최대 75% 절감 · 1M 디코드 6×. arXiv:2510.26692.</span></span></div>
-    <div class="ref" id="ref-39"><span class="rid">[39]</span><span><span class="t">DeepSeek-V4.1-Flash · Tencent HY4/Hy4-flash (네이티브 스파스 체크포인트)</span><br><span class="a">2026-09-10 · 552B MoE(프리필 8B/디코드 16B 활성) · DSA+CSA2+FP4 KV · 1M · MIT 라이선스. HF 모델카드 기준.</span><br><span class="u">https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash</span></span></div>
-    <div class="ref" id="ref-40"><span class="rid">[40]</span><span><span class="t">투기적 디코딩 완전 정복 (시리즈 1권)</span><br><span class="a">같은 저장소의 speculative-decoding-book.html — 축⑥(토큰 예측·드래프터)의 전체 이야기.</span><br><span class="u">../1-speculative-decoding/speculative-decoding-book.html</span></span></div>
-    <div class="ref" id="ref-41"><span class="rid">[41]</span><span><span class="t">LLM Architecture Gallery (Sebastian Raschka)</span><br><span class="a">주요 LLM의 구조 다이어그램을 같은 형식으로 비교하는 참고 자료.</span><br><span class="u">https://sebastianraschka.com/llm-architecture-gallery/</span></span></div>
-    <div class="ref" id="ref-42"><span class="rid">[42]</span><span><span class="t">The Big LLM Architecture Comparison (Sebastian Raschka)</span><br><span class="a">LLM 구조의 구성요소 차이 정량 비교 글.</span><br><span class="u">https://magazine.sebastianraschka.com/p/the-big-llm-architecture-comparison</span></span></div>
-    <div class="ref" id="ref-43"><span class="rid">[43]</span><span><span class="t">Inside LLMs (Table of Contents)</span><br><span class="a">LLM 내부 동작 전 과정을 정리한 딥다이브 사이트 — 본 책 커리큘럼 검증 기준.</span><br><span class="u">https://insidellms.com/table-of-contents_en.html</span></span></div>
-    <div class="ref" id="ref-44"><span class="rid">[44]</span><span><span class="t">Training Large Language Models to Reason in a Continuous Latent Space (Coconut)</span><br><span class="a">Hao et al. — Meta · ICLR 2025 · 잠재 추론의 대표 시도.</span><br><span class="u">https://arxiv.org/abs/2412.06769</span></span></div>
-    <div class="ref" id="ref-45"><span class="rid">[45]</span><span><span class="t">Scaling up Test-Time Compute with Latent Reasoning: A Recurrent Depth Approach</span><br><span class="a">Geiping et al. — NeurIPS 2025 · 수십억 규모 최초의 재귀 깊이 언어모델.</span><br><span class="u">https://arxiv.org/abs/2502.05171</span></span></div>
-    <div class="ref" id="ref-46"><span class="rid">[46]</span><span><span class="t">Looped Transformers are Better at Learning Learning Algorithms</span><br><span class="a">Yeh et al. — ICLR 2024 · 루프 구조의 학습 특성 연구.</span><br><span class="u">https://arxiv.org/abs/2311.12424</span></span></div>
-    <div class="ref" id="ref-47"><span class="rid">[47]</span><span><span class="t">Less is More: Recursive Reasoning with Tiny Networks (TRM)</span><br><span class="a">Jolicoeur-Martineau — Samsung SAIT Montreal · 2025-10 · 7M 재귀 모델로 ARC-AGI 도전.</span><br><span class="u">https://arxiv.org/abs/2510.04871</span></span></div>
-    <div class="ref" id="ref-48"><span class="rid">[48]</span><span><span class="t">Attention Residuals (Kimi Team)</span><br><span class="a">2026 · 잔차 연결을 학습형 어텐션으로 일반화 — Inkling이 공식 채택.</span><br><span class="u">https://arxiv.org/abs/2603.15031</span></span></div>
-    <div class="ref" id="ref-49"><span class="rid">[49]</span><span><span class="t">DeepSeek Sparse Attention (DSA) 계보 — V3.2-Exp(2025-09) 데뷔 → V3.2(2025-12) 정식화</span><br><span class="a">DeepSeek-AI · GLM-5까지 확산된 학습형 희소 어텐션.</span><br><span class="u">https://shawnding.medium.com/deepseek-sparse-attention-and-its-implementation-in-sglang-b0bb907c375a</span></span></div>
-    <div class="ref" id="ref-50"><span class="rid">[50]</span><span><span class="t">SenseNova-Loop-9B-Preview</span><br><span class="a">2026-10 · Apache 2.0 · 32층 중 24층×2 루프(토큰당 56회 적용) — 오픈웨이트 루프 모델.</span><br><span class="u">https://huggingface.co/sensenova/SenseNova-Loop-9B-Preview</span></span></div>
-    <div class="ref" id="ref-51"><span class="rid">[51]</span><span><span class="t">GShard: Scaling Giant Models with Conditional Computation</span><br><span class="a">Lepikhin et al. — 2020-06 · 600B급 MoE · top-2 라우팅·capacity factor 도입.</span><br><span class="u">https://arxiv.org/abs/2006.16668</span></span></div>
-    <div class="ref" id="ref-52"><span class="rid">[52]</span><span><span class="t">GLaM: Efficient Scaling of Language Models with Mixture-of-Experts</span><br><span class="a">Du et al. — 2021-12 · 1.2T/97B 활성.</span><br><span class="u">https://arxiv.org/abs/2112.06905</span></span></div>
-    <div class="ref" id="ref-53"><span class="rid">[53]</span><span><span class="t">An Empirical Study of Mamba-based Language Models</span><br><span class="a">Waleffe et al. — NVIDIA · 2024-06 · 8B 하이브리드 실증(어텐션 4/28층만으로 recall 해소).</span><br><span class="u">https://arxiv.org/abs/2406.07887</span></span></div>
-    <div class="ref" id="ref-54"><span class="rid">[54]</span><span><span class="t">Repeat After Me: Transformers are Better than State Space Models at Copying</span><br><span class="a">Jelassi et al. — ICML 2024 · 하이브리드의 필요성 근거.</span><br><span class="u">https://arxiv.org/abs/2402.01032</span></span></div>
-    <div class="ref" id="ref-55"><span class="rid">[55]</span><span><span class="t">Zamba: A Compact 7B SSM Hybrid Model</span><br><span class="a">Zyphra · 2024-05 · 공유 어텐션 모듈 방식.</span><br><span class="u">https://arxiv.org/abs/2405.16712</span></span></div>
-    <div class="ref" id="ref-56"><span class="rid">[56]</span><span><span class="t">Samba: Simple Hybrid State Space Models for Efficient Unlimited Context Modeling</span><br><span class="a">Microsoft · ICLR 2025 · 2024-06 공개.</span><br><span class="u">https://arxiv.org/abs/2406.07522</span></span></div>
-    <div class="ref" id="ref-57"><span class="rid">[57]</span><span><span class="t">Bamba: Inference-Efficient Hybrid Language Models</span><br><span class="a">IBM Research(+Princeton/UIUC/UT Austin) · arXiv 2025-04 · 9B · ~2.5× 처리량 보고.</span><br><span class="u">https://arxiv.org/abs/2504.16053</span></span></div>
-    <div class="ref" id="ref-58"><span class="rid">[58]</span><span><span class="t">Falcon-H1: A Hybrid Parallel Deep Learning Model</span><br><span class="a">TII · 2025-07 · 어텐션+SSM <em>병렬</em> 결합 · 256K 컨텍스트.</span><br><span class="u">https://arxiv.org/abs/2507.22448</span></span></div>
+    <div class="ref" id="ref-34"><span class="rid">[34]</span><span><span class="t">LLM의 다음 변곡점: 루프 트랜스포머 (채널톡 기술블로그)</span><br><span class="a">Babel(ML Engineer, Channel Talk) · 2026-11-27. Inkling-2-Mini의 독립 벤치마크 분석 — 본 책 9장 일부 수치의 출처.</span><br><a class="u" href="https://tech.channel.io/kr/articles/978765a4">https://tech.channel.io/kr/articles/978765a4</a></span></div>
+    <div class="ref" id="ref-35"><span class="rid">[35]</span><span><span class="t">Jamba: A Hybrid Transformer-Mamba Language Model</span><br><span class="a">AI21 Labs · 2024-03.</span><br><a class="u" href="https://arxiv.org/abs/2403.19887">https://arxiv.org/abs/2403.19887</a></span></div>
+    <div class="ref" id="ref-36"><span class="rid">[36]</span><span><span class="t">Qwen3-Next (하이브리드 선형 어텐션 + MoE)</span><br><span class="a">Qwen 팀 · 2025-09 · GDN:GA = 3:1, 512 전문가/10+1, MTP 내장(수용률 ~90%) — 공식 블로그 기준.</span><br><a class="u" href="https://qwen.ai/blog?id=4074cca80393150c248e508aa62983f9cb7d27cd">https://qwen.ai/blog?id=4074cca80393150c248e508aa62983f9cb7d27cd</a></span></div>
+    <div class="ref" id="ref-37"><span class="rid">[37]</span><span><span class="t">MiniMax-01: lightning attention + MoE (4M 컨텍스트)</span><br><span class="a">MiniMax · 2025-01 · 456B/45.9B 활성 · 라이트닝 어텐션 7:1 · 1M 학습→4M 추론. arXiv:2501.08313.</span><br><a class="u" href="https://arxiv.org/abs/2501.08313">원문 보기</a></span></div>
+    <div class="ref" id="ref-38"><span class="rid">[38]</span><span><span class="t">Kimi Linear (DeltaNet 하이브리드)</span><br><span class="a">Moonshot AI · 2025-10 · KDA:MLA 3:1 · KV 최대 75% 절감 · 1M 디코드 6×. arXiv:2510.26692.</span><br><a class="u" href="https://arxiv.org/abs/2510.26692">원문 보기</a></span></div>
+    <div class="ref" id="ref-39"><span class="rid">[39]</span><span><span class="t">DeepSeek-V4.1-Flash · Tencent HY4/Hy4-flash (네이티브 스파스 체크포인트)</span><br><span class="a">2026-09-10 · 552B MoE(프리필 8B/디코드 16B 활성) · DSA+CSA2+FP4 KV · 1M · MIT 라이선스. HF 모델카드 기준.</span><br><a class="u" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash">https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash</a></span></div>
+    <div class="ref" id="ref-40"><span class="rid">[40]</span><span><span class="t">투기적 디코딩 완전 정복 (시리즈 1권)</span><br><span class="a">같은 저장소의 speculative-decoding-book.html — 축⑥(토큰 예측·드래프터)의 전체 이야기.</span><br><a class="u" href="../1-speculative-decoding/speculative-decoding-book.html">../1-speculative-decoding/speculative-decoding-book.html</a></span></div>
+    <div class="ref" id="ref-41"><span class="rid">[41]</span><span><span class="t">LLM Architecture Gallery (Sebastian Raschka)</span><br><span class="a">주요 LLM의 구조 다이어그램을 같은 형식으로 비교하는 참고 자료.</span><br><a class="u" href="https://sebastianraschka.com/llm-architecture-gallery/">갤러리</a> · <a class="u" href="https://github.com/rasbt/llm-architecture-gallery">원본 데이터</a></span></div>
+    <div class="ref" id="ref-42"><span class="rid">[42]</span><span><span class="t">The Big LLM Architecture Comparison (Sebastian Raschka)</span><br><span class="a">LLM 구조의 구성요소 차이 정량 비교 글.</span><br><a class="u" href="https://magazine.sebastianraschka.com/p/the-big-llm-architecture-comparison">https://magazine.sebastianraschka.com/p/the-big-llm-architecture-comparison</a></span></div>
+    <div class="ref" id="ref-43"><span class="rid">[43]</span><span><span class="t">Inside LLMs (Table of Contents)</span><br><span class="a">LLM 내부 동작 전 과정을 정리한 딥다이브 사이트 — 본 책 커리큘럼 검증 기준.</span><br><a class="u" href="https://insidellms.com/table-of-contents_en.html">https://insidellms.com/table-of-contents_en.html</a></span></div>
+    <div class="ref" id="ref-44"><span class="rid">[44]</span><span><span class="t">Training Large Language Models to Reason in a Continuous Latent Space (Coconut)</span><br><span class="a">Hao et al. — Meta · ICLR 2025 · 잠재 추론의 대표 시도.</span><br><a class="u" href="https://arxiv.org/abs/2412.06769">https://arxiv.org/abs/2412.06769</a></span></div>
+    <div class="ref" id="ref-45"><span class="rid">[45]</span><span><span class="t">Scaling up Test-Time Compute with Latent Reasoning: A Recurrent Depth Approach</span><br><span class="a">Geiping et al. — NeurIPS 2025 · 수십억 규모 최초의 재귀 깊이 언어모델.</span><br><a class="u" href="https://arxiv.org/abs/2502.05171">https://arxiv.org/abs/2502.05171</a></span></div>
+    <div class="ref" id="ref-46"><span class="rid">[46]</span><span><span class="t">Looped Transformers are Better at Learning Learning Algorithms</span><br><span class="a">Yeh et al. — ICLR 2024 · 루프 구조의 학습 특성 연구.</span><br><a class="u" href="https://arxiv.org/abs/2311.12424">https://arxiv.org/abs/2311.12424</a></span></div>
+    <div class="ref" id="ref-47"><span class="rid">[47]</span><span><span class="t">Less is More: Recursive Reasoning with Tiny Networks (TRM)</span><br><span class="a">Jolicoeur-Martineau — Samsung SAIT Montreal · 2025-10 · 7M 재귀 모델로 ARC-AGI 도전.</span><br><a class="u" href="https://arxiv.org/abs/2510.04871">https://arxiv.org/abs/2510.04871</a></span></div>
+    <div class="ref" id="ref-48"><span class="rid">[48]</span><span><span class="t">Attention Residuals (Kimi Team)</span><br><span class="a">2026 · 잔차 연결을 학습형 어텐션으로 일반화 — Inkling이 공식 채택.</span><br><a class="u" href="https://arxiv.org/abs/2603.15031">https://arxiv.org/abs/2603.15031</a></span></div>
+    <div class="ref" id="ref-49"><span class="rid">[49]</span><span><span class="t">DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models</span><br><span class="a">DeepSeek-AI · GLM-5까지 확산된 학습형 희소 어텐션.</span><br><a class="u" href="https://arxiv.org/abs/2512.02556">V3.2 기술 보고서</a> · <a class="u" href="https://github.com/deepseek-ai/DeepSeek-V3.2-Exp">V3.2-Exp 공식 저장소</a></span></div>
+    <div class="ref" id="ref-50"><span class="rid">[50]</span><span><span class="t">SenseNova-Loop-9B-Preview</span><br><span class="a">2026-10 · Apache 2.0 · 32층 중 24층×2 루프(토큰당 56회 적용) — 오픈웨이트 루프 모델.</span><br><a class="u" href="https://huggingface.co/sensenova/SenseNova-Loop-9B-Preview">https://huggingface.co/sensenova/SenseNova-Loop-9B-Preview</a></span></div>
+    <div class="ref" id="ref-51"><span class="rid">[51]</span><span><span class="t">GShard: Scaling Giant Models with Conditional Computation</span><br><span class="a">Lepikhin et al. — 2020-06 · 600B급 MoE · top-2 라우팅·capacity factor 도입.</span><br><a class="u" href="https://arxiv.org/abs/2006.16668">https://arxiv.org/abs/2006.16668</a></span></div>
+    <div class="ref" id="ref-52"><span class="rid">[52]</span><span><span class="t">GLaM: Efficient Scaling of Language Models with Mixture-of-Experts</span><br><span class="a">Du et al. — 2021-12 · 1.2T/97B 활성.</span><br><a class="u" href="https://arxiv.org/abs/2112.06905">https://arxiv.org/abs/2112.06905</a></span></div>
+    <div class="ref" id="ref-53"><span class="rid">[53]</span><span><span class="t">An Empirical Study of Mamba-based Language Models</span><br><span class="a">Waleffe et al. — NVIDIA · 2024-06 · 8B 하이브리드 실증(어텐션 4/28층만으로 recall 해소).</span><br><a class="u" href="https://arxiv.org/abs/2406.07887">https://arxiv.org/abs/2406.07887</a></span></div>
+    <div class="ref" id="ref-54"><span class="rid">[54]</span><span><span class="t">Repeat After Me: Transformers are Better than State Space Models at Copying</span><br><span class="a">Jelassi et al. — ICML 2024 · 하이브리드의 필요성 근거.</span><br><a class="u" href="https://arxiv.org/abs/2402.01032">https://arxiv.org/abs/2402.01032</a></span></div>
+    <div class="ref" id="ref-55"><span class="rid">[55]</span><span><span class="t">Zamba: A Compact 7B SSM Hybrid Model</span><br><span class="a">Zyphra · 2024-05 · 공유 어텐션 모듈 방식.</span><br><a class="u" href="https://arxiv.org/abs/2405.16712">https://arxiv.org/abs/2405.16712</a></span></div>
+    <div class="ref" id="ref-56"><span class="rid">[56]</span><span><span class="t">Samba: Simple Hybrid State Space Models for Efficient Unlimited Context Modeling</span><br><span class="a">Microsoft · ICLR 2025 · 2024-06 공개.</span><br><a class="u" href="https://arxiv.org/abs/2406.07522">https://arxiv.org/abs/2406.07522</a></span></div>
+    <div class="ref" id="ref-57"><span class="rid">[57]</span><span><span class="t">Bamba-9B-v2 · IBM 공개 기술 글</span><br><span class="a">IBM의 9B 하이브리드 Mamba-2 모델 소개와 추론 비교.</span><br><a class="u" href="https://huggingface.co/blog/ibm-ai-platform/bamba-9b-v2">https://huggingface.co/blog/ibm-ai-platform/bamba-9b-v2</a></span></div>
+    <div class="ref" id="ref-58"><span class="rid">[58]</span><span><span class="t">Falcon-H1: A Hybrid Parallel Deep Learning Model</span><br><span class="a">TII · 2025-07 · 어텐션+SSM <em>병렬</em> 결합 · 256K 컨텍스트.</span><br><a class="u" href="https://arxiv.org/abs/2507.22448">https://arxiv.org/abs/2507.22448</a></span></div>
     <div class="ref" id="ref-59"><span class="rid">[59]</span><span><span class="t">Looped Transformers: Thinking twice with the same weights</span><br><span class="a">David Louapre · Hugging Face Spaces · 2026-11-25 · 사슬 따라가기와 무작위 사실 암기 실험, 가변 패스의 정확도와 중간 예측.</span><br><a class="u" href="https://huggingface.co/spaces/dlouapre/looped-transformers">Hugging Face에서 실험과 코드 보기</a></span></div>
     <div class="ref" id="ref-60"><span class="rid">[60]</span><span><span class="t">GLM-5.4</span><br><span class="a">Z.ai 공식 기술 소개 · 깊이 반복과 패스 간 KV·희소 인덱스 재사용.</span><br><a class="u" href="https://docs.z.ai/guides/llm/glm-5.4">Z.ai 공식 문서</a></span></div>
+    <div class="ref" id="ref-61"><span class="rid">[61]</span><span><span class="t">Mistral 7B</span><br><span class="a">Mistral AI · GQA와 4,096토큰 슬라이딩 윈도.</span><br><a class="u" href="https://arxiv.org/html/2310.06825">원문 보기</a></span></div>
+    <div class="ref" id="ref-62"><span class="rid">[62]</span><span><span class="t">OLMo 2 7B 설정</span><br><span class="a">Ai2 · Q 헤드와 KV 헤드가 각각 32개입니다.</span><br><a class="u" href="https://huggingface.co/allenai/OLMo-2-1124-7B/blob/main/config.json">원문 보기</a></span></div>
+    <div class="ref" id="ref-63"><span class="rid">[63]</span><span><span class="t">Kimi K2 Base</span><br><span class="a">Moonshot AI · MLA, MoE와 컨텍스트 길이.</span><br><a class="u" href="https://huggingface.co/moonshotai/Kimi-K2-Base">원문 보기</a></span></div>
+    <div class="ref" id="ref-64"><span class="rid">[64]</span><span><span class="t">MiniMax-M2</span><br><span class="a">MiniMax · 모델 카드와 배포 정보.</span><br><a class="u" href="https://huggingface.co/MiniMaxAI/MiniMax-M2">원문 보기</a></span></div>
+    <div class="ref" id="ref-65"><span class="rid">[65]</span><span><span class="t">GLM-5</span><br><span class="a">Z.ai · DSA와 모델 규모.</span><br><a class="u" href="https://huggingface.co/zai-org/GLM-5">원문 보기</a></span></div>
   </div>
 
   <div class="footnav">
@@ -1808,17 +1809,19 @@ function softmax(v){
     ctx.clearRect(0,0,W,H);
     ctx.font = "12px 'Noto Sans KR', sans-serif";
     ctx.fillStyle = "#26282e"; ctx.fillText("쿼리 \"sat\"의 어텐션 가중치 — " + (scaled ? "\u221a64=8로 스케일링 \u2713" : "스케일링 없음 (원시 점곱, d_k=64)"), 6, 16);
-    var bw = 90, gap = (W - 40 - bw*4) / 3, x0 = 30, top = 44, bh = 120;
+    var x0 = 8, slot = (W - 16) / tokens.length, bw = Math.min(90, slot * 0.7), top = 44, bh = 120;
+    ctx.textAlign = "center";
     tokens.forEach(function(t, i){
-      var x = x0 + i*(bw+gap), hgt = w[i]*bh;
+      var center = x0 + (i+0.5)*slot, hgt = w[i]*bh;
       ctx.fillStyle = i===qi ? "#059669" : "#4f46e5";
-      ctx.fillRect(x, top+bh-hgt, bw, hgt);
-      ctx.fillStyle = "#26282e"; ctx.fillText(t, x+bw/2-14, top+bh+18);
+      ctx.fillRect(center-bw/2, top+bh-hgt, bw, hgt);
+      ctx.fillStyle = "#26282e"; ctx.fillText(t, center, top+bh+18, slot-4);
       ctx.fillStyle = "#3730a3"; ctx.font = "bold 12px 'Noto Sans KR', sans-serif";
-      ctx.fillText((w[i]*100).toFixed(1)+"%", x+bw/2-22, top+bh-hgt-6);
+      ctx.fillText((w[i]*100).toFixed(1)+"%", center, top+bh-hgt-6, slot-4);
       ctx.font = "12px 'Noto Sans KR', sans-serif";
-      ctx.fillStyle = "#8a8e98"; ctx.fillText("점수 "+scores[i].toFixed(1)+(scaled?" \u2192 "+(scores[i]/div).toFixed(2):""), x-6, top+bh+36);
+      ctx.fillStyle = "#8a8e98"; ctx.fillText((scores[i]/div).toFixed(2), center, top+bh+36, slot-4);
     });
+    ctx.textAlign = "left";
     var mx = Math.max.apply(null, w);
     ctx.fillStyle = "#5d626c";
     ctx.fillText("최대 가중치 " + (mx*100).toFixed(1) + (mx>0.85 ? "% \u2192 포화(one-hot 위험)!" : "% \u2192 분산된 주의"), 6, H-8);
@@ -1836,7 +1839,10 @@ function softmax(v){
   function dot(){ return Math.cos((n-m)*TH); }
   function draw(){
     var f = fit(cv), ctx = f.ctx, W = f.W, H = f.H;
-    var cx = 130, cy = H/2, R = 70;
+    var compact = W < 520;
+    var cx = compact ? W/2 : 130, cy = compact ? 66 : H/2, R = compact ? 42 : 70;
+    var labelX = compact ? 8 : 254, labelY = compact ? 142 : 64;
+    var labelWidth = W-labelX-8;
     ctx.clearRect(0,0,W,H);
     ctx.strokeStyle = "#e4ddcb"; ctx.beginPath(); ctx.arc(cx,cy,R,0,7); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(cx-R-14,cy); ctx.lineTo(cx+R+14,cy); ctx.moveTo(cx,cy-R-10); ctx.lineTo(cx,cy+R+10); ctx.stroke();
@@ -1851,25 +1857,27 @@ function softmax(v){
     arrow(n*TH, "#d97706", "B(pos "+n+")");
     ctx.lineWidth = 1;
     ctx.font = "12.5px 'Noto Sans KR', sans-serif"; ctx.fillStyle = "#26282e";
-    ctx.fillText("회전 각도: A = "+m+"\u03b8, B = "+n+"\u03b8", 290, 40);
+    ctx.fillText("회전 각도 A "+m+"θ · B "+n+"θ", labelX, labelY, labelWidth);
     ctx.font = "bold 13px 'Noto Sans KR', sans-serif"; ctx.fillStyle = "#3730a3";
-    ctx.fillText("내적 \u27e8A,B\u27e9 = cos((n\u2212m)\u03b8) = " + dot().toFixed(4), 290, 70);
+    ctx.fillText("단위 벡터 내적 "+dot().toFixed(4), labelX, labelY+23, labelWidth);
     ctx.font = "12px 'Noto Sans KR', sans-serif"; ctx.fillStyle = "#5d626c";
-    ctx.fillText("상대 거리 (n\u2212m) = " + (n-m), 290, 100);
-    ctx.fillText("\u2190 절대 위치가 아니라 이 값만이 내적을 결정한다", 290, 122);
-    ctx.fillStyle = "#8a8e98"; ctx.font = "11.5px 'Noto Sans KR', sans-serif";
-    ctx.fillText("\u03b8 = 0.15 rad (설명용 단순화 \u2014 실제는 차원별 다중 주파수)", 290, 148);
-    ctx.fillText("버튼으로 A\u00b7B를 함께 +10 이동시키면 내적이 그대로임을 확인", 290, 170);
+    ctx.fillText("상대 거리 (n−m) = " + (n-m), labelX, labelY+46, labelWidth);
+    ctx.fillText("θ = 0.15 rad · 실제 모델은 차원별 주파수 사용", labelX, labelY+69, labelWidth);
   }
   function note(){
-    document.getElementById("rope-note").innerHTML =
-      "A\u00b7B를 <b>함께 +10</b> 이동시키면 두 회전 각도는 커지지만 <b>각도 차(n\u2212m)\u03b8는 불변</b> \u2192 내적 불변. " +
-      "이것이 RoPE가 \"상대 위치를 내장\"한다는 의미이며, 컨텍스트 확장 기법(PI/NTK/YaRN)이 다루는 것은 바로 이 회전 각도 체계입니다.";
+    var delta = Math.min(10, 60-Math.max(m,n));
+    var shiftButton = document.getElementById("rope-shift");
+    shiftButton.disabled = delta === 0;
+    shiftButton.textContent = delta === 0 ? "위치 상한 60" : "두 위치 함께 +" + delta;
+    document.getElementById("rope-note").textContent =
+      "두 위치의 차이 " + (n-m) + " · 단위 벡터 내적 " + dot().toFixed(4) +
+      ". 두 위치를 함께 옮기면 각도 차와 내적이 유지됩니다.";
   }
   document.getElementById("rope-ms").addEventListener("input", function(e){ m = +e.target.value; document.getElementById("rope-m").textContent = m; draw(); note(); });
   document.getElementById("rope-ns").addEventListener("input", function(e){ n = +e.target.value; document.getElementById("rope-n").textContent = n; draw(); note(); });
   document.getElementById("rope-shift").addEventListener("click", function(){
-    m = Math.min(60, m+10); n = Math.min(60, n+10);
+    var delta = Math.min(10, 60-Math.max(m,n));
+    m += delta; n += delta;
     document.getElementById("rope-ms").value = m; document.getElementById("rope-ns").value = n;
     document.getElementById("rope-m").textContent = m; document.getElementById("rope-n").textContent = n;
     draw(); note();
@@ -1881,6 +1889,7 @@ function softmax(v){
 /* ---------- 데모 ③ MoE 라우팅 ---------- */
 (function(){
   var tokens = 32, experts = 8, cf = 1.25, cv = document.getElementById("moe-canvas");
+  var load;
   function popW(n){ var w=[]; for(var i=0;i<n;i++) w.push(1/Math.pow(i+1,0.85)); var s=w.reduce(function(a,b){return a+b;},0); return w.map(function(x){return x/s;}); }
   function route(){
     var k = 2, w = popW(experts), load = new Array(experts).fill(0);
@@ -1893,44 +1902,43 @@ function softmax(v){
       }
       picked.forEach(function(i){ load[i]++; });
     }
-    var cap = Math.max(1, Math.floor(tokens * k / experts * cf));
-    var dropped = load.reduce(function(a,b){ return a + Math.max(0, b-cap); }, 0);
-    return {load:load, cap:cap, dropped:dropped};
+    return load;
   }
   function draw(){
-    var r = route(), f = fit(cv), ctx = f.ctx, W = f.W, H = f.H;
-    var bw = W / experts, top = 40, bh = H - top - 46;
-    var maxL = Math.max.apply(null, r.load.concat([r.cap]));
+    var f = fit(cv), ctx = f.ctx, W = f.W, H = f.H;
+    var cap = Math.max(1, Math.floor(tokens * 2 / experts * cf));
+    var bw = (W - 28) / experts, top = 40, bh = H - top - 46;
+    var peak = Math.max.apply(null, load), maxL = Math.max(peak, cap);
     ctx.clearRect(0,0,W,H);
     ctx.font = "12px 'Noto Sans KR', sans-serif";
     ctx.fillStyle = "#26282e"; ctx.fillText("전문가별 배정 토큰 수 (총 "+tokens+"토큰 \u00d7 top-2)", 6, 16);
     ctx.strokeStyle = "#dc2626"; ctx.setLineDash([5,4]);
-    var capY = top + bh - (r.cap/maxL)*bh;
+    var capY = top + bh - (cap/maxL)*bh;
     ctx.beginPath(); ctx.moveTo(20,capY); ctx.lineTo(W-20,capY); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = "#dc2626"; ctx.fillText("capacity ("+r.cap+")", W-110, capY-5);
-    r.load.forEach(function(L, i){
-      var x = 20 + i*bw, bwid = bw-8, hgt = L/maxL*bh;
-      ctx.fillStyle = L > r.cap ? "#dc2626" : "#d97706";
+    ctx.fillStyle = "#dc2626"; ctx.fillText("한도 "+cap, W-64, capY-5);
+    load.forEach(function(L, i){
+      var x = 14 + i*bw, bwid = bw*0.76, hgt = L/maxL*bh;
+      ctx.fillStyle = L > cap ? "#dc2626" : "#d97706";
       ctx.fillRect(x, top+bh-hgt, bwid, hgt);
       ctx.fillStyle = "#5d626c"; ctx.font = "11px 'Noto Sans KR', sans-serif";
       ctx.fillText("E"+(i+1), x+bwid/2-8, top+bh+16);
       ctx.fillStyle = "#26282e"; ctx.fillText(L+"", x+bwid/2-6, top+bh-hgt-4);
     });
-    ctx.font = "12.5px 'Noto Sans KR', sans-serif";
+    var dropped = load.reduce(function(sum,count){ return sum + Math.max(0, count-cap); }, 0);
+    document.getElementById("moe-dropped").textContent = dropped;
+    document.getElementById("moe-max").textContent = peak + " / " + cap;
+    document.getElementById("moe-flops").textContent = "2/" + experts;
   }
-  function update(){
+  function update(resample){
+    if (resample !== false) load = route();
     document.getElementById("moe-tok").textContent = tokens;
     document.getElementById("moe-exp").textContent = experts;
     document.getElementById("moe-cf").textContent = cf.toFixed(2);
-    var r = route();
-    document.getElementById("moe-dropped").textContent = r.dropped;
-    document.getElementById("moe-max").textContent = Math.max.apply(null, r.load) + " / " + r.cap;
-    document.getElementById("moe-flops").textContent = "2/" + experts;
     draw();
   }
   document.getElementById("moe-tokens").addEventListener("input", function(e){ tokens = +e.target.value; update(); });
   document.getElementById("moe-experts").addEventListener("input", function(e){ experts = +e.target.value; update(); });
-  document.getElementById("moe-cf-s").addEventListener("input", function(e){ cf = +e.target.value; update(); });
+  document.getElementById("moe-cf-s").addEventListener("input", function(e){ cf = +e.target.value; update(false); });
   document.getElementById("moe-run").addEventListener("click", update);
   update();
   window.addEventListener("resize", draw);

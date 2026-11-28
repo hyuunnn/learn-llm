@@ -206,6 +206,7 @@ canvas{display:block;max-width:100%}
 .refs{counter-reset:ref;font-family:var(--sans);font-size:14px}
 .refs .ref{display:flex;gap:14px;padding:13px 4px;border-bottom:1px solid var(--line-soft);line-height:1.7}
 .refs .ref .rid{flex:none;font-weight:800;color:var(--target);min-width:44px}
+.refs .ref > span:last-child{min-width:0;overflow-wrap:anywhere}
 .refs .ref .t{font-weight:700}
 .refs .ref .a{color:var(--soft);font-size:13px}
 .refs .ref .u{color:var(--target);font-size:12.5px;word-break:break-all}
@@ -220,6 +221,7 @@ canvas{display:block;max-width:100%}
 .toc-back:hover{border-color:var(--target);color:var(--target)}
 
 @media(max-width:1080px){
+  .m{white-space:normal}
   #sidebar{transform:translateX(-100%);transition:transform .25s;box-shadow:0 0 40px rgba(0,0,0,.15)}
   #sidebar.open{transform:none}
   #menu-btn{display:block}
@@ -428,7 +430,7 @@ canvas{display:block;max-width:100%}
       <tr><td class="m">q(x)</td><td><strong>드래프트 모델</strong>(작은 모델)의 토큰 분포</td><td>이 책 전체에서 이 표기를 따름</td></tr>
       <tr><td class="m">α</td><td>수용률(acceptance rate) — 드래프트 토큰이 검증을 통과할 확률</td><td class="m">α = E[min(p,q)] (3장 유도)</td></tr>
       <tr><td class="m">γ</td><td>한 번의 스텝에 드래프트하는 토큰 수</td><td>k로 쓰는 문서도 많음 (vLLM의 num_speculative_tokens)</td></tr>
-      <tr><td class="m">c</td><td>드래프트 1회 forward 비용 ÷ 타깃 1회 forward 비용</td><td class="m">α &gt; c 이어야 가속</td></tr>
+      <tr><td class="m">c</td><td>드래프트 1회 forward 비용 ÷ 타깃 1회 forward 비용</td><td class="m">γ=1이면 α &gt; c에서 가속</td></tr>
       <tr><td class="m">D<sub>LK</sub>(p,q)</td><td>두 분포의 '불일치 정도'</td><td class="m">1 − Σ<sub>x</sub> min(p(x),q(x)) (전체 합=1 이용)</td></tr>
       <tr><td class="m">τ</td><td>평균 수용 길이(acceptance length)</td><td>실무 지표: 스텝당 생성 토큰 수 (9장)</td></tr>
     </tbody>
@@ -625,17 +627,18 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">1.4</span>진짜 범인은 '연산'이 아니라 '메모리'다</h2>
   <p>
-    초심자의 흔한 오해: "GPU가 연산을 못 해서 느리다." 정반대입니다. <strong>GPU의 연산 능력은 놀라울 정도로 남아돌고,
-    병목은 가중치를 저장소(HBM)에서 읽어오는 대역폭입니다.</strong> 이것이 투기적 디코딩 전체를 관통하는 가장 중요한 단 한 문장입니다.
+    <strong>작은 배치에서 디코드할 때는 가중치를 HBM에서 읽는 시간이 연산보다 길어지기 쉽습니다.</strong>
+    동시 요청이나 문맥이 길어지면 연산과 KV 캐시 읽기가 차지하는 비중도 커집니다.
   </p>
   <p>
     배치 크기 1로 토큰 하나를 만들 때 모델이 하는 계산은 대략 <span class="m">2N</span> FLOPs(<span class="m">N</span>=파라미터 수)입니다.
-    70B 모델이면 약 1,400억 번의 곱셈·덧셈 — 어마어마해 보이지만, H100(FP16 약 1,000 TFLOPS)으로는 몇 밀리초도 걸리지 않습니다.
-    문제는 그 계산에 필요한 <strong>가중치 140 GB를 매 스텝 HBM에서 다 읽어야</strong> 한다는 점입니다. H100 HBM 대역폭이 약 3.35 TB/s이므로
+    70B 모델의 가중치 연산 약 1,400억 FLOP는 989 TFLOP/s의 BF16 피크 성능을 적용하면 약 0.14 ms에 해당합니다.
+    가중치 140 GB를 H100 SXM 한 장의 3.35 TB/s 대역폭으로 읽는다고 가정하면 다음과 같습니다.
+    <a href="https://docs.nvidia.com/enterprise-reference-architectures/hgx-ai-factory-h100-h200-b200/latest/components.html">NVIDIA H100 사양</a>
   </p>
   <div class="formula">
     최소 시간 = <span class="frac"><span class="fn">140 GB</span><span class="fd">3.35 TB/s</span></span> ≈ 42 ms/토큰 ⟹ 이론 상한 ≈ 24 토큰/초
-    <span class="note">계산 시간(~2 ms)보다 읽기 시간(~42 ms)이 20배 크다 — GPU 코어는 대부분 놀고 있다</span>
+    <span class="note">단일 GPU 대역폭으로 환산한 가중치 읽기 하한. H100 SXM 80 GB 한 장에는 이 BF16 가중치가 다 들어가지 않습니다. 실제 배포는 여러 GPU에 분할하거나 가중치를 압축합니다.</span>
   </div>
 
   <figure class="fig">
@@ -648,14 +651,14 @@ canvas{display:block;max-width:100%}
     <!-- compute bar -->
     <text x="24" y="112" font-size="12.5" fill="#5d626c">연산량</text>
     <rect x="150" y="96" width="52" height="26" rx="7" fill="#4f46e5"/>
-    <text x="212" y="114" font-size="12.5" fill="#3730a3" font-weight="700">≈ 2×10¹¹ FLOP → 약 2 ms (GPU 대기)</text>
+    <text x="212" y="114" font-size="12.5" fill="#3730a3" font-weight="700">≈ 1.4×10¹¹ FLOP · 이론 피크 기준 0.14 ms</text>
     <!-- kv bar -->
     <text x="24" y="152" font-size="12.5" fill="#5d626c">KV 캐시 I/O</text>
     <rect x="150" y="136" width="96" height="26" rx="7" fill="#059669"/>
-    <text x="256" y="154" font-size="12.5" fill="#065f46" font-weight="700">문맥 8K 토큰 ≈ 수백 MB 수준 (상대적으로 작음)</text>
+    <text x="256" y="154" font-size="12.5" fill="#065f46" font-weight="700">Llama 70B BF16 KV · 문맥 8,192토큰에서 2.5 GiB</text>
     <text x="390" y="192" text-anchor="middle" font-size="12.5" fill="#5d626c">⟹ 디코딩 시간 ≈ <tspan font-weight="700">"가중치를 몇 번 읽었나"</tspan>로 결정된다</text>
   </svg>
-  <figcaption><b>그림 1-4.</b> 메모리 병목의 직관적 비교. 토큰 하나를 위해 거대한 가중치를 전부 읽는 반면, 정작 계산은 찰나에 끝납니다. <b>"한 번의 읽기로 토큰 여러 개를 얻어내면 그만큼 공짜"</b>라는 발상이 투기적 디코딩의 경제학입니다.</figcaption>
+  <figcaption><b>그림 1-4.</b> 배치 1의 가중치 읽기와 연산 비용 모형. 막대는 개략적인 비교이며, 통신·커널·실효 대역폭에 따라 실제 시간은 달라집니다. KV 용량 계산은 <a href="../3-kv-cache-optimization/kv-cache-book.html#ch1">3권 1장</a>에서 이어집니다.</figcaption>
   </figure>
 
   <div class="co intuition">
@@ -665,7 +668,7 @@ canvas{display:block;max-width:100%}
       기존 디코딩은 그 트럭에 <strong>토큰 1개</strong>만 싣고 왕복합니다. 투기적 디코딩은 같은 트럭에
       <strong>후보 토큰 여러 개(γ개)의 검증</strong>을 싣습니다. 후보가 맞으면 한 번의 운행으로 토큰 여러 개를 얻고,
       틀리면 부분적으로라도 회수합니다. 대신 트럭을 추측에 맞춰 조금 더 크게(드래프트 모델) 운행하는 비용이 붙습니다.
-      "이득인가?"의 판정식이 제3장의 <span class="m">α &gt; c</span> 조건입니다.
+      후보 길이별로 이득이 나는 조건을 3.5절에서 계산합니다.
     </p>
   </div>
 
@@ -678,9 +681,9 @@ canvas{display:block;max-width:100%}
     <div class="co-title">⚠️ 복선 — 배치가 커지면 투기적 디코딩의 이득이 줄어든다</div>
     <p>
       배치가 커지면 GPU가 <em>연산 병목(compute-bound)</em>으로 이동합니다. 이제 "남는 연산력으로 추측 검증"이라는
-      투기적 디코딩의 본질(2장)이 더 이상 공짜가 아닙니다. 게다가 요청마다 드래프트가 서로 다른 길이로 수용되면
-      배치 전체가 가장 짧은 요청에 맞춰 대기하게 됩니다. 그래서 <strong>"작은 배치·낮은 동시 요청에서 효과가 크고,
-      배치가 크면 이득이 줄거나 뒤집힌다"</strong>가 실전(9장)과 최신 연구(8장 MagicDec)의 핵심 주제입니다.
+      투기적 디코딩의 검증 비용이 커집니다. 요청별 수용 길이가 달라 폐기되는 연산량도 달라집니다.
+      연속 배치에서는 요청별로 진행할 수 있으므로, 배치가 커질 때의 효과는 스케줄러와 문맥 길이까지 함께 봐야 합니다.
+      <a href="../5-serving/serving-book.html#ch1">5권 1장</a>에서 연속 배치의 동작을 확인할 수 있습니다.
     </p>
   </div>
 
@@ -826,7 +829,7 @@ canvas{display:block;max-width:100%}
       이 한 사이클로 최대 <span class="m">γ+1</span>개 토큰이 나올 수 있으므로, 토큰당 비용은 최선(모두 수용)일 때
       <span class="m">(γc+1)/(γ+1)</span>배까지 줄어듭니다. <strong>γ=7, c=0.02면 1.14/8 ≈ 0.14배</strong> —
       이론상 토큰당 비용이 14%로 줄어듭니다. 반대로 전부 틀리면 사이클이 <span class="m">1.14</span>배 느려지므로,
-      결국 <em>수용률 α가 관건</em>이며 성립 조건은 <span class="m">α &gt; c</span>입니다(3장 정리 3.9).
+      수용한 토큰으로 줄인 타깃 실행 시간이 드래프트 비용보다 커야 가속됩니다(3.5절).
     </p>
   </div>
 
@@ -973,7 +976,7 @@ canvas{display:block;max-width:100%}
   <h2><span class="secno">2.6</span>2장 요약 — 성립 조건의 체크리스트</h2>
   <ul>
     <li>✅ <strong>검증 병렬성:</strong> 타깃 모델은 후보 <span class="m">γ</span>개를 <em>한 forward</em>로 검증할 수 있어야 한다 (아키텍처상 항상 가능).</li>
-    <li>✅ <strong>비용 조건:</strong> 드래프트가 충분히 싸야 한다 (<span class="m">c ≪ 1</span>). 조금 더 정확히는 <span class="m">α &gt; c</span> (3장).</li>
+    <li>✅ <strong>비용 조건:</strong> 드래프트와 검증의 추가 비용을 만회할 만큼 후보를 수용해야 합니다(3.5절).</li>
     <li>✅ <strong>적중 가능성:</strong> 텍스트의 난이도가 불균일해서 드래프트가 맞을 일이 충분히 있어야 한다 (<span class="m">α &gt; 0</span>).</li>
     <li>✅ <strong>정확성 보장:</strong> 틀렸을 때 정답 분포로 복구하는 절차가 있어야 한다 (다음 장의 주제).</li>
   </ul>
@@ -1126,32 +1129,34 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">3.3</span>증명 — 3줄이면 끝난다</h2>
   <p>
-    이제 최종 토큰이 정확히 타깃 분포 p에서 나오는지 증명합니다. 편의상 한 토큰 자리만 봅니다
-    (전체 문장도 각 자리가 독립적으로 같은 논리를 통과합니다).
+    확정된 접두어를 고정하고 한 자리의 출력 분포가 타깃의 조건부 분포와 같은지 확인합니다.
+    이 조건이 모든 접두어에서 성립하므로, 조건부 확률을 곱한 전체 시퀀스의 분포도 같습니다.
   </p>
   <div class="co math">
     <div class="co-title">📐 정리: 수정된 거절 샘플링의 출력 분포는 타깃 분포와 정확히 같다</div>
     <p>
       먼저 두 상수를 정의합니다. <span class="m">β = Σ<sub>x</sub> min(p(x), q(x))</span>는 한 토큰이 수용될 확률(합이 1인 분포끼리의
       "겹치는 질량")이고, <span class="m">D<sub>LK</sub>(p,q) = 1 − β</span>는 겹치지 않는 질량입니다
-      (Leviathan이 부른 이름, 총변동거리의 절반과 같은 값). 잔량 분포는 <span class="m">p′(x) = (p(x) − min(p(x),q(x))) / (1 − β)</span>로 쓸 수 있습니다.
+      이는 총변동거리 <span class="m">½Σ<sub>x</sub>|p(x)−q(x)|</span>와 같습니다. <span class="m">β &lt; 1</span>일 때 잔량 분포는
+      <span class="m">p′(x) = (p(x) − min(p(x),q(x))) / (1 − β)</span>입니다. <span class="m">β = 1</span>이면 거절 경로가 없습니다.
     </p>
     <p>
       최종 토큰이 x일 확률은 두 경우의 합입니다 — <strong>수용된 경우</strong>와 <strong>거절 후 재샘플된 경우</strong>:
     </p>
     <div class="formula">
-      P(x) = q(x) · min(1, <span class="frac"><span class="fn">p(x)</span><span class="fd">q(x)</span></span>) &nbsp;+&nbsp; (1 − β) · <span class="frac"><span class="fn">p(x) − min(p(x), q(x))</span><span class="fd">1 − β</span></span>
+      P(x) = P(수용하며 x 출력) + P(거절) · p′(x)
     </div>
     <p>
-      첫 항은 수용 경로(q에서 나온 뒤 통과할 확률을 곱함), 둘째 항은 재샘플 경로(거절 확률 × 잔량 분포)입니다.
-      약분해 정리하면:
+      수용 경로의 확률은 <span class="m">min(p(x),q(x))</span>입니다. <span class="m">q(x)=0</span>이면
+      x가 후보로 나올 수 없으므로 이 항은 0입니다. 거절 경로를 더하면 다음과 같습니다.
     </p>
     <div class="formula">
       P(x) = min(q(x), p(x)) &nbsp;+&nbsp; p(x) − min(p(x), q(x)) &nbsp;=&nbsp; <strong>p(x)</strong> &nbsp;∎
     </div>
     <p>
       그리디(최고 확률 토큰) 디코딩에서는 더 간단합니다 — 수용 기준을 "드래프트 토큰 = 타깃의 argmax"로 하면
-      채택/교체 모두 타깃의 argmax와 동일하므로 자명하게 무손실입니다. 대부분의 실전 시스템(vLLM 기본값 포함)이 이 그리디 검증을 씁니다.
+      채택과 교체에서 모두 타깃의 argmax가 출력됩니다. vLLM의 기본 드래프트 방식이 greedy여도,
+      타깃 요청이 확률 샘플링이면 검증 또한 확률적으로 수행됩니다. <a class="cite" href="#ref-34">[34]</a>
     </p>
   </div>
   <div class="co deep">
@@ -1174,8 +1179,9 @@ canvas{display:block;max-width:100%}
     <span class="note">"드래프트와 타깃이 평균적으로 얼마나 겹치는가". 두 분포가 완전히 같으면 α=1, 전혀 다르면 α=0</span>
   </div>
   <p>
-    드래프트 <span class="m">γ</span>개가 <em>연쇄로</em> 수용되어야 하므로, i번째 드래프트까지 살아남을 확률은 <span class="m">α<sup>i</sup></span>입니다.
-    한 사이클에서 나오는 토큰 수는 "수용된 수 <span class="m">n</span> + 마지막 타깃 토큰 1개"이므로 기대값은 기하급수의 합이 됩니다:
+    실제 사이클의 평균 출력 길이는 <span class="m">1 + Σ<sub>i=1</sub><sup>γ</sup> P(앞의 i개 모두 수용)</span>입니다.
+    종료 토큰이나 길이 제한을 무시하고, 앞선 후보가 모두 수용됐을 때 다음 후보의 조건부 수용률을 모든 위치에서
+    <span class="m">α</span>로 근사하면 각 확률이 <span class="m">α<sup>i</sup></span>가 됩니다.
   </p>
   <div class="formula">
     E[#토큰/사이클] = Σ<sub>i=0</sub><sup>γ</sup> α<sup>i</sup> = <span class="frac"><span class="fn">1 − α<sup>γ+1</sup></span><span class="fd">1 − α</span></span>
@@ -1186,10 +1192,10 @@ canvas{display:block;max-width:100%}
     <tbody>
       <tr><td class="m">0.3</td><td class="num">1.42</td><td class="num">1.43</td><td class="num">1.43</td><td class="num">1.43</td><td>거의 도움 안 됨 (≈1.4 토큰 한계)</td></tr>
       <tr><td class="m">0.5</td><td class="num">1.88</td><td class="num">1.97</td><td class="num">1.99</td><td class="num">2.00</td><td>2배 한계에 수렴</td></tr>
-      <tr><td class="m">0.7</td><td class="num">2.53</td><td class="num">2.94</td><td class="num">3.14</td><td class="num">3.27</td><td>실용 구간의 시작</td></tr>
-      <tr><td class="m">0.8</td><td class="num">2.95</td><td class="num">3.69</td><td class="num">4.16</td><td class="num">4.57</td><td>길게 뽑을수록 이득 커짐</td></tr>
-      <tr><td class="m">0.9</td><td class="num">3.44</td><td class="num">4.69</td><td class="num">5.70</td><td class="num">6.86</td><td>EAGLE급 구간 (실측 τ 4~7)</td></tr>
-      <tr><td class="m">0.95</td><td class="num">3.71</td><td class="num">5.30</td><td class="num">6.73</td><td class="num">8.62</td><td>DeepSeek MTP 보고 수준 (85~90% 수용)</td></tr>
+      <tr><td class="m">0.7</td><td class="num">2.53</td><td class="num">2.94</td><td class="num">3.14</td><td class="num">3.27</td><td>후보 길이를 늘릴수록 추가 이득 감소</td></tr>
+      <tr><td class="m">0.8</td><td class="num">2.95</td><td class="num">3.69</td><td class="num">4.16</td><td class="num">4.57</td><td>후보를 늘리면 기대 출력 길이 증가</td></tr>
+      <tr><td class="m">0.9</td><td class="num">3.44</td><td class="num">4.69</td><td class="num">5.70</td><td class="num">6.86</td><td>열 번째 후보까지 수용할 확률 약 35%</td></tr>
+      <tr><td class="m">0.95</td><td class="num">3.71</td><td class="num">5.30</td><td class="num">6.73</td><td class="num">8.62</td><td>열 번째 후보까지 수용할 확률 약 60%</td></tr>
     </tbody>
   </table></div>
   <p class="tbl-note">표 3-1. 수용률과 드래프트 길이에 따른 사이클당 기대 토큰 수 (공식 계산값).</p>
@@ -1211,12 +1217,13 @@ canvas{display:block;max-width:100%}
   </p>
   <div class="formula">
     가속 배율 S = <span class="frac"><span class="fn">1 − α<sup>γ+1</sup></span><span class="fd">(1 − α)(γc + 1)</span></span>
-    <span class="note">Leviathan 정리 3.8. α &gt; c이면 어떤 γ에서든 S &gt; 1 (인용 정리 3.9), 최소 보장은 (1+α)/(1+c)</span>
+    <span class="note">이 모형에서 주어진 γ의 손익분기점은 Σαⁱ (i=1…γ) &gt; γc입니다. α &gt; c이면 γ=1에서 가속됩니다. Leviathan 정리 3.8과 따름정리 3.9.</span>
   </div>
   <p>
     최적의 <span class="m">γ</span>는 닫힌 공식이 없어 수치적으로 찾습니다. 직관은 두 힘의 균형입니다 —
-    <span class="m">γ</span>를 늘리면 사이클당 토큰 수는 늘지만 <span class="m">(1−α<sup>γ+1</sup>)</span>의 포화와 드래프트 비용
-    <span class="m">γc</span>가 손해로 작동합니다. α가 높을수록 최적 γ가 커집니다(α=0.7, c=0.02에서 최적 γ≈7).
+    <span class="m">γ</span>를 늘리면 사이클당 토큰 수가 포화되는 동안 드래프트 비용 <span class="m">γc</span>는 증가합니다.
+    예를 들어 <span class="m">α=0.20, c=0.15</span>이면 <span class="m">γ=1</span>에서 약 1.04배,
+    <span class="m">γ=8</span>에서 약 0.57배입니다. 실제 서버에서는 검증할 후보 수에 따라 타깃 실행 시간도 달라집니다.
   </p>
   <div class="tbl-wrap"><table>
     <thead><tr><th>시스템 (논문)</th><th>타깃 / 드래프트</th><th class="num">수용률 α (그리디/샘플링)</th><th class="num">가속</th><th>하드웨어</th></tr></thead>
@@ -1251,7 +1258,7 @@ canvas{display:block;max-width:100%}
         <div class="kpi"><div class="v" id="wA-bestS">2.83×</div><div class="l">최적 γ에서의 S</div></div>
       </div>
       <canvas id="wA-canvas" width="760" height="300"></canvas>
-      <div class="w-log" id="wA-hint">💡 α &gt; c이면 항상 이득(정리 3.9)입니다. α를 낮춰보면 c 이하에서 곡선이 1× 아래로 내려가는 구간이 나타납니다.</div>
+      <div class="w-log" id="wA-hint">주어진 후보 길이에서 기대 토큰 수와 사이클 비용을 비교합니다.</div>
     </div>
   </div>
 
@@ -1288,7 +1295,7 @@ canvas{display:block;max-width:100%}
       정확히는 아닙니다. 거절은 <em>통계적 결정</em>입니다. 드래프트가 제안한 토큰이 타깃의 최고 확률 토큰과 같아도
       (예: 타깃 0.51, 드래프트 0.90 → 수용 확률 0.57) 43% 확률로 거절될 수 있습니다. 반대로 타깃의 2순위 토큰이
       언젠가는 재샘플로 나올 수 있습니다. 거절은 "드래프트가 과장했다"는 뜻이지, "틀렸다"는 뜻이 아닙니다.
-      유일하게 확정적인 판정은 그리디 검증(vLLM 기본)이며, 이 경우 "argmax 불일치 = 즉시 거절"입니다.
+      타깃이 그리디 디코딩이면 argmax 불일치에서 즉시 거절합니다.
     </p>
   </div>
   <div class="method m-orange">
@@ -1322,7 +1329,7 @@ canvas{display:block;max-width:100%}
   <h2><span class="secno">3.9</span>3장 요약</h2>
   <ul>
     <li>수정된 거절 샘플링 = "수용은 <span class="m">r ≤ p/q</span>로 판정, 거절은 잔량 분포 <span class="m">norm((p−q)⁺)</span>에서 재샘플". 출력 분포 보존의 3줄 증명: <span class="m">min(q,p) + (p − min(q,p)) = p</span>.</li>
-    <li>수용률 <span class="m">α = E[Σ min(p,q)]</span>가 모든 것을 지배한다. 사이클당 토큰 <span class="m">(1−α<sup>γ+1</sup>)/(1−α)</span>, 가속 배율 <span class="m">(1−α<sup>γ+1</sup>)/((1−α)(γc+1))</span>, 성립 조건 <span class="m">α &gt; c</span>.</li>
+    <li>기하 모형에서 후보 길이 <span class="m">γ</span>의 가속 조건은 <span class="m">Σαⁱ (i=1…γ) &gt; γc</span>입니다. 실제 수용 길이와 지연은 9장에서 측정합니다.</li>
     <li>무손실은 "통계적 분포 보장"이며, 그리디 검증에서는 자명하게 성립. 유손실 다이얼(lenience, typical acceptance)도 존재.</li>
     <li>나쁜 드래프트는 오히려 느리게 만든다 — α 측정과 γ 튜닝이 실전의 핵심 (8·9장).</li>
   </ul>
@@ -1957,7 +1964,7 @@ canvas{display:block;max-width:100%}
     <p>
       DFlash의 약점은 <strong>후미 감쇠(suffix decay)</strong>입니다 — 병렬 예측이라 앵커에서 멀어질수록 정확도가 떨어지고,
       슬롯별 top-1을 이어 붙이면 문장이 어긋납니다. DFlash2는 두 개의 초경량 보정으로 이를 고칩니다 —
-      ① 모든 하위층 앞뒤의 <strong>투탭 동적 합성곤</strong>(인접 토큰 정보 교환, 지연 +0.7%),
+      ① 모든 하위층 앞뒤의 <strong>투탭 동적 합성곱</strong>(인접 토큰 정보 교환, 지연 +0.7%),
       ② top-16 후보에 <strong>저랭크 경로 선택기</strong>("선행 토큰과의 궁합"까지 점수화, +2.0M — DSpark의 보정 대비 40× 작음).
       출력은 표준 거절 샘플링 검증으로 <em>무손실</em>이 유지됩니다.
     </p>
@@ -1970,7 +1977,7 @@ canvas{display:block;max-width:100%}
       서빙·학습: SGLang(<code>--speculative-algorithm DFLASH</code>)·vLLM(<code>method:"dflash"</code> — 이 구현은 검증 전체
       어휘·비양자화 LM 헤드 필요)·TensorRT-LLM·llama.cpp. 학습은 SGLang <strong>SpecForge</strong>가 공식 지원 <a class="cite" href="#ref-49">[49]</a>.
       주의: 선택기는 top-k 후보 <em>집합 안에서만</em> 경로를 고릅니다 — 커버리지와 수용률은 별개 지표입니다.
-      <a href="detail-drafters.html#dflash2"><strong>→ 심화: 합성곤·선택기 수식과 ON/OFF 데모 (별첨 ②)</strong></a>
+      <a href="detail-drafters.html#dflash2"><strong>→ 심화: 합성곱·선택기 수식과 ON/OFF 데모 (별첨 ②)</strong></a>
     </p>
   </div>
 
@@ -2011,7 +2018,7 @@ canvas{display:block;max-width:100%}
   </div>
 
   <div class="method m-purple">
-    <div class="m-head"><span class="m-name">DFly2 (Tencent)</span><span class="badge lossless">무손실 (표준 검증)</span><span class="m-meta">AngelSpec · arXiv:2611.34776 <a class="cite" href="#ref-45">[45]</a></span></div>
+    <div class="m-head"><span class="m-name">DFly2 (Tencent)</span><span class="badge lossless">무손실 (표준 검증)</span><span class="m-meta">Tencent · arXiv:2611.34776 <a class="cite" href="#ref-45">[45]</a></span></div>
     <p>
       가장 최근의 발상 전환 — <strong>"체크포인트 네이티브"</strong>. 후치(add-on) 설계(EAGLE·DFlash)와 달리
       <strong>모델 배포 체크포인트 자체에 드래프트 가중치·설정이 포함</strong>되어 나옵니다(네이티브 스파스 LLM
@@ -2089,7 +2096,7 @@ canvas{display:block;max-width:100%}
       피처 레벨 드래프트 모델을 만들어 비교하면, 피처 레벨이 확실히 앞선다(실험: 1.9× vs 1.5×). 이유는 위 심화 박스와 같습니다.
     </p>
     <p>
-      <strong>관찰 2 — 피처 자기회귀엔 '고유의 불확실성'이 있다.</strong> 다음 피처는 이전 피처만으로는 유일하게 결정되지 않습니다.
+      <strong>관찰 2 — 피처 자기회귀엔 '고유의 불확실성'이 있다.</strong> 다음 피처는 이전 피처만으로는  결정되지 않습니다.
       다음 토큰이 "am"이냐 "always"냐(샘플링의 우연)에 따라 그 뒤의 피처 궤적이 완전히 달라지는데, 드래프트는
       확정된 토큰을 모르는 상태로 피처를 예측해야 합니다. EAGLE의 해법이 우아합니다 — <strong>"한 스텝 앞선(shifted) 토큰
       임베딩을 피처와 함께 입력해라."</strong> 즉, 다다음 피처를 예측할 때 이미 샘플링된 '다음 토큰'을 조건으로 주는 것입니다.
@@ -2305,7 +2312,7 @@ canvas{display:block;max-width:100%}
     </p>
   </div>
 
-  <h2><span class="secno">8.2</span>추론 모델 시대 — 긴 사고(GoT)와의 충돌</h2>
+  <h2><span class="secno">8.2</span>추론 모델 시대 — 긴 사고(CoT)와의 충돌</h2>
   <p>
     2025년 이후 주력 워크로드가 DeepSeek-R1·o 계열의 <strong>수천 토큰짜리 사고 과정</strong>이 되면서 환경이 바뀌었습니다.
     사고 텍스트는 (a) 예측 쉬운 템플릿 문구가 대부분이지만, (b) "wait", "however", "let me check" 같은
@@ -2433,7 +2440,7 @@ canvas{display:block;max-width:100%}
 
   <h2><span class="secno">9.1</span>한 줄 설정의 해부학 — speculative_config</h2>
   <p>
-    vLLM에서 투기적 디코딩의 모든 설정은 하나의 JSON(<code>--speculative-config</code>)으로 들어갑니다. 네 가지 대표 조합부터:
+    vLLM의 드래프터와 검증 설정은 JSON(<code>--speculative-config</code>)으로 전달합니다. 설치 버전과 모델의 지원 범위는 공식 문서를 확인하세요. <a class="cite" href="#ref-34">[34]</a>
   </p>
   <pre><code><span class="c"># ① 드래프트 모델 (별도 소형 모델 — 4장)</span>
 vllm serve &lt;타깃&gt; \
@@ -2491,11 +2498,11 @@ vllm serve tencent/Hy4-flash-FP8 \
       <tr><td><code>num_speculative_tokens</code></td><td>스텝당 드래프트 개수 γ (모델 메타데이터로 유추 가능한 경우 생략 가능)</td><td>3.5절 최적 γ</td></tr>
       <tr><td><code>draft_tensor_parallel_size</code></td><td>드래프트 쪽 텐서 병렬 크기</td><td>4.2절 c 최적화</td></tr>
       <tr><td><code>rejection_sample_method</code></td><td><code>standard</code>(기본·무손실) / <code>synthetic</code>(수용률 가정 벤치마크용) / <code>block</code> / <code>fly</code>(유손실)</td><td>3.2절, 6.1절</td></tr>
-      <tr><td><code>draft_sample_method</code></td><td><code>greedy</code>(기본, 타깃 argmax 일치 검증) / <code>probabilistic</code>(p/q 비율 수용)</td><td>3.3절</td></tr>
-      <tr><td><code>synthetic_acceptance_length</code></td><td>실제 드래프터 없이 가정 수용률로 스루풋 실험 (기준선 잡기용)</td><td>8.4절 교훈</td></tr>
+      <tr><td><code>draft_sample_method</code></td><td><code>greedy</code>(기본, 드래프트 후보를 argmax로 고름) / <code>probabilistic</code>(드래프트에서 샘플링하고 확률을 보존)</td><td>3.3절</td></tr>
+      <tr><td><code>synthetic_acceptance_length</code></td><td>검증 파이프라인 벤치마크에서 가정할 평균 수용 길이</td><td>8.4절</td></tr>
     </tbody>
   </table></div>
-  <p class="tbl-note">표 9-1. speculative_config 공통 키. 유일하게 lossless가 보장되는 것은 standard 거절 샘플러(하드웨어 수치 한계 내)라는 점을 문서도 명시합니다.</p>
+  <p class="tbl-note">표 9-1. speculative_config 공통 키. 기본 <code>standard</code>는 3장의 무손실 검증에 해당합니다.</p>
 
   <div class="co tip">
     <div class="co-title">🛠 제로 설정 서빙 — speculators 체크포인트</div>
@@ -2581,16 +2588,16 @@ vllm serve tencent/Hy4-flash-FP8 \
   "num_draft_tokens": 129, "num_spec_tokens": 3
 }</code></pre>
   <ul>
-    <li><strong>mean_acceptance_length(τ)</strong>가 마스터 지표입니다. 1.0=전부 거절(드래프트 낭비), 최대 γ+1. 위 예시는 1.23 — <em>ngram이 이 워크로드에 맞지 않는다는 즉각적 신호</em>입니다.</li>
-    <li><strong>draft_acceptance_rate</strong>는 토큰당 수용률 α의 실측값입니다(3장의 이론 α와 연결). 참고로 베니라 드래프트 모델 구성의 실무 사례는 τ≈1.97 수준이 흔하고, EAGLE-3는 τ 4~7.5 구간, 코드 워크로드는 ~7·일반 산문 ~2.5라는 커뮤니티 계측도 있습니다.</li>
+    <li><strong>mean_acceptance_length(τ)</strong>는 스텝당 수용한 후보 수에 타깃 토큰 1개를 더한 값입니다. 위 예시에서는 후보를 평균 0.23개 수용했습니다. 실제 가속 여부는 기본 디코딩과 지연을 비교해 판단합니다.</li>
+    <li><strong>draft_acceptance_rate</strong>는 수용한 후보를 제안한 모든 후보로 나눈 값입니다. 첫 거절 뒤 검증이 중단된 후보도 분모에 들어갈 수 있어, 각 자리의 조건부 수용률과는 다릅니다.</li>
     <li>스트리밍에서는 마지막 usage 청크에 실립니다(<code>stream_options.include_usage</code> 필요). Prometheus 카운터(<code>vllm:spec_decode_num_accepted_tokens_total</code> 등)로도 집계됩니다.</li>
   </ul>
   <div class="co math">
     <div class="co-title">📐 지표와 이론의 연결</div>
     <p>
-      τ의 이론값은 정확히 <span class="m">E[#토큰/사이클] = (1−α<sup>γ+1</sup>)/(1−α)</span>입니다(3.4절 표 3-1).
-      실측 τ가 이론보다 낮으면 (1) α 추정치가 잘못됐거나, (2) 연쇄 수용의 i.i.d. 근사가 깨진 것(3.8절 Q4), (3) γ가 너무 큰 것(거절 폐기 증가) 중 하나입니다.
-      지표를 켜고 γ를 2~3개 값으로 바꿔보며 τ와 실제 지연(p50/p90)을 함께 기록하는 것이 최선의 튜닝 절차입니다.
+      히스토그램에서 i번째 이후의 칸을 합쳐 전체 스텝으로 나누면 앞의 i개가 모두 수용된 비율을 구할 수 있습니다.
+      위 예에서 세 후보를 모두 수용한 스텝은 3/43입니다. 후보 길이 0인 기준선과 여러 γ에서 같은 부하로
+      TTFT·ITL과 goodput을 비교합니다. <a href="../5-serving/serving-book.html#ch6">5권 6장</a>에서 측정 방법을 이어갑니다.
     </p>
   </div>
 
@@ -2642,7 +2649,7 @@ vllm serve tencent/Hy4-flash-FP8 \
     <li>LLM 디코딩은 <strong>메모리 병목</strong>이다 — 토큰 하나를 위해 가중치를 통째로 읽는 구조가 근본 비효율이다(1장).</li>
     <li>그러므로 <strong>"한 번의 forward로 여러 토큰을 검증"</strong>하는 것이 투기적 디코딩의 경제학이다(2장).</li>
     <li>수정된 거절 샘플링 3줄의 수학 — <span class="m">min(q,p) + (p − min(q,p)) = p</span> — 이 드래프트가 엉성해도 <strong>무손실</strong>을 보장한다(3장).</li>
-    <li>모든 것이 <strong>수용률 α</strong>로 환원된다: 사이클당 토큰 <span class="m">(1−α<sup>γ+1</sup>)/(1−α)</span>, 성립 조건 <span class="m">α &gt; c</span>(3장).</li>
+    <li>수용률과 후보 길이, 드래프트·검증 비용을 함께 보면 가속이 나는 구간을 찾을 수 있습니다(3장).</li>
     <li>드래프트를 어디서 얻는가가 방법론의 축이다: <strong>별도 모델 / 자기 자신 / 검색·통계 / 헤드·MTP / 피처 공간(EAGLE)</strong>(4~7장).</li>
     <li>정적 → 동적(γ·트리 조절), 토큰 → 스텝(사고 과정), 배치 1 → 시스템(goodput 제어·희소 KV)이 최신 트렌드다(8장).</li>
     <li>논문의 "N×"는 시작점이다 — <strong>τ(수용 길이)를 직접 측정하고 자기 워크로드에서 튜닝</strong>하는 것이 실전이다(9장).</li>
@@ -2736,7 +2743,7 @@ vllm serve tencent/Hy4-flash-FP8 \
       투기적 디코딩의 아름다움은 <strong>"틀려도 되는 예측과 정확한 검증을 분리했다"</strong>는 설계에 있습니다.
       이 프레임은 디코딩을 넘어 어디에나 적용할 수 있습니다 — 빠른 대안을 먼저 시도하고, 싼 검증으로 걸러내고,
       실패한 자리만 정확히 고치는 것. 독자의 다음 시스템 설계에서도 <em>검증이 드래프트보다 싼 곳</em>을 찾아보시길 권합니다.
-      그리고 무엇보다 — <strong>측정하세요.</strong> α와 τ가 이 분야의 모든 진실을 말해줍니다.
+      그리고 무엇보다 — <strong>측정하세요.</strong> 수용 길이와 실제 지연을 같이 보면 적용 효과를 판단할 수 있습니다.
     </p>
   </div>
 
@@ -2765,7 +2772,7 @@ vllm serve tencent/Hy4-flash-FP8 \
     <dt>HBM</dt><dd>GPU의 고대역폭 메모리. H100 기준 약 3.35 TB/s — "가중치 140GB 읽기 ≈ 42ms" 계산의 근거.</dd>
     <dt>roofline</dt><dd>연산 강도(FLOP당 바이트)에 따라 계산/메모리 병목 중 어느 쪽 상한에 걸리는지 보여주는 성능 모델(1.4절).</dd>
     <dt>수용률 α(acceptance rate)</dt><dd>드래프트 토큰이 검증을 통과할 확률의 기대값. α = E[Σ min(p,q)] = 1 − E[D<sub>LK</sub>](3.4절).</dd>
-    <dt>D<sub>LK</sub>(p,q)</dt><dd>두 분포의 불일치 질량: 1 − Σ min(p,q). 총변동거리의 절반과 동일(3.3절).</dd>
+    <dt>D<sub>LK</sub>(p,q)</dt><dd>두 분포의 총변동거리. 1 − Σ min(p,q) = ½Σ |p−q| (3.3절).</dd>
     <dt>잔량 분포(residual distribution)</dt><dd>norm((p−q)⁺) — "타깃이 드래프트보다 더 원하는" 확률 질량. 거절 시 재샘플 대상(3.2절).</dd>
     <dt>γ(드래프트 길이) · 사이클</dt><dd>한 번의 드래프트-검증 반복에서 제안하는 토큰 수와, 그 전체 과정. 최대 γ+1토큰 확정.</dd>
     <dt>분기점(bifurcation point)</dt><dd>드래프트와 타깃 판정이 처음 어긋난 위치. 이후 드래프트는 폐기되고 타깃 토큰으로 교체(2.3절).</dd>
@@ -2808,55 +2815,55 @@ vllm serve tencent/Hy4-flash-FP8 \
     </p>
   </div>
   <div class="refs">
-    <div class="ref" id="ref-1"><span class="rid">[1]</span><span><span class="t">Fast Inference from Transformers via Speculative Decoding</span><br><span class="a">Yaniv Leviathan, Matan Kalman, Yossi Matias — Google · ICML 2023 (Oral) · 2022-11 최초 공개. 무손실 보존 수학·속도 공식·T5/LaMDA 실측의 원전.</span><br><span class="u">https://arxiv.org/abs/2211.17192</span></span></div>
-    <div class="ref" id="ref-2"><span class="rid">[2]</span><span><span class="t">Accelerating Large Language Model Decoding with Speculative Sampling</span><br><span class="a">Charlie Chen, Sebastian Borgeaud, Geoffrey Irving, Jean-Baptiste Lespiau, Laurent Sifre, John Jumper — DeepMind · 2023. 동시 독립 연구. 분산 서빙·병렬 스코어링의 '거의 공짜' 분석(주의: 기호가 [1]과 반대).</span><br><span class="u">https://arxiv.org/abs/2302.01318</span></span></div>
-    <div class="ref" id="ref-3"><span class="rid">[3]</span><span><span class="t">Unlocking Efficiency in Large Language Model Inference: A Comprehensive Survey of Speculative Decoding</span><br><span class="a">Chaofan Xia et al. — ACL 2024 Findings · Draft-then-Verify 정식화·분류법·Spec-Bench.</span><br><span class="u">https://arxiv.org/abs/2401.07851</span></span></div>
-    <div class="ref" id="ref-4"><span class="rid">[4]</span><span><span class="t">Blockwise Parallel Decoding for Deep Autoregressive Models</span><br><span class="a">Mitchell Stern, Noam Shazeer, Jakob Uszkoreit — Google · NeurIPS 2018. 투기적 디코딩의 직계 조상(근사 검증).</span><br><span class="u">https://arxiv.org/abs/1811.03115</span></span></div>
-    <div class="ref" id="ref-5"><span class="rid">[5]</span><span><span class="t">SpecInfer: Accelerating Generative LLM Serving with Tree-based Speculative Inference and Verification</span><br><span class="a">Xupeng Miao et al. — ASPLOS 2024 · 토큰 트리·트리 어텐션·MSS·부스트 튜너.</span><br><span class="u">https://arxiv.org/abs/2305.09781</span></span></div>
-    <div class="ref" id="ref-6"><span class="rid">[6]</span><span><span class="t">SpecExec: Massively Parallel Speculative Decoding for Interactive LLM Inference on Consumer Devices</span><br><span class="a">Roman Svirschevski et al. — NeurIPS 2024 · 1~2천 토큰 트리·소비자 샘플링·시드 동등 보장.</span><br><span class="u">https://arxiv.org/abs/2406.02532</span></span></div>
-    <div class="ref" id="ref-7"><span class="rid">[7]</span><span><span class="t">DistillSpec: Improving Speculative Decoding via Knowledge Distillation</span><br><span class="a">Yongchao Zhou et al. — ICLR 2024 · 거리 함수·데이터 레시피 체계화, +10~45%.</span><br><span class="u">https://arxiv.org/abs/2310.08461</span></span></div>
-    <div class="ref" id="ref-8"><span class="rid">[8]</span><span><span class="t">Speculative Decoding with Big Little Decoder (BiLD)</span><br><span class="a">Sehoon Kim et al. — NeurIPS 2023 · Fallback/Rollback 정책의 유손실 방법.</span><br><span class="u">https://arxiv.org/abs/2302.07863</span></span></div>
-    <div class="ref" id="ref-9"><span class="rid">[9]</span><span><span class="t">Prompt Lookup Decoding (PLD)</span><br><span class="a">Apoorv Saxena — GitHub, 2023-11 · arXiv 논문 없음(HF Transformers에 채택). 본문 수치는 서드파티 계측(PLD+ arXiv:2412.01447 포함).</span><br><span class="u">https://github.com/apoorvumang/prompt-lookup-decoding</span></span></div>
-    <div class="ref" id="ref-10"><span class="rid">[10]</span><span><span class="t">REST: Retrieval-Based Speculative Decoding</span><br><span class="a">Zhenyu He, Zexuan Zhong, Tianle Cai, Jason D. Lee, Di He — NAACL 2024 · 데이터스토어·접미사 배열·트라이 트리.</span><br><span class="u">https://arxiv.org/abs/2311.08252</span></span></div>
-    <div class="ref" id="ref-11"><span class="rid">[11]</span><span><span class="t">SuffixDecoding: Extreme Speculative Decoding for Emerging AI Applications</span><br><span class="a">Gabriele Oliaro, Zhihao Jia, Daniel Campos, Aurick Qiao — Snowflake AI Research + CMU · NeurIPS 2025 Spotlight · v1(2024): "A Model-Free Approach…".</span><br><span class="u">https://arxiv.org/abs/2411.04975</span></span></div>
-    <div class="ref" id="ref-12"><span class="rid">[12]</span><span><span class="t">Break the Sequential Dependency of LLM Inference Using Lookahead Decoding</span><br><span class="a">Yichao Fu, Peter Bailis, Ion Stoica, Hao Zhang — UC Berkeley · ICML 2024 · 야코비 디코딩 + n-gram 풀.</span><br><span class="u">https://arxiv.org/abs/2402.02057</span></span></div>
-    <div class="ref" id="ref-13"><span class="rid">[13]</span><span><span class="t">Draft &amp; Verify: Lossless Large Language Model Acceleration via Self-Speculative Decoding</span><br><span class="a">Jun Zhang et al. — ACL 2024 · 층 스킵 드래프트(베이지안 최적화 선택). (arXiv ID 주의: 2309.08168)</span><br><span class="u">https://arxiv.org/abs/2309.08168</span></span></div>
-    <div class="ref" id="ref-14"><span class="rid">[14]</span><span><span class="t">LayerSkip: Enabling Early-Exit Inference and Self-Speculative Decoding</span><br><span class="a">Mostafa Elhoushi et al. — Meta · ACL 2024 · 층 드롭아웃·조기 탈출 감독·공유 KV.</span><br><span class="u">https://arxiv.org/abs/2404.16710</span></span></div>
-    <div class="ref" id="ref-15"><span class="rid">[15]</span><span><span class="t">Kangaroo: Lossless Self-Speculative Decoding via Double Early Exiting</span><br><span class="a">Fangcheng Liu et al. — Huawei · 2024 · ℓ층+67M 어댑터·이중 조기 탈출.</span><br><span class="u">https://arxiv.org/abs/2404.18911</span></span></div>
-    <div class="ref" id="ref-16"><span class="rid">[16]</span><span><span class="t">Medusa: Simple LLM Inference Acceleration Framework with Multiple Decoding Heads</span><br><span class="a">Tianle Cai, Yuhong Li, Zhengyang Geng, Hongwu Peng, Jason D. Lee, Deming Chen, Tri Dao — ICML 2024 · 멀티 헤드·최적화 트리·typical acceptance.</span><br><span class="u">https://arxiv.org/abs/2401.10774</span></span></div>
-    <div class="ref" id="ref-17"><span class="rid">[17]</span><span><span class="t">DeepSeek-V3 Technical Report</span><br><span class="a">DeepSeek-AI · 2024-12 · MTP 모듈(깊이 1, 인과 연쇄) 설계와 추론 재활용(1.8×, 수용률 85~90%).</span><br><span class="u">https://arxiv.org/abs/2412.19437</span></span></div>
-    <div class="ref" id="ref-18"><span class="rid">[18]</span><span><span class="t">EAGLE: Speculative Sampling Requires Rethinking Feature Uncertainty</span><br><span class="a">Yuhui Li, Fangyun Wei, Chao Zhang, Hongyang Zhang — ICML 2024 · 피처 레벨 드래프트·한 스텝 앞선 토큰 조건화.</span><br><span class="u">https://arxiv.org/abs/2401.15077</span></span></div>
-    <div class="ref" id="ref-19"><span class="rid">[19]</span><span><span class="t">EAGLE-2: Faster Inference of Language Models with Dynamic Draft Trees</span><br><span class="a">Yuhui Li, Fangyun Wei, Chao Zhang, Hongyang Zhang — EMNLP 2024 · 확신-수용률 캘리브레이션·동적 확장/재정렬.</span><br><span class="u">https://arxiv.org/abs/2406.16858</span></span></div>
-    <div class="ref" id="ref-20"><span class="rid">[20]</span><span><span class="t">EAGLE-3: Scaling up Inference Acceleration of Large Language Models via Training-Time Test</span><br><span class="a">Yuhui Li, Fangyun Wei, Chao Zhang, Hongyang Zhang · 2025 · 피처 손실 폐지·다층 융합·TTT.</span><br><span class="u">https://arxiv.org/abs/2503.01840</span></span></div>
-    <div class="ref" id="ref-21"><span class="rid">[21]</span><span><span class="t">SpecDec++: Boosting Speculative Decoding via Adaptive Candidate Lengths</span><br><span class="a">Kaixuan Huang, Xudong Guo, Mengdi Wang — COLM 2025 · 수용률 예측 헤드·임계값 최적 정책(MDP). (arXiv ID 주의: 2405.19715)</span><br><span class="u">https://arxiv.org/abs/2405.19715</span></span></div>
-    <div class="ref" id="ref-22"><span class="rid">[22]</span><span><span class="t">Dynamic Speculation Lookahead Accelerates Speculative Decoding (DISCO)</span><br><span class="a">Jonathan Mamou et al. — Intel Labs + Hebrew U. · 2024 · 계속/중단 분류기(무손실 유지).</span><br><span class="u">https://arxiv.org/abs/2405.04304</span></span></div>
-    <div class="ref" id="ref-23"><span class="rid">[23]</span><span><span class="t">AdaEDL: Early Draft Stopping for Speculative Decoding of LLMs via an Entropy-based Lower Bound on Token Acceptance Probability</span><br><span class="a">Sahil Agrawal, Jongseok Jeon, Hae-beom Lee — Qualcomm AI Research · NeurIPS 2024 ENLSP · 학습 불필요 조기 중단.</span><br><span class="u">https://arxiv.org/abs/2410.18351</span></span></div>
-    <div class="ref" id="ref-24"><span class="rid">[24]</span><span><span class="t">HeteroSpec: Dynamically Leveraging Contextual Heterogeneity for Efficient Speculative Decoding</span><br><span class="a">2025 · 학습 불필요 엔트로피 기반 트리 확장.</span><br><span class="u">https://arxiv.org/abs/2505.13254</span></span></div>
-    <div class="ref" id="ref-25"><span class="rid">[25]</span><span><span class="t">Draft Model Knows When to Stop: Self-Verification Speculative Decoding</span><br><span class="a">EMNLP 2025 · 거절 지점의 드래프트 엔트로피 급증을 활용한 자기 검증 조기 중단.</span><br><span class="u">https://arxiv.org/abs/2411.18462</span></span></div>
-    <div class="ref" id="ref-26"><span class="rid">[26]</span><span><span class="t">SpecReason: Fast and Accurate Inference-Time Compute via Speculative Reasoning</span><br><span class="a">Rui Pan et al. — NeurIPS 2025 · 추론 스텝 레벨 투기(1.4~3.0×, 정확도 개선).</span><br><span class="u">https://arxiv.org/abs/2504.07891</span></span></div>
-    <div class="ref" id="ref-27"><span class="rid">[27]</span><span><span class="t">Lookahead Reasoning</span><br><span class="a">UC Berkeley hao-ai-lab — NeurIPS 2025 · 시맨틱 스텝 투기, 토큰 레벨 방법과 곱셈 결합.</span><br><span class="u">https://arxiv.org/abs/2506.19830</span></span></div>
-    <div class="ref" id="ref-28"><span class="rid">[28]</span><span><span class="t">MagicDec: Breaking the Latency-Throughput Tradeoff for Long Context Generation with Speculative Decoding</span><br><span class="a">Penghui Daniel Sadhukhan, Jian Chen, et al. — ICLR 2025 · 희소 KV 드래프트·배치 32~256에서 최대 2.51×.</span><br><span class="u">https://arxiv.org/abs/2408.11049</span></span></div>
-    <div class="ref" id="ref-29"><span class="rid">[29]</span><span><span class="t">TurboSpec (구 SmartSpec): Optimizing Speculative Decoding for Serving LLMs Using Goodput</span><br><span class="a">Xiaoxuan Liu et al. — UC Berkeley · vLLM 구현 · goodput 피드백 제어(버전에 따라 제명됨).</span><br><span class="u">https://arxiv.org/abs/2406.14066</span></span></div>
-    <div class="ref" id="ref-30"><span class="rid">[30]</span><span><span class="t">Speculative Decoding: Performance or Illusion?</span><br><span class="a">UC Berkeley (Liu, Yu, Park, Stoica, Cheung) — MLSys 2026 · 실제 서빙 조건에서의 성능 재평가.</span><br><span class="u">https://arxiv.org/abs/2601.11580</span></span></div>
-    <div class="ref" id="ref-31"><span class="rid">[31]</span><span><span class="t">Recurrent Drafter for Fast Speculative Decoding in LLMs (ReDrafter)</span><br><span class="a">Apple ML Research · 2024 · RNN 드래프터, TensorRT-LLM 통합(H100 ~2.7× 보고).</span><br><span class="u">https://arxiv.org/abs/2403.09919</span></span></div>
-    <div class="ref" id="ref-32"><span class="rid">[32]</span><span><span class="t">Customized Speculative Decoding (Base Speculator + 고객 트래픽 증류)</span><br><span class="a">Together AI · 2025 블로그 · R1 트래픽 증류로 1.23~1.45× 추가 가속.</span><br><span class="u">https://www.together.ai/blog/customized-speculative-decoding</span></span></div>
-    <div class="ref" id="ref-33"><span class="rid">[33]</span><span><span class="t">Speculative Acceptance Does Not Decay with Position: A Full-Length Diagnostic on Long Chain-of-Thought with Independent Drafts</span><br><span class="a">Zhiming Meng · 2026-10 · 긴 사고에서의 수용률 재진단(분기점 엔트로피가 진짜 병목).</span><br><span class="u">https://arxiv.org/abs/2610.30644</span></span></div>
-    <div class="ref" id="ref-34"><span class="rid">[34]</span><span><span class="t">vLLM — Speculative Decoding (공식 문서)</span><br><span class="a">vLLM 프로젝트 · 지원 방법·speculative_config·튜닝 가이드.</span><br><span class="u">https://docs.vllm.ai/en/stable/features/speculative_decoding/</span></span></div>
-    <div class="ref" id="ref-35"><span class="rid">[35]</span><span><span class="t">vLLM — Per-Request Acceptance Metrics (공식 문서)</span><br><span class="a">mean_acceptance_length·draft_acceptance_rate·acceptance_histogram 정의.</span><br><span class="u">https://docs.vllm.ai/en/stable/features/speculative_decoding/acceptance_metrics/</span></span></div>
-    <div class="ref" id="ref-36"><span class="rid">[36]</span><span><span class="t">vLLM Speculators — Algorithms &amp; Getting Started (공식 문서)</span><br><span class="a">EAGLE-3·DFlash·DFlash2·DSpark·XPress·MTP·P-EAGLE의 알고리즘 가이드.</span><br><span class="u">https://docs.vllm.ai/projects/speculators/en/latest/user_guide/algorithms/</span></span></div>
-    <div class="ref" id="ref-37"><span class="rid">[37]</span><span><span class="t">SGLang — Speculative Decoding (공식 문서)</span><br><span class="a">EAGLE-2/3·MTP·UNO·DFLASH·ngram 지원, 드래프트 CUDA 그래프.</span><br><span class="u">https://docs.sglang.ai/advanced_features/speculative_decoding.html</span></span></div>
-    <div class="ref" id="ref-38"><span class="rid">[38]</span><span><span class="t">TensorRT-LLM — Speculative Decoding (공식 문서)</span><br><span class="a">draft-target·ReDrafter·Medusa·EAGLE·MTP·lookup.</span><br><span class="u">https://nvidia.github.io/TensorRT-LLM/advanced/speculative-decoding.html</span></span></div>
-    <div class="ref" id="ref-39"><span class="rid">[39]</span><span><span class="t">llama.cpp server — Speculative Decoding 옵션 문서</span><br><span class="a"><code>-md</code>·<code>--spec-type</code>(draft-eagle3/draft-mtp/draft-dflash/draft-dspark/ngram-*) 등.</span><br><span class="u">https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md</span></span></div>
-    <div class="ref" id="ref-40"><span class="rid">[40]</span><span><span class="t">Assisted Generation: a new step towards fast LLM inference</span><br><span class="a">Joao Gante — Hugging Face 블로그, 2023-05 · <code>assistant_model</code>·적응형 후보 수.</span><br><span class="u">https://huggingface.co/blog/assisted-generation</span></span></div>
-    <div class="ref" id="ref-41"><span class="rid">[41]</span><span><span class="t">Speculative Decoding and Beyond: An In-Depth Survey</span><br><span class="a">2025 · 이론 프레임(중요도 샘플링 검증 포함)의 심층 서베이.</span><br><span class="u">https://arxiv.org/abs/2502.19732</span></span></div>
-    <div class="ref" id="ref-42"><span class="rid">[42]</span><span><span class="t">An Introduction to Speculative Decoding (NVIDIA 개발자 블로그)</span><br><span class="a">개념 입문·시각 자료.</span><br><span class="u">https://developer.nvidia.com/blog/an-introduction-to-speculative-decoding-for-reducing-latency-in-ai-inference</span></span></div>
-    <div class="ref" id="ref-43"><span class="rid">[43]</span><span><span class="t">SpeculativeDecodingPapers (논문 컬렉션)</span><br><span class="a">hemingkx · 분야 논문 큐레이션 저장소(edgeai1/speculative-decoding-knowledge-base도 참고).</span><br><span class="u">https://github.com/hemingkx/SpeculativeDecodingPapers</span></span></div>
-    <div class="ref" id="ref-44"><span class="rid">[44]</span><span><span class="t">EAGLE 공식 저장소 (SafeAILab/EAGLE)</span><br><span class="a">EAGLE-1/2/3 체크포인트·Spec-Bench·트리 구현.</span><br><span class="u">https://github.com/SafeAILab/EAGLE</span></span></div>
-    <div class="ref" id="ref-45"><span class="rid">[45]</span><span><span class="t">AngelSpec: Towards Real-World High Performance Inference with Speculative Decoding (DFly2)</span><br><span class="a">Tencent · 2026 · 체크포인트 네이티브 스파스 드래프터 — 타깃 히든·top-k 희소 인덱스·공유 KV 재활용. vLLM 문서: docs.vllm.ai/en/latest/features/speculative_decoding/dfly</span><br><span class="u">https://arxiv.org/abs/2611.34776</span></span></div>
-    <div class="ref" id="ref-46"><span class="rid">[46]</span><span><span class="t">DFlash — 병렬 블록 드래프팅 (원 논문)</span><br><span class="a">Inco · 2026-01 · 블록 전체를 단일 forward로 예측하는 병렬 드래프터. SGLang·vLLM·TensorRT-LLM·llama.cpp 구현.</span><br><span class="u">https://arxiv.org/abs/2602.06036</span></span></div>
-    <div class="ref" id="ref-47"><span class="rid">[47]</span><span><span class="t">DSpark: Confidence-Scheduled Speculative Decoding with Semi-Autoregressive Generation</span><br><span class="a">2026-07 · 병렬 백본+경량 순차 모듈, 요청별 검증 길이 스케줄링. DeepSeek-V4 실서비스 트래픽 기준 MTP-1 대비 동일 스루풋에서 사용자별 속도 +60~85%.</span><br><span class="u">https://arxiv.org/abs/2607.05147</span></span></div>
-    <div class="ref" id="ref-48"><span class="rid">[48]</span><span><span class="t">DFlash 2 — Inco AI 기술 블로그</span><br><span class="a">2026-08 · 투탭 동적 합성곤+저랭크 경로 선택기의 설계와 수치(수용 길이 DFlash 4.92 → DFlash2 5.97 등). 공개 드래프터: incoai/Qwen3.8-27B-DFlash2, incoai/Muse-Glimmer-30B-DFlash2.</span><br><span class="u">https://inco.ai/blog/dflash2/</span></span></div>
-    <div class="ref" id="ref-49"><span class="rid">[49]</span><span><span class="t">SpecForge — DFlash2 Concepts (SGLang 공식 문서)</span><br><span class="a">SGLang의 스페큘레이터 학습 프레임워크. EAGLE3·DFlash2·DMTP 지원, 온라인/오프라인 히든 스테이트 캡처, specforge export로 SGLang 서빙(SGLang PR #35371+).</span><br><span class="u">https://sgl-project.github.io/SpecForge/concepts/DFlash2.html</span></span></div>
+    <div class="ref" id="ref-1"><span class="rid">[1]</span><span><span class="t">Fast Inference from Transformers via Speculative Decoding</span><br><span class="a">Yaniv Leviathan, Matan Kalman, Yossi Matias — Google · ICML 2023 (Oral) · 2022-11 최초 공개. 무손실 보존 수학·속도 공식·T5/LaMDA 실측의 원전.</span><br><a class="u" href="https://arxiv.org/abs/2211.17192">https://arxiv.org/abs/2211.17192</a></span></div>
+    <div class="ref" id="ref-2"><span class="rid">[2]</span><span><span class="t">Accelerating Large Language Model Decoding with Speculative Sampling</span><br><span class="a">Charlie Chen, Sebastian Borgeaud, Geoffrey Irving, Jean-Baptiste Lespiau, Laurent Sifre, John Jumper — DeepMind · 2023. 동시 독립 연구. 분산 서빙·병렬 스코어링의 '거의 공짜' 분석(주의: 기호가 [1]과 반대).</span><br><a class="u" href="https://arxiv.org/abs/2302.01318">https://arxiv.org/abs/2302.01318</a></span></div>
+    <div class="ref" id="ref-3"><span class="rid">[3]</span><span><span class="t">Unlocking Efficiency in Large Language Model Inference: A Comprehensive Survey of Speculative Decoding</span><br><span class="a">Chaofan Xia et al. — ACL 2024 Findings · Draft-then-Verify 정식화·분류법·Spec-Bench.</span><br><a class="u" href="https://arxiv.org/abs/2401.07851">https://arxiv.org/abs/2401.07851</a></span></div>
+    <div class="ref" id="ref-4"><span class="rid">[4]</span><span><span class="t">Blockwise Parallel Decoding for Deep Autoregressive Models</span><br><span class="a">Mitchell Stern, Noam Shazeer, Jakob Uszkoreit — Google · NeurIPS 2018. 투기적 디코딩의 직계 조상(근사 검증).</span><br><a class="u" href="https://arxiv.org/abs/1811.03115">https://arxiv.org/abs/1811.03115</a></span></div>
+    <div class="ref" id="ref-5"><span class="rid">[5]</span><span><span class="t">SpecInfer: Accelerating Generative LLM Serving with Tree-based Speculative Inference and Verification</span><br><span class="a">Xupeng Miao et al. — ASPLOS 2024 · 토큰 트리·트리 어텐션·MSS·부스트 튜너.</span><br><a class="u" href="https://arxiv.org/abs/2305.09781">https://arxiv.org/abs/2305.09781</a></span></div>
+    <div class="ref" id="ref-6"><span class="rid">[6]</span><span><span class="t">SpecExec: Massively Parallel Speculative Decoding for Interactive LLM Inference on Consumer Devices</span><br><span class="a">Roman Svirschevski et al. — NeurIPS 2024 · 1~2천 토큰 트리·소비자 샘플링·시드 동등 보장.</span><br><a class="u" href="https://arxiv.org/abs/2406.02532">https://arxiv.org/abs/2406.02532</a></span></div>
+    <div class="ref" id="ref-7"><span class="rid">[7]</span><span><span class="t">DistillSpec: Improving Speculative Decoding via Knowledge Distillation</span><br><span class="a">Yongchao Zhou et al. — ICLR 2024 · 거리 함수·데이터 레시피 체계화, +10~45%.</span><br><a class="u" href="https://arxiv.org/abs/2310.08461">https://arxiv.org/abs/2310.08461</a></span></div>
+    <div class="ref" id="ref-8"><span class="rid">[8]</span><span><span class="t">Speculative Decoding with Big Little Decoder (BiLD)</span><br><span class="a">Sehoon Kim et al. — NeurIPS 2023 · Fallback/Rollback 정책의 유손실 방법.</span><br><a class="u" href="https://arxiv.org/abs/2302.07863">https://arxiv.org/abs/2302.07863</a></span></div>
+    <div class="ref" id="ref-9"><span class="rid">[9]</span><span><span class="t">Prompt Lookup Decoding (PLD)</span><br><span class="a">Apoorv Saxena — GitHub, 2023-11 · arXiv 논문 없음(HF Transformers에 채택). 본문 수치는 서드파티 계측(PLD+ arXiv:2412.01447 포함).</span><br><a class="u" href="https://github.com/apoorvumang/prompt-lookup-decoding">https://github.com/apoorvumang/prompt-lookup-decoding</a></span></div>
+    <div class="ref" id="ref-10"><span class="rid">[10]</span><span><span class="t">REST: Retrieval-Based Speculative Decoding</span><br><span class="a">Zhenyu He, Zexuan Zhong, Tianle Cai, Jason D. Lee, Di He — NAACL 2024 · 데이터스토어·접미사 배열·트라이 트리.</span><br><a class="u" href="https://arxiv.org/abs/2311.08252">https://arxiv.org/abs/2311.08252</a></span></div>
+    <div class="ref" id="ref-11"><span class="rid">[11]</span><span><span class="t">SuffixDecoding: Extreme Speculative Decoding for Emerging AI Applications</span><br><span class="a">Gabriele Oliaro, Zhihao Jia, Daniel Campos, Aurick Qiao — Snowflake AI Research + CMU · NeurIPS 2025 Spotlight · v1(2024): "A Model-Free Approach…".</span><br><a class="u" href="https://arxiv.org/abs/2411.04975">https://arxiv.org/abs/2411.04975</a></span></div>
+    <div class="ref" id="ref-12"><span class="rid">[12]</span><span><span class="t">Break the Sequential Dependency of LLM Inference Using Lookahead Decoding</span><br><span class="a">Yichao Fu, Peter Bailis, Ion Stoica, Hao Zhang — UC Berkeley · ICML 2024 · 야코비 디코딩 + n-gram 풀.</span><br><a class="u" href="https://arxiv.org/abs/2402.02057">https://arxiv.org/abs/2402.02057</a></span></div>
+    <div class="ref" id="ref-13"><span class="rid">[13]</span><span><span class="t">Draft &amp; Verify: Lossless Large Language Model Acceleration via Self-Speculative Decoding</span><br><span class="a">Jun Zhang et al. — ACL 2024 · 층 스킵 드래프트(베이지안 최적화 선택). (arXiv ID 주의: 2309.08168)</span><br><a class="u" href="https://arxiv.org/abs/2309.08168">https://arxiv.org/abs/2309.08168</a></span></div>
+    <div class="ref" id="ref-14"><span class="rid">[14]</span><span><span class="t">LayerSkip: Enabling Early-Exit Inference and Self-Speculative Decoding</span><br><span class="a">Mostafa Elhoushi et al. — Meta · ACL 2024 · 층 드롭아웃·조기 탈출 감독·공유 KV.</span><br><a class="u" href="https://arxiv.org/abs/2404.16710">https://arxiv.org/abs/2404.16710</a></span></div>
+    <div class="ref" id="ref-15"><span class="rid">[15]</span><span><span class="t">Kangaroo: Lossless Self-Speculative Decoding via Double Early Exiting</span><br><span class="a">Fangcheng Liu et al. — Huawei · 2024 · ℓ층+67M 어댑터·이중 조기 탈출.</span><br><a class="u" href="https://arxiv.org/abs/2404.18911">https://arxiv.org/abs/2404.18911</a></span></div>
+    <div class="ref" id="ref-16"><span class="rid">[16]</span><span><span class="t">Medusa: Simple LLM Inference Acceleration Framework with Multiple Decoding Heads</span><br><span class="a">Tianle Cai, Yuhong Li, Zhengyang Geng, Hongwu Peng, Jason D. Lee, Deming Chen, Tri Dao — ICML 2024 · 멀티 헤드·최적화 트리·typical acceptance.</span><br><a class="u" href="https://arxiv.org/abs/2401.10774">https://arxiv.org/abs/2401.10774</a></span></div>
+    <div class="ref" id="ref-17"><span class="rid">[17]</span><span><span class="t">DeepSeek-V3 Technical Report</span><br><span class="a">DeepSeek-AI · 2024-12 · MTP 모듈(깊이 1, 인과 연쇄) 설계와 추론 재활용(1.8×, 수용률 85~90%).</span><br><a class="u" href="https://arxiv.org/abs/2412.19437">https://arxiv.org/abs/2412.19437</a></span></div>
+    <div class="ref" id="ref-18"><span class="rid">[18]</span><span><span class="t">EAGLE: Speculative Sampling Requires Rethinking Feature Uncertainty</span><br><span class="a">Yuhui Li, Fangyun Wei, Chao Zhang, Hongyang Zhang — ICML 2024 · 피처 레벨 드래프트·한 스텝 앞선 토큰 조건화.</span><br><a class="u" href="https://arxiv.org/abs/2401.15077">https://arxiv.org/abs/2401.15077</a></span></div>
+    <div class="ref" id="ref-19"><span class="rid">[19]</span><span><span class="t">EAGLE-2: Faster Inference of Language Models with Dynamic Draft Trees</span><br><span class="a">Yuhui Li, Fangyun Wei, Chao Zhang, Hongyang Zhang — EMNLP 2024 · 확신-수용률 캘리브레이션·동적 확장/재정렬.</span><br><a class="u" href="https://arxiv.org/abs/2406.16858">https://arxiv.org/abs/2406.16858</a></span></div>
+    <div class="ref" id="ref-20"><span class="rid">[20]</span><span><span class="t">EAGLE-3: Scaling up Inference Acceleration of Large Language Models via Training-Time Test</span><br><span class="a">Yuhui Li, Fangyun Wei, Chao Zhang, Hongyang Zhang · 2025 · 피처 손실 폐지·다층 융합·TTT.</span><br><a class="u" href="https://arxiv.org/abs/2503.01840">https://arxiv.org/abs/2503.01840</a></span></div>
+    <div class="ref" id="ref-21"><span class="rid">[21]</span><span><span class="t">SpecDec++: Boosting Speculative Decoding via Adaptive Candidate Lengths</span><br><span class="a">Kaixuan Huang, Xudong Guo, Mengdi Wang — COLM 2025 · 수용률 예측 헤드·임계값 최적 정책(MDP). (arXiv ID 주의: 2405.19715)</span><br><a class="u" href="https://arxiv.org/abs/2405.19715">https://arxiv.org/abs/2405.19715</a></span></div>
+    <div class="ref" id="ref-22"><span class="rid">[22]</span><span><span class="t">Dynamic Speculation Lookahead Accelerates Speculative Decoding (DISCO)</span><br><span class="a">Jonathan Mamou et al. — Intel Labs + Hebrew U. · 2024 · 계속/중단 분류기(무손실 유지).</span><br><a class="u" href="https://arxiv.org/abs/2405.04304">https://arxiv.org/abs/2405.04304</a></span></div>
+    <div class="ref" id="ref-23"><span class="rid">[23]</span><span><span class="t">AdaEDL: Early Draft Stopping for Speculative Decoding of LLMs via an Entropy-based Lower Bound on Token Acceptance Probability</span><br><span class="a">Sahil Agrawal, Jongseok Jeon, Hae-beom Lee — Qualcomm AI Research · NeurIPS 2024 ENLSP · 학습 불필요 조기 중단.</span><br><a class="u" href="https://arxiv.org/abs/2410.18351">https://arxiv.org/abs/2410.18351</a></span></div>
+    <div class="ref" id="ref-24"><span class="rid">[24]</span><span><span class="t">HeteroSpec: Dynamically Leveraging Contextual Heterogeneity for Efficient Speculative Decoding</span><br><span class="a">2025 · 학습 불필요 엔트로피 기반 트리 확장.</span><br><a class="u" href="https://arxiv.org/abs/2505.13254">https://arxiv.org/abs/2505.13254</a></span></div>
+    <div class="ref" id="ref-25"><span class="rid">[25]</span><span><span class="t">Draft Model Knows When to Stop: Self-Verification Speculative Decoding</span><br><span class="a">EMNLP 2025 · 거절 지점의 드래프트 엔트로피 급증을 활용한 자기 검증 조기 중단.</span><br><a class="u" href="https://arxiv.org/abs/2411.18462">https://arxiv.org/abs/2411.18462</a></span></div>
+    <div class="ref" id="ref-26"><span class="rid">[26]</span><span><span class="t">SpecReason: Fast and Accurate Inference-Time Compute via Speculative Reasoning</span><br><span class="a">Rui Pan et al. — NeurIPS 2025 · 추론 스텝 레벨 투기(1.4~3.0×, 정확도 개선).</span><br><a class="u" href="https://arxiv.org/abs/2504.07891">https://arxiv.org/abs/2504.07891</a></span></div>
+    <div class="ref" id="ref-27"><span class="rid">[27]</span><span><span class="t">Lookahead Reasoning</span><br><span class="a">UC Berkeley hao-ai-lab — NeurIPS 2025 · 시맨틱 스텝 투기, 토큰 레벨 방법과 곱셈 결합.</span><br><a class="u" href="https://arxiv.org/abs/2506.19830">https://arxiv.org/abs/2506.19830</a></span></div>
+    <div class="ref" id="ref-28"><span class="rid">[28]</span><span><span class="t">MagicDec: Breaking the Latency-Throughput Tradeoff for Long Context Generation with Speculative Decoding</span><br><span class="a">Penghui Daniel Sadhukhan, Jian Chen, et al. — ICLR 2025 · 희소 KV 드래프트·배치 32~256에서 최대 2.51×.</span><br><a class="u" href="https://arxiv.org/abs/2408.11049">https://arxiv.org/abs/2408.11049</a></span></div>
+    <div class="ref" id="ref-29"><span class="rid">[29]</span><span><span class="t">TurboSpec (구 SmartSpec): Optimizing Speculative Decoding for Serving LLMs Using Goodput</span><br><span class="a">Xiaoxuan Liu et al. — UC Berkeley · vLLM 구현 · goodput 피드백 제어(버전에 따라 제명됨).</span><br><a class="u" href="https://arxiv.org/abs/2406.14066">https://arxiv.org/abs/2406.14066</a></span></div>
+    <div class="ref" id="ref-30"><span class="rid">[30]</span><span><span class="t">Speculative Decoding: Performance or Illusion?</span><br><span class="a">UC Berkeley (Liu, Yu, Park, Stoica, Cheung) — MLSys 2026 · 실제 서빙 조건에서의 성능 재평가.</span><br><a class="u" href="https://arxiv.org/abs/2601.11580">https://arxiv.org/abs/2601.11580</a></span></div>
+    <div class="ref" id="ref-31"><span class="rid">[31]</span><span><span class="t">Recurrent Drafter for Fast Speculative Decoding in LLMs (ReDrafter)</span><br><span class="a">Apple ML Research · 2024 · RNN 드래프터, TensorRT-LLM 통합(H100 ~2.7× 보고).</span><br><a class="u" href="https://arxiv.org/abs/2403.09919">https://arxiv.org/abs/2403.09919</a></span></div>
+    <div class="ref" id="ref-32"><span class="rid">[32]</span><span><span class="t">Customized Speculative Decoding (Base Speculator + 고객 트래픽 증류)</span><br><span class="a">Together AI · 2025 블로그 · R1 트래픽 증류로 1.23~1.45× 추가 가속.</span><br><a class="u" href="https://www.together.ai/blog/customized-speculative-decoding">https://www.together.ai/blog/customized-speculative-decoding</a></span></div>
+    <div class="ref" id="ref-33"><span class="rid">[33]</span><span><span class="t">Speculative Acceptance Does Not Decay with Position: A Full-Length Diagnostic on Long Chain-of-Thought with Independent Drafts</span><br><span class="a">Zhiming Meng · 2026-10 · 긴 사고에서의 수용률 재진단(분기점 엔트로피가 진짜 병목).</span><br><a class="u" href="https://arxiv.org/abs/2610.30644">https://arxiv.org/abs/2610.30644</a></span></div>
+    <div class="ref" id="ref-34"><span class="rid">[34]</span><span><span class="t">vLLM — Speculative Decoding (공식 문서)</span><br><span class="a">vLLM 프로젝트 · 지원 방법·speculative_config·튜닝 가이드.</span><br><a class="u" href="https://docs.vllm.ai/en/stable/features/speculative_decoding/">https://docs.vllm.ai/en/stable/features/speculative_decoding/</a></span></div>
+    <div class="ref" id="ref-35"><span class="rid">[35]</span><span><span class="t">vLLM — Per-Request Acceptance Metrics (공식 문서)</span><br><span class="a">mean_acceptance_length·draft_acceptance_rate·acceptance_histogram 정의.</span><br><a class="u" href="https://docs.vllm.ai/en/stable/features/speculative_decoding/acceptance_metrics/">https://docs.vllm.ai/en/stable/features/speculative_decoding/acceptance_metrics/</a></span></div>
+    <div class="ref" id="ref-36"><span class="rid">[36]</span><span><span class="t">vLLM Speculators — Algorithms &amp; Getting Started (공식 문서)</span><br><span class="a">EAGLE-3·DFlash·DFlash2·DSpark·XPress·MTP·P-EAGLE의 알고리즘 가이드.</span><br><a class="u" href="https://docs.vllm.ai/projects/speculators/en/latest/user_guide/algorithms/">https://docs.vllm.ai/projects/speculators/en/latest/user_guide/algorithms/</a></span></div>
+    <div class="ref" id="ref-37"><span class="rid">[37]</span><span><span class="t">SGLang — Speculative Decoding (공식 문서)</span><br><span class="a">EAGLE-2/3·MTP·UNO·DFLASH·ngram 지원, 드래프트 CUDA 그래프.</span><br><a class="u" href="https://docs.sglang.io/docs/advanced_features/speculative_decoding">https://docs.sglang.io/docs/advanced_features/speculative_decoding</a></span></div>
+    <div class="ref" id="ref-38"><span class="rid">[38]</span><span><span class="t">TensorRT-LLM — Speculative Decoding (공식 문서)</span><br><span class="a">draft-target·ReDrafter·Medusa·EAGLE·MTP·lookup.</span><br><a class="u" href="https://nvidia.github.io/TensorRT-LLM/advanced/speculative-decoding.html">https://nvidia.github.io/TensorRT-LLM/advanced/speculative-decoding.html</a></span></div>
+    <div class="ref" id="ref-39"><span class="rid">[39]</span><span><span class="t">llama.cpp server — Speculative Decoding 옵션 문서</span><br><span class="a"><code>-md</code>·<code>--spec-type</code>(draft-eagle3/draft-mtp/draft-dflash/draft-dspark/ngram-*) 등.</span><br><a class="u" href="https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md">https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md</a></span></div>
+    <div class="ref" id="ref-40"><span class="rid">[40]</span><span><span class="t">Assisted Generation: a new step towards fast LLM inference</span><br><span class="a">Joao Gante — Hugging Face 블로그, 2023-05 · <code>assistant_model</code>·적응형 후보 수.</span><br><a class="u" href="https://huggingface.co/blog/assisted-generation">https://huggingface.co/blog/assisted-generation</a></span></div>
+    <div class="ref" id="ref-41"><span class="rid">[41]</span><span><span class="t">Speculative Decoding and Beyond: An In-Depth Survey</span><br><span class="a">2025 · 이론 프레임(중요도 샘플링 검증 포함)의 심층 서베이.</span><br><a class="u" href="https://arxiv.org/abs/2502.19732">https://arxiv.org/abs/2502.19732</a></span></div>
+    <div class="ref" id="ref-42"><span class="rid">[42]</span><span><span class="t">An Introduction to Speculative Decoding (NVIDIA 개발자 블로그)</span><br><span class="a">개념 입문·시각 자료.</span><br><a class="u" href="https://developer.nvidia.com/blog/an-introduction-to-speculative-decoding-for-reducing-latency-in-ai-inference">https://developer.nvidia.com/blog/an-introduction-to-speculative-decoding-for-reducing-latency-in-ai-inference</a></span></div>
+    <div class="ref" id="ref-43"><span class="rid">[43]</span><span><span class="t">SpeculativeDecodingPapers (논문 컬렉션)</span><br><span class="a">hemingkx · 분야 논문 큐레이션 저장소(edgeai1/speculative-decoding-knowledge-base도 참고).</span><br><a class="u" href="https://github.com/hemingkx/SpeculativeDecodingPapers">https://github.com/hemingkx/SpeculativeDecodingPapers</a></span></div>
+    <div class="ref" id="ref-44"><span class="rid">[44]</span><span><span class="t">EAGLE 공식 저장소 (SafeAILab/EAGLE)</span><br><span class="a">EAGLE-1/2/3 체크포인트·Spec-Bench·트리 구현.</span><br><a class="u" href="https://github.com/SafeAILab/EAGLE">https://github.com/SafeAILab/EAGLE</a></span></div>
+    <div class="ref" id="ref-45"><span class="rid">[45]</span><span><span class="t">DFly2: Turbocharging Long-Context Speculative Decoding by Sharing the Target’s Sparsity</span><br><span class="a">Tencent · 2026 · 체크포인트 네이티브 스파스 드래프터 — 타깃 히든·top-k 희소 인덱스·공유 KV 재활용. 선행 DFly는 AngelSpec 기술 보고서에 소개됐습니다.</span><br><a class="u" href="https://arxiv.org/abs/2611.34776">DFly2 논문</a> · <a class="u" href="https://arxiv.org/abs/2607.25852">AngelSpec 보고서</a> · <a class="u" href="https://docs.vllm.ai/en/latest/features/speculative_decoding/dfly/">vLLM 가이드</a></span></div>
+    <div class="ref" id="ref-46"><span class="rid">[46]</span><span><span class="t">DFlash — 병렬 블록 드래프팅 (원 논문)</span><br><span class="a">Inco · 2026-01 · 블록 전체를 단일 forward로 예측하는 병렬 드래프터. SGLang·vLLM·TensorRT-LLM·llama.cpp 구현.</span><br><a class="u" href="https://arxiv.org/abs/2602.06036">https://arxiv.org/abs/2602.06036</a></span></div>
+    <div class="ref" id="ref-47"><span class="rid">[47]</span><span><span class="t">DSpark: Confidence-Scheduled Speculative Decoding with Semi-Autoregressive Generation</span><br><span class="a">2026-07 · 병렬 백본+경량 순차 모듈, 요청별 검증 길이 스케줄링. DeepSeek-V4 실서비스 트래픽 기준 MTP-1 대비 동일 스루풋에서 사용자별 속도 +60~85%.</span><br><a class="u" href="https://arxiv.org/abs/2607.05147">https://arxiv.org/abs/2607.05147</a></span></div>
+    <div class="ref" id="ref-48"><span class="rid">[48]</span><span><span class="t">DFlash 2 — Inco AI 기술 블로그</span><br><span class="a">2026-08 · 투탭 동적 합성곱+저랭크 경로 선택기의 설계와 수치(수용 길이 DFlash 4.92 → DFlash2 5.97 등). 공개 드래프터: incoai/Qwen3.8-27B-DFlash2, incoai/Muse-Glimmer-30B-DFlash2.</span><br><a class="u" href="https://inco.ai/blog/dflash2/">https://inco.ai/blog/dflash2/</a></span></div>
+    <div class="ref" id="ref-49"><span class="rid">[49]</span><span><span class="t">SpecForge — DFlash2 Concepts (SGLang 공식 문서)</span><br><span class="a">SGLang의 스페큘레이터 학습 프레임워크. EAGLE3·DFlash2·DMTP 지원, 온라인/오프라인 히든 스테이트 캡처, specforge export로 SGLang 서빙(SGLang PR #35371+).</span><br><a class="u" href="https://sgl-project.github.io/SpecForge/concepts/DFlash2.html">https://sgl-project.github.io/SpecForge/concepts/DFlash2.html</a></span></div>
   </div>
 
   <div class="co tip">
@@ -2942,7 +2949,7 @@ var wA = {
   cv:    document.getElementById('wA-canvas'),
   COLORS:{2:'#d97706',4:'#059669',6:'#4f46e5',8:'#c026d3'}
 };
-function expect(a,g){ return (1 - Math.pow(a, g+1)) / (1 - a); }
+function expect(a,g){ return a === 1 ? g+1 : (1 - Math.pow(a, g+1)) / (1 - a); }
 function speedup(a,g,c){ return expect(a,g) / (g*c + 1); }
 function wA_update(){
   var a = +wA.alpha.value, g = +wA.gamma.value, c = +wA.c.value;
@@ -2950,14 +2957,15 @@ function wA_update(){
   wA.oGamma.textContent = g;
   wA.oC.textContent = c.toFixed(2);
   wA.tokens.textContent = expect(a,g).toFixed(2);
-  wA.speed.textContent = speedup(a,g,c).toFixed(2) + '×';
-  var bg=1, bs=speedup(a,1,c);
+  var current = speedup(a,g,c);
+  wA.speed.textContent = current.toFixed(2) + '×';
+  var bg=0, bs=1;
   for (var k=1;k<=12;k++){ var s=speedup(a,k,c); if (s>bs){bs=s;bg=k;} }
   wA.best.textContent = 'γ*='+bg;
   wA.bestS.textContent = bs.toFixed(2) + '×';
-  wA.hint.textContent = (a > c)
-    ? '💡 α('+a.toFixed(2)+') > c('+c.toFixed(2)+') → 이득 확정(정리 3.9). α를 0.5~0.6 근방으로 내리면 곡선의 "단차"가 보입니다.'
-    : '⚠️ α('+a.toFixed(2)+') ≤ c('+c.toFixed(2)+') → 어떤 γ로도 이득이 없습니다(드래프트가 너무 느리거나 수용률이 너무 낮음).';
+  wA.hint.textContent = '현재 γ='+g+'에서 '+current.toFixed(2)+'×. ' + (bg === 0
+    ? '이 모형에서는 기본 디코딩(γ=0)이 가장 빠릅니다.'
+    : 'γ=0~12의 비교에서 γ='+bg+'가 가장 빠릅니다.');
   wA_draw();
 }
 function wA_draw(){
