@@ -2,6 +2,7 @@
 """Run an offline coding-agent exercise with a scripted model and a disposable checkout."""
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from hashlib import sha256
 import json
@@ -9,6 +10,7 @@ from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from threading import Event
 
 
 SOURCE = "order_total.py"
@@ -250,11 +252,57 @@ def run(scenario, max_calls):
         }
 
 
+def verify_parallel_order():
+    """Replay a controlled edit/test race with the test observing the earlier file."""
+    with TemporaryDirectory(prefix="coding-agent-order-") as location:
+        root = Path(location) / "checkout"
+        make_workspace(root)
+        workspace = Workspace(root, "normal")
+        workspace.source.write_text(STARTER.replace(WRONG, CORRECT), encoding="utf-8")
+        test_finished = Event()
+        execution_order = []
+
+        def edit():
+            if not test_finished.wait(timeout=10):
+                raise TimeoutError("the controlled test did not finish before the edit")
+            workspace.source.write_text(STARTER, encoding="utf-8")
+            execution_order.append("edit")
+            return revision(workspace.content())
+
+        def test():
+            try:
+                tested_revision = revision(workspace.content())
+                status = workspace.public_tests().status
+                execution_order.append("test")
+                return status, tested_revision
+            finally:
+                test_finished.set()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            calls = {"edit": pool.submit(edit), "test": pool.submit(test)}
+            results = {name: future.result() for name, future in calls.items()}
+
+        test_status, tested_revision = results["test"]
+        final_revision = results["edit"]
+
+        return {
+            "call_order": list(calls),
+            "fixture_execution_order": execution_order,
+            "result_delivery_order": list(results),
+            "test_status": test_status,
+            "tested_revision": tested_revision,
+            "final_revision": final_revision,
+            "verified": test_status == "pass" and tested_revision == final_revision,
+            "test_on_final_revision": workspace.public_tests().status,
+        }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--scenario", choices=CASES, default="normal")
     group.add_argument("--all", action="store_true", help="execute all lab scenarios")
+    group.add_argument("--verify-order", action="store_true", help="replay the edit/test ordering experiment")
     group.add_argument("--export", type=Path, metavar="NEW_DIRECTORY",
                        help="materialize only the starter exercise in a new directory")
     parser.add_argument("--max-calls", type=int, help="override the scenario's tool-call budget")
@@ -267,6 +315,9 @@ def main():
         except OSError as error:
             parser.exit(2, f"Could not create the workspace: {error}\n")
         print(f"Starter created at {args.export}")
+        return
+    if args.verify_order:
+        print(json.dumps(verify_parallel_order(), ensure_ascii=False))
         return
     scenarios = CASES if args.all else (args.scenario,)
     for scenario in scenarios:

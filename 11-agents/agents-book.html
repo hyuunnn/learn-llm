@@ -221,7 +221,9 @@ figure.fig{break-inside:avoid}
 .policy-steps [data-state="done"],.retry-steps [data-state="done"]{background:var(--ok-soft)}
 .policy-steps [data-state="waiting"],.retry-steps [data-state="waiting"]{background:#fbf0da}
 .harness-stages{grid-template-columns:repeat(2,minmax(0,1fr))}
-#ch11 h3[id]{scroll-margin-top:20px}
+.harness-jump{display:flex;flex-wrap:wrap;gap:7px 13px;margin:16px 0 26px;font:600 13px/1.65 var(--sans)}
+#ch11 h4,#ch12 h4{margin:20px 0 9px;font:700 16px/1.5 var(--sans);color:var(--target-deep)}
+#ch11 h3[id],#ch11 h4[id],#ch12 h3[id]{scroll-margin-top:20px}
 .diagram-note{margin:12px 0 0;padding:8px 10px;border-radius:8px;background:var(--target-soft);font:600 12px/1.55 var(--sans);color:var(--target-deep)}
 @media(max-width:620px){
   .policy-steps,.retry-steps{grid-template-columns:1fr}
@@ -270,7 +272,7 @@ figure.fig{break-inside:avoid}
   <h1 class="cover-title">LLM은 어떻게 도구를 쓰고<br>일을 끝내나</h1>
   <p class="cover-sub">코딩 에이전트 · 도구 호출에서 결과 검증까지</p>
   <p class="cover-desc">“주문 합계가 틀려요. 고쳐 주세요.” 에이전트는 코드를 읽고, 실패를 재현하고, 수정한 다음 다시 확인합니다. OpenCode·Codex·Claude Code·DeepSeek Harness·Pi의 실행 구조를 대조하고 권한, 실패 복구와 결과 검증을 살핍니다.</p>
-  <p class="cover-meta">버전 1.1 · 2026년 11월 · 그림 5종 · 인터랙티브 4종 · 참고자료 71건<br>
+  <p class="cover-meta">버전 1.2 · 2026년 11월 · 그림 5종 · 인터랙티브 4종 · 참고자료 86건<br>
     <a href="../index.html">시리즈 전체</a> · <a href="../10-rag/rag-book.html">10권 · 검색 증강 생성</a>
   </p>
   <div class="cover-start"><a href="#ch0">읽기 시작 →</a><a class="secondary" href="#ch9">코딩 실습 바로 보기 →</a><a class="secondary" href="#ch11">하네스 비교 →</a></div>
@@ -565,6 +567,11 @@ python3 -m unittest discover</code></pre>
     <p class="ch-lead">9장의 “주문 합계에서 수량이 빠진 문제를 고치고 테스트해 줘”를 공통 요청으로 둡니다. 무엇을 모델에 보내고, 누가 도구 호출을 받아 실행하며, 어떤 기록으로 다시 시작하는지를 각 구현에서 따라갑니다.</p>
   </div>
   <p>조사 기준은 2026년 11월입니다. OpenCode·Codex·DeepSeek Harness·Pi는 아래에 고정한 공개 소스를, Claude Code는 공식 사용 문서와 Agent SDK의 관찰 가능한 계약을 사용했습니다. 아래 실행 흐름은 이 자료를 주문 예제에 대입한 설명입니다. 실제 도구의 호출 순서는 모델과 환경에 따라 달라집니다. 12장에는 공개 벤치마크의 집계 결과를 실었습니다.</p>
+  <nav class="harness-jump" aria-label="구현별 코드 추적 위치">
+    <a href="#claude-loop-trace">Claude SDK 계약</a><a href="#opencode-loop-trace">OpenCode fiber와 저장</a>
+    <a href="#codex-loop-trace">Codex 턴과 승인</a><a href="#deepseek-loop-trace">DeepSeek 스텝과 로그</a>
+    <a href="#pi-loop-trace">Pi 병렬 배치</a><a href="#harness-failure-matrix">실패 비교표</a><a href="#harness-contract">내 하네스의 상태 계약</a>
+  </nav>
   <figure class="fig">
     <ol class="step-flow" aria-label="다섯 하네스를 대조하는 네 경계">
       <li><strong>요청 진입</strong>터미널·앱·SDK가 작업 위치와 사용자의 요청을 전달합니다.</li>
@@ -587,25 +594,93 @@ python3 -m unittest discover</code></pre>
   <p><strong>실행.</strong> 주문 테스트가 실패하면 모델이 관련 파일 읽기와 편집을 요청할 수 있습니다. 호스트는 권한 규칙을 적용하고, 설정된 <code>PreToolUse</code>에서 실행 전 정책을 적용할 수 있습니다. 실행 뒤에는 <code>PostToolUse</code> 계열 이벤트와 도구 결과로 성공·오류를 구분합니다. SDK의 결과 메시지는 호출자가 루프의 종료와 오류를 관찰하는 경계입니다. 호출 승인과 테스트의 통과 여부는 각각 확인합니다. <a class="cite" href="#ref-16">[16]</a><a class="cite" href="#ref-46">[46]</a><a class="cite" href="#ref-47">[47]</a></p>
   <p><strong>상태.</strong> 로컬 대화는 JSONL로 기록되고, 편집 도구의 변경은 체크포인트로 추적할 수 있습니다. 대화만 되돌릴지 파일도 되돌릴지 따로 선택할 수 있습니다. 공식 문서는 셸 명령이 만든 파일 변경이나 외부 시스템 상태가 이 복원 범위에 들어가지 않는다고 설명합니다. 직접 구현할 때도 “대화를 복구했다”와 “파일 및 외부 작업을 되돌렸다”는 상태를 구분합니다. <a class="cite" href="#ref-14">[14]</a><a class="cite" href="#ref-48">[48]</a></p>
 
+
+  <h4 id="claude-loop-trace">SDK 한 번 호출에 들어 있는 여러 왕복</h4>
+  <pre><code>query() → system/init(session_id)
+  모델 → assistant의 tool_use(id, name, input)
+       → 호스트 권한 검사 → 실행
+       → tool_result(tool_use_id, 결과)
+  모델 → 앞선 결과를 읽고 편집 또는 다른 검사 선택
+  SDK  → result(subtype, 사용량, 종료 정보)</code></pre>
+  <p><code>query()</code>는 앱이 보는 호출 단위입니다. 그 안에서 모델 요청과 도구 결과가 여러 번 오갑니다. <code>system/init</code>의 세션 ID를 저장하면 나중에 특정 세션을 재개할 수 있습니다. 스트리밍을 켜면 앱은 인자의 일부가 들어오는 이벤트도 볼 수 있습니다. 이 조각은 UI에 진행 중임을 표시하는 데 쓰고, 실행 여부는 호스트에서 나온 완결된 호출 및 승인 이벤트에 맞춥니다. SDK 가이드에 따르면 단발 호출은 오류 결과를 넘긴 뒤 예외를 던질 수 있고 연결·프로세스 실패 시 결과 메시지를 받지 못할 수도 있습니다. 앱은 결과 메시지의 하위 타입과 스트림 종료를 각각 처리해야 합니다. <a class="cite" href="#ref-46">[46]</a><a class="cite" href="#ref-73">[73]</a><a class="cite" href="#ref-74">[74]</a></p>
+  <p>실제 승인 경로에는 <code>PreToolUse</code>와 <code>canUseTool</code>이 다른 위치에 있습니다. 공식 SDK 문서의 기본 흐름은 훅, 금지 규칙, 확인 규칙, 권한 모드, 허용 규칙, 남은 요청의 콜백 순서입니다. 예를 들어 훅이 허용해도 금지 규칙이 일치하면 차단됩니다. 일반 허용 규칙이 먼저 승인한 행동은 <code>canUseTool</code>로 넘어오지 않을 수 있습니다. 따라서 모든 호출을 기록하는 코드와 사용자의 판단을 묻는 코드를 같은 콜백에 두면 기록이 빠질 수 있습니다. 일반 CLI 훅과 SDK 콜백 훅의 시간 초과 처리도 공식 문서에서 구분합니다. <a class="cite" href="#ref-47">[47]</a><a class="cite" href="#ref-72">[72]</a></p>
+  <p>주문 테스트에서 <code>Bash</code>를 실행한 뒤 오류가 나면, 앱은 후속 도구 실패 이벤트를 관찰할 수 있습니다. 병렬로 묶인 도구 호출의 결과가 모두 정리된 경계에는 <code>PostToolBatch</code>도 있습니다. 여기서 테스트 출력과 종료 상태를 검사할 수 있지만 SDK에서 <code>result</code>의 하위 타입이 <code>success</code>여도, 그 값은 에이전트 호출의 종료 상태입니다. 주문의 합계가 바뀌었는지 확인하려면 최종 파일을 별도로 검사합니다. 대화를 분기해도 같은 디렉터리를 열면 편집은 상대 세션에 보입니다. 파일 체크포인트도 편집 도구가 추적한 범위에 적용됩니다. <a class="cite" href="#ref-46">[46]</a><a class="cite" href="#ref-47">[47]</a><a class="cite" href="#ref-48">[48]</a><a class="cite" href="#ref-74">[74]</a></p>
+
   <h3 id="harness-opencode">11.2 OpenCode · 제공자와 실행 정책을 바꿀 수 있는 호스트</h3>
   <p><strong>설계.</strong> 다음 설명은 공개 소스 커밋 <code>4679fea</code>의 V2 구조를 기준으로 합니다. 모델은 제공자와 모델 ID로 지정하고, Build·Plan 같은 에이전트 정의에는 역할별 권한을 둘 수 있습니다. 호스트를 직접 구성하는 SDK와 서버에 연결하는 클라이언트가 있습니다. V2 SDK의 인프로세스 호스트는 HTTP 라우터에 메모리 안에서 요청을 전달합니다. 제품 UI와 내부 요청 계약을 분리하는 방식입니다. V1 환경에선 설정 키와 모듈 구조가 다를 수 있습니다. <a class="cite" href="#ref-11">[11]</a><a class="cite" href="#ref-13">[13]</a><a class="cite" href="#ref-50">[50]</a></p>
   <p><strong>실행.</strong> 세션의 프롬프트 요청이 준비되면 세션 실행 서비스가 해당 인스턴스의 러너로 전달합니다. 한 스텝에서 모델 스트림을 소비하고, 도구 호출 이벤트를 준비된 실행 경로에 넘겨 결과를 수집합니다. 도구 정책은 대상별 규칙을 적용하고 충족하지 못한 제약을 실행 전에 처리합니다. 주문 버그에서 모델을 교체해도 프로젝트 경로와 도구 정책을 명시해 같은 조건을 유지할 수 있습니다. <a class="cite" href="#ref-51">[51]</a><a class="cite" href="#ref-53">[53]</a><a class="cite" href="#ref-70">[70]</a></p>
   <p><strong>상태.</strong> 확인한 SQLite 스키마는 세션·메시지·메시지 파트를 따로 저장합니다. 세션 ID와 메시지 순서를 색인으로 표현하므로 최근 메시지나 특정 실행 결과를 UI에서 조회할 수 있습니다. 자신의 런타임도 채팅 텍스트 전체를 한 덩어리로 쌓기보다 메시지, 모델 사용량, 도구 결과를 구조화하면 추적과 재개가 쉬워집니다. 에이전트별 규칙은 실행기의 자원 격리와 별도로 설계합니다. <a class="cite" href="#ref-52">[52]</a><a class="cite" href="#ref-53">[53]</a></p>
+
+
+  <h4 id="opencode-loop-trace">모델 스트림 소비와 도구 실행을 겹치는 지점</h4>
+  <pre><code>SessionExecution.drain(sessionID)
+  → 인스턴스의 SessionRunner
+  → 한 스텝의 provider 이벤트 소비
+       → Tool.Called 발행 → 로컬 실행 fiber 시작
+       → Tool 결과·오류 발행
+  → 남은 실행 종료 확인 → Step 이벤트
+  → SessionProjector → SQLite의 메시지·파트</code></pre>
+  <p><code>runner/step.ts</code>는 모델 스트림에서 이벤트를 하나씩 받으며, 로컬 도구 호출이라면 호출 이벤트의 발행이 끝난 뒤 scoped fiber로 실행을 시작합니다. 이미 모델 제공자에서 실행된 도구는 이 분기에서 다시 로컬 실행하지 않습니다. 모델 스트림과 실행 결과의 수신 시점이 달라질 수 있으므로, 도구 종료 때만 파트를 갱신할 수 있도록 호출 ID를 사용합니다. 스텝 종료 전에 도구 fiber들을 기다리고, 미완결 호출을 실패로 정리하는 경로도 있습니다. 주문 테스트 예제의 핵심은 모델 스트림이 먼저 끝나더라도 셸 결과가 남아 있으면 스텝이 처리할 일이 있다는 점입니다. <a class="cite" href="#ref-75">[75]</a><a class="cite" href="#ref-76">[76]</a><a class="cite" href="#ref-70">[70]</a></p>
+  <p>여기서는 이벤트 발행과 읽기 모델을 구분합니다. <code>projector.ts</code>가 스텝, 텍스트, 도구 관련 이벤트를 받아 SQLite 행으로 해석하고, 스키마의 <code>session_id</code>, <code>seq</code>, <code>message_id</code>, 파트 순서를 사용해 세션 화면을 조회합니다. 스트리밍 수신 함수가 화면용 메시지 전체를 직접 고치지 않아도 됩니다. 직접 구현한다면 이벤트의 수명 주기와 저장 테이블을 분리하고, 실패 결과가 기존 도구의 ID로 연결되는지를 회귀 테스트에 둡니다. <a class="cite" href="#ref-52">[52]</a><a class="cite" href="#ref-76">[76]</a></p>
+  <p>오류 타이밍에 따라 복구도 다릅니다. 소스는 모델 출력이 시작되기 전에 입력 초과가 감지됐는지 확인하고 압축 복구를 시도합니다. 사용자가 중단하면 도구에 협력 취소 신호를 보내고 기다린 뒤 필요하면 fiber를 중단하고, 이미 열린 호출을 정리합니다. 반면 프로세스 데몬 인계가 준비된 일부 종료 경로에는 미결 호출을 남기고 다음 서버에서 정리하는 분기가 있습니다. 따라서 사용자 취소, 제공자 오류, 서버 재시작을 같은 상태 하나로 덮으면 원인을 알기 어렵습니다. <a class="cite" href="#ref-75">[75]</a><a class="cite" href="#ref-77">[77]</a></p>
 
   <h3 id="harness-codex">11.3 Codex · 턴과 도구 진행을 클라이언트 API에 드러낸다</h3>
   <p><strong>설계.</strong> Rust 코어가 모델 요청, 도구 실행과 세션을 관리하고, App Server는 호스트 앱에 <em>스레드 → 턴 → 아이템</em> 단위로 상태를 공개합니다. 제품 UI에서 각 항목의 시작·진행·종료를 표시하고, 실행 중 사용자 입력이나 중단 요청을 별도 메시지로 처리할 수 있습니다. <a class="cite" href="#ref-8">[8]</a><a class="cite" href="#ref-22">[22]</a><a class="cite" href="#ref-54">[54]</a></p>
   <p><strong>실행.</strong> 소스 커밋 <code>8b2a4a4</code>의 <code>run_turn</code>이 모델 샘플링과 그 결과로 반환되는 도구 실행을 반복합니다. 셸 명령처럼 제약을 받는 도구의 실행에서는 도구 오케스트레이터가 승인 필요 여부와 샌드박스 선택을 다룹니다. 승인 요청은 호스트가 답하고 명령 출력의 델타와 최종 결과는 아이템 이벤트로 이어질 수 있습니다. 모델이 보게 될 실제 테스트 종료 코드는 실행기에서 얻습니다. <a class="cite" href="#ref-10">[10]</a><a class="cite" href="#ref-54">[54]</a><a class="cite" href="#ref-55">[55]</a><a class="cite" href="#ref-56">[56]</a></p>
   <p><strong>상태.</strong> 공개된 로컬 <code>ThreadStore</code>는 표준화한 이력을 rollout JSONL에 기록하고, 사용할 수 있을 때 조회용 메타데이터를 SQLite에 저장합니다. 앱에서는 스레드 읽기, 재개, 분기, 턴 중단에 각기 다른 연산을 씁니다. 이 API로 대화가 분기돼도 작업 파일의 브랜치와 테스트 버전은 별도로 확인합니다. <a class="cite" href="#ref-54">[54]</a><a class="cite" href="#ref-57">[57]</a></p>
 
+
+  <h4 id="codex-loop-trace">턴은 한 번의 모델 응답보다 길다</h4>
+  <pre><code>thread/start → turn/start
+  run_turn → StepContext 캡처 → 모델 샘플링
+     응답 아이템 완료 → 도구 future → 실행 결과를 이력에 기록
+     필요 시 입력 압축·추가 사용자 입력을 받아 다시 샘플링
+  App Server → item/started·item/completed 등의 이벤트
+  turn/completed → 결과 검증은 호출자 쪽에서 확인</code></pre>
+  <p><code>run_turn</code>은 사용자 추가 입력을 허용하는 시점에 입력 큐를 비우고, 요청 하나에 쓰일 <code>StepContext</code>를 잡습니다. 공개 소스의 주석대로 같은 요청의 컨텍스트와 모델에게 보인 도구, 실행하는 호출이 같은 관점을 사용하게 합니다. 스트림에서 응답 아이템이 완료되면 도구 future를 처리 대상에 넣고, 남은 도구 결과를 <code>drain_in_flight</code>에서 이력에 기록합니다. 사용자가 “테스트 하나 더 확인해 줘”라고 보낼 때 App Server의 <code>turn/steer</code>는 활성 턴 ID가 기대한 턴과 일치하는지 확인합니다. 새 턴을 생성하는 호출, 진행 중 전달, 취소를 구분하면 뒤늦게 온 UI 명령이 엉뚱한 실행에 적용되는 일을 줄일 수 있습니다. <a class="cite" href="#ref-54">[54]</a><a class="cite" href="#ref-78">[78]</a><a class="cite" href="#ref-79">[79]</a></p>
+  <p>셸 같은 실행 도구의 경로에선 오케스트레이터가 실행 요청을 금지·승인 필요·승인 생략 등으로 판단하고 첫 실행에서 적용할 샌드박스를 고릅니다. 샌드박스가 거절했을 때 권한 범위가 달라진 실행은 다시 정책을 평가합니다. 소스에는 자동 검토의 결정이 검토 당시의 실행 권한에 적용된다는 구분이 있습니다. 이 흐름은 도구 호출 제안, 승인 결정, 실제 실행 시도라는 세 레코드가 왜 필요한지 보여 줍니다. 단순 테스트 실패는 해당 명령이 실행된 결과이므로 자동으로 샌드박스 제한을 풀 이유가 되지 않습니다. <a class="cite" href="#ref-10">[10]</a><a class="cite" href="#ref-56">[56]</a><a class="cite" href="#ref-80">[80]</a></p>
+  <p>후속 모델 요청이 필요하고 압축 조건을 만족하면 턴 내부에서도 이력을 압축할 수 있습니다. 압축 결과와 프로젝트 리비전은 서로 다른 상태입니다. 테스트 결과가 압축 문맥에 요약되어 있더라도 편집된 파일 해시와 실제 테스트 리비전을 연결해야 검증이 됩니다. App Server를 붙이는 경우에는 스레드 이력 조회와 진행 이벤트 표시, 외부 결과 검증을 다른 함수로 둘 수 있습니다. <a class="cite" href="#ref-22">[22]</a><a class="cite" href="#ref-54">[54]</a><a class="cite" href="#ref-55">[55]</a></p>
+
   <h3 id="harness-deepseek">11.4 DeepSeek Harness · 실행 코어까지 플러그인으로 조립한다</h3>
   <p><strong>설계.</strong> DeepSeek가 공개한 <code>dsh</code>를 말합니다. 공개 소스 커밋 <code>841f76d</code>의 설계 문서에서 Cordis 플러그인이 모델 어댑터, 툴 레지스트리, 세션 로그, 에이전트 루프를 제공합니다. 프로필은 여러 번들을 조합합니다. 서비스 계약을 유지하면서 로컬 파일·프로세스 제공자를 다른 실행 환경을 쓰는 제공자로 교체할 수 있고, 같은 서비스를 사용하는 도구도 함께 새 환경을 바라봅니다. <a class="cite" href="#ref-58">[58]</a><a class="cite" href="#ref-71">[71]</a></p>
   <p><strong>실행.</strong> 턴의 각 스텝은 모델 요청과 그 요청에서 비롯된 도구 호출의 묶음입니다. 먼저 대기 입력, 모델 선택과 그 스텝의 도구 집합을 잡고 로그에서 모델 이력을 구성합니다. 모델 출력 스트림이 정리되면 도구의 실행 전·실행·실행 후 이벤트를 지나 결과를 기록합니다. 프로그램 방식 도구 호출(PTC)은 모델이 생성한 프로그램이 해당 범위에 등록된 도구를 하위 호출하는 구성입니다. 프로그램 실행기와 하위 호출 한도는 별도입니다. <a class="cite" href="#ref-58">[58]</a><a class="cite" href="#ref-59">[59]</a><a class="cite" href="#ref-61">[61]</a></p>
   <p><strong>상태.</strong> 세션 이벤트에서 모델 이력과 화면 상태를 파생합니다. UI에 바로 보여 주는 스트림 조각과 저장이 확정된 메시지·실패 기록을 구분합니다. 주문 테스트가 중간에 끊긴 경우, 버퍼에 보인 내용만으로 실행 완료를 판정하면 안 되는 이유입니다. 문서에는 프로세스가 확정 기록 전에 강제 종료되면 진행 중 스트림이 남지 않는 한계도 명시돼 있습니다. <a class="cite" href="#ref-58">[58]</a><a class="cite" href="#ref-60">[60]</a></p>
 
+
+  <h4 id="deepseek-loop-trace">기록을 기준으로 모델 요청을 재구성한다</h4>
+  <pre><code>inbox.claim → 모델 선택 + ToolStep.capture → 프롬프트 조립
+  → agent/pre-step → step/start
+  → request/header·request/context → deriveMessages() → 모델 요청
+  → assistant/message 확정 → 도구 실행 배치
+  → tool/result → step/end → 다음 입력이 있으면 반복</code></pre>
+  <p><code>preStep</code>은 대기 입력을 가져오고 현재 모델 선택과 <code>ToolStep</code>을 캡처합니다. 프롬프트 조립과 도구 실행에 같은 도구 집합을 넘깁니다. 요청을 만들 때는 세션 로그에서 도출한 메시지 배열과 도구 이력을 넣고 변경되지 않도록 고정합니다. 이 경계가 없다면 요청 도중 플러그인 등록이 바뀔 때, 모델에게 알린 도구와 실행할 수 있는 도구가 엇갈릴 수 있습니다. 플러그인으로 구현을 바꿀 수 있고, 실행 중인 한 스텝에서는 그 스텝의 계약을 고정합니다. <a class="cite" href="#ref-58">[58]</a><a class="cite" href="#ref-81">[81]</a><a class="cite" href="#ref-82">[82]</a></p>
+  <p>화면으로 보내는 <code>agent/assistant-stream</code> 프레임과 저장이 확정된 <code>assistant/message</code> 또는 <code>assistant/attempt</code>를 구분합니다. 오류나 중단 시 어떤 것이 남는지는 스트림의 정리 단계에 따라 다릅니다. 실행 중 예외 경로에서는 관찰한 호출을 바탕으로 빠진 <code>tool/result</code>를 기록하려 하고, <code>step/end</code>는 정리 구간에서 기록합니다. 여기서 채운 결과는 모델 이력에 미결 호출이 남는 문제를 다루는 것이므로, 외부 작업이 실제로 적용됐는지는 해당 툴의 상태나 영수증으로 확인합니다. <a class="cite" href="#ref-58">[58]</a><a class="cite" href="#ref-81">[81]</a><a class="cite" href="#ref-82">[82]</a></p>
+  <p>이 구조가 좋은 비교 사례는 도구 실행 방식을 바꿀 때입니다. PTC 구성은 등록된 하위 도구에 접근하는 프로그램용 진입점을 노출하지만, 공개 패키지 문서에는 하위 호출의 범위와 횟수, 병렬 처리 조건이 따로 있습니다. 읽기 도구 두 개를 가져와 모델에 요약만 되돌려주는 설계는 효율을 높일 수 있고, 요청 하나가 여러 실제 호출을 포함하므로 비용과 감사 로그는 하위 호출 단위로도 세어야 합니다. <a class="cite" href="#ref-61">[61]</a></p>
+
   <h3 id="harness-pi">11.5 Pi · 작은 코어 위에 필요한 기능을 붙인다</h3>
   <p><strong>설계.</strong> 여기서 Pi는 <code>pi.dev</code>의 코딩 에이전트입니다. 제공자 API를 통합하는 <code>pi-ai</code>, 상태와 도구 루프를 가진 <code>pi-agent-core</code>, 세션·UI·확장을 제공하는 <code>pi-coding-agent</code>를 분리합니다. 기본 코딩 경험은 읽기·편집·쓰기·셸 같은 작은 도구 세트에서 시작합니다. 공식 문서는 현재 MCP 기본 확장과 도구의 직접·지연·프로그램 방식 노출도 설명합니다. 내장 계획 모드나 하위 에이전트가 없어도 확장 패키지에서 프로젝트에 맞는 흐름을 조립할 수 있습니다. <a class="cite" href="#ref-62">[62]</a><a class="cite" href="#ref-65">[65]</a><a class="cite" href="#ref-66">[66]</a></p>
   <p><strong>실행.</strong> 공개 소스 커밋 <code>b9aae35</code>의 코어는 모델 스트림에서 도구 호출을 받아 실행하고 결과 메시지를 컨텍스트에 넣습니다. 실행 설정과 개별 도구 조건에 따라 도구를 직렬 또는 병렬로 처리합니다. 모델 출력 토큰 한도에 걸려 도구 인자가 잘렸을 수 있으면 실행하지 않고 오류 결과를 돌려보내 모델이 완전한 인자를 다시 낼 수 있게 합니다. 도구 훅을 쓰더라도 전체 프로세스의 파일·네트워크·자격 증명 접근 범위는 별도로 격리합니다. <a class="cite" href="#ref-63">[63]</a><a class="cite" href="#ref-65">[65]</a><a class="cite" href="#ref-69">[69]</a></p>
   <p><strong>상태.</strong> 각 세션의 JSONL 항목은 <code>id</code>와 <code>parentId</code>로 이어져 대화 분기를 지원합니다. 모델이 보는 활성 경로와 압축 요약은 전체 보관 기록과 다릅니다. 파일을 실제로 바꿨다면 대화 트리에서 예전 지점으로 이동한 뒤에도 작업 트리 상태를 따로 확인합니다. 이 구조는 모델 입력을 재구성할 수 있는 작은 로컬 에이전트를 만들 때 참고할 만합니다. <a class="cite" href="#ref-64">[64]</a><a class="cite" href="#ref-69">[69]</a></p>
+
+
+  <h4 id="pi-loop-trace">도구 실행을 병렬화해도 다음 입력 순서는 정할 수 있다</h4>
+  <pre><code>prepareRequest → transformContext → convertToLlm
+  → 모델 스트림 → 종료 이유·toolCall 검사
+  → prepareToolCall(스키마·beforeToolCall)
+  → 실행 → 결과를 currentContext.messages에 추가
+  → finishTurn → 다음 턴 또는 종료</code></pre>
+  <p>Pi의 코어는 요청을 보내기 전에 현재 컨텍스트를 변환하고, 제공자가 받을 메시지 형식으로 바꿉니다. 결과가 <code>stopReason: length</code>로 끝나면 도구 인자가 잘렸을 수 있으므로 그 응답의 도구 전체를 실행 보류하고 오류 결과를 합성합니다. 다음 요청에서 모델은 완전한 인자를 다시 낼 수 있습니다. 인자가 정상일 때는 <code>prepareToolCall</code>에서 도구와 스키마를 검사하고 <code>beforeToolCall</code> 결과를 반영합니다. 이미 취소가 전달됐으면 준비와 훅을 건너뛰고 대응하는 오류 결과를 반환하는 경로가 있습니다. <a class="cite" href="#ref-63">[63]</a><a class="cite" href="#ref-84">[84]</a><a class="cite" href="#ref-85">[85]</a></p>
+  <p>병렬 경로의 구현은 먼저 각 도구를 순서대로 준비한 뒤 실행할 것만 <code>Promise.all</code>로 시작합니다. 먼저 끝난 도구의 종료 이벤트를 화면에서 먼저 볼 수 있지만, 다음 모델 입력에 넣는 결과 메시지는 원래 호출 순서로 방출됩니다. 파일 편집과 테스트가 한 배치에 공존한다면 순서대로 표시되는 결과만 믿을 수 없습니다. 편집 이후에 테스트해야 한다면 스케줄러가 순서를 강제하거나, 한 도구 내부에서 편집을 마친 뒤 테스트를 실행하도록 설계합니다. <a class="cite" href="#ref-83">[83]</a></p>
+  <p>압축은 세션 트리의 전체 파일을 지우는 동작과 다릅니다. Pi의 문서는 일정 크기를 넘으면 <code>summary</code>와 <code>firstKeptEntryId</code>를 가진 항목을 추가하고, 다음 요청의 문맥을 요약과 그 ID부터 보존한 메시지로 다시 조립한다고 설명합니다. 도구 결과를 넣은 뒤 후속 요청을 시작하기 전이 주요 검사 지점입니다. 따라서 대화의 전체 보관 여부와 모델이 다음에 보는 입력, 실제 체크아웃에 쓰인 파일을 각각 확인할 수 있습니다. <a class="cite" href="#ref-64">[64]</a><a class="cite" href="#ref-86">[86]</a></p>
+
+  <h3 id="harness-failure-matrix">11.6 같은 실패에서 어느 경계를 보나</h3>
+  <div class="tbl-wrap"><table aria-label="하네스별로 실패를 추적할 때 우선 확인할 상태"><thead><tr><th scope="col">하네스</th><th scope="col">질문</th><th scope="col">확인할 기록</th><th scope="col">자체 하네스의 회귀 테스트</th></tr></thead><tbody>
+    <tr><th scope="row">Claude Code</th><td>승인 콜백을 보지 못했는데 왜 실행됐나?</td><td>훅, 금지·확인·허용 규칙, SDK 콜백의 적용 순서</td><td>허용 규칙이 먼저 적용돼도 관찰용 훅에는 호출이 남는지 확인</td></tr>
+    <tr><th scope="row">OpenCode</th><td>모델 스트림은 끝났는데 테스트가 계속 도는가?</td><td>모델 스트림 종료, 도구 fiber 정리, <code>Step.Ended</code>를 각각 확인</td><td>테스트 결과 없는 종료에서 호출을 미결로 구분하고 재개 시 결과를 대조</td></tr>
+    <tr><th scope="row">Codex</th><td>“멈춰”와 추가 사용자 입력이 어떤 턴에 적용됐나?</td><td>활성 턴 ID, 승인 요청과 응답, 도구 결과, 턴의 종료 상태</td><td>이전 턴 ID를 가진 추가 입력을 잘못된 턴에 적용하지 않는지 확인</td></tr>
+    <tr><th scope="row">DeepSeek Harness</th><td>UI에는 보였지만 재개한 문맥에는 왜 없나?</td><td>실시간 스트림과 확정 이벤트, 요청의 모델·도구 스냅샷</td><td>저장된 이력으로 요청을 다시 구성하고 미확인 쓰기는 대상에서 확인</td></tr>
+    <tr><th scope="row">Pi</th><td>편집 결과 뒤에 테스트 결과가 보이면 실제로도 나중에 실행됐나?</td><td>호출 순서, 실행 종료 이벤트, 모델에 추가된 결과 순서</td><td>의존성이 있는 편집·테스트를 독립 병렬 호출로 실행하지 않는지 확인</td></tr>
+  </tbody></table></div>
 
   <section class="widget" aria-labelledby="compare-title">
     <h3 class="w-head" id="compare-title">실험 ④ · 한 요청의 네 경계를 대조하기</h3>
@@ -656,6 +731,36 @@ call_19  test  통과         검증한 리비전 rev-B · 종료 코드 0</code
   <p>예시 기록에서는 두 편집 호출이 같은 작업을 가리킵니다. 완료 판정은 가장 최근 쓰기와 테스트가 같은 <code>rev-B</code>를 가리키고 종료 코드가 0일 때 할 수 있습니다. 다른 작업이 파일을 바꿀 수 있다면 아직도 <code>rev-B</code>인지 확인하는 조건을 추가합니다.</p>
   <h3>12.3 어떤 하네스를 먼저 읽을까</h3>
   <p>코드량과 구조를 함께 보고 싶다면 <strong>Pi의 루프</strong>에서 시작해 호출·결과·중단이 한 턴에서 어떻게 오가는지 그려 봅니다. 편집기나 별도 UI를 붙이려면 <strong>Codex App Server</strong>의 이벤트를, 여러 모델을 같은 제품에 연결하려면 <strong>OpenCode</strong>의 세션·권한 분리를 봅니다. <strong>Claude Code</strong>는 승인·훅·파일 복원을 사용자가 조작하는 형태를, <strong>DeepSeek Harness</strong>는 모델 요청을 재구성할 세션 로그와 교체 가능한 서비스를 설계할 때 참고하기 좋습니다. <a class="cite" href="#ref-47">[47]</a><a class="cite" href="#ref-50">[50]</a><a class="cite" href="#ref-54">[54]</a><a class="cite" href="#ref-58">[58]</a><a class="cite" href="#ref-63">[63]</a></p>
+  <h3 id="harness-contract">12.4 내가 만들 하네스의 상태 계약</h3>
+  <p>주문 합계 예제처럼 읽기·편집·테스트를 반복하는 하네스라면, 모델에 전달한 정보와 실행기가 일으킨 효과를 각각 기록합니다. 모델 제공자 스트림이나 UI가 끊겨도 실행을 재구성할 수 있도록 다음 네 레코드의 키를 처음부터 연결합니다. 아래는 책의 실습을 확장한다고 가정한 설계안입니다.</p>
+  <div class="tbl-wrap"><table aria-label="직접 설계하는 하네스의 상태와 검증 조건"><thead><tr><th scope="col">레코드</th><th scope="col">최소 필드</th><th scope="col">실패 때 검사할 조건</th></tr></thead><tbody>
+    <tr><th scope="row">모델 요청</th><td><code>run_id</code>, <code>step_id</code>, 모델 설정, 재구성할 문맥의 기준점, 노출한 도구 계약의 버전</td><td>도구를 등록하거나 요약을 적용해도 이미 보낸 요청에서 사용할 계약은 유지합니다.</td></tr>
+    <tr><th scope="row">도구 실행</th><td><code>call_id</code>, <code>operation_key</code>, 정규화한 인자, 대상, 실행 환경, 승인 레코드, 실행 결과</td><td>실행 중 앱이 끊기면 상태 조회로 효과를 확인합니다. 다른 인자에 같은 작업 키를 쓰면 충돌을 반환합니다.</td></tr>
+    <tr><th scope="row">작업 결과</th><td>별도 체크아웃의 식별자, 편집 전·후 소스 리비전, 변경 범위, 테스트 명령과 실행 리비전</td><td>편집·테스트 의존성을 지킵니다. 테스트한 버전과 현재 버전이 다르면 검증을 다시 합니다.</td></tr>
+    <tr><th scope="row">사용자에게 표시할 상태</th><td>이벤트 번호, 대기·진행·완료·거절·미확인 상태, 관련 결과 링크</td><td>연결이 끊겨도 마지막 확정 이벤트 이후를 다시 읽습니다. 부분 출력이나 완료 요약만으로 파일이 수정됐다고 표시하지 않습니다.</td></tr>
+  </tbody></table></div>
+  <p><strong>승인 시점과 실행 시점 사이의 변경도 확인합니다.</strong> 예를 들어 사용자가 <code>order_total.py</code>의 <code>rev-A</code>를 보고 편집을 승인했는데, 대기 중 다른 작업자가 파일을 수정할 수 있습니다. 승인에는 대상과 작업 범위를 연결하고, 실행기가 변경 직전에 예상 리비전을 확인합니다. 검사와 쓰기가 별도 과정인 경우에는 둘 사이에 또 다른 쓰기가 들어갈 수 있으므로 조건부 쓰기나 단일 작성자 같은 실행 보장이 필요합니다. 파일을 바꾼 뒤에는 실제 영수증의 <code>rev-B</code>와 테스트가 평가한 리비전을 대조합니다. <a class="cite" href="#ref-3">[3]</a><a class="cite" href="#ref-28">[28]</a><a class="cite" href="#ref-80">[80]</a></p>
+  <h3 id="harness-trace-lab">12.5 두 타임아웃을 실행 기록으로 구별해 본다</h3>
+  <p>9장의 코드는 쓰기 전과 쓰기 후 타임아웃을 각각 만듭니다. 둘 다 호출 3의 외부 상태는 <code>unknown</code>이고, 호출 4가 반환하는 쓰기 번호는 1입니다. 실제로 달라지는 것은 호출 4가 새 쓰기를 했는지 기존 영수증을 돌려받았는지입니다. 아래 값은 같은 Python 실습에서 두 시나리오를 다시 실행해 확인했습니다.</p>
+  <pre><code>python3 agent_lab.py --scenario timeout_before
+python3 agent_lab.py --scenario timeout_after
+python3 agent_lab.py --scenario stale</code></pre>
+  <div class="tbl-wrap"><table aria-label="실행 후 재시도와 리비전 충돌 재현 결과"><thead><tr><th scope="col">실습</th><th scope="col">실패 지점</th><th scope="col">다음 관찰</th><th scope="col">총 쓰기</th></tr></thead><tbody>
+    <tr><th scope="row"><code>timeout_before</code></th><td>호출 3 <code>unknown</code></td><td>호출 4가 처음 쓰기 적용 · <code>replayed=false</code></td><td>1회</td></tr>
+    <tr><th scope="row"><code>timeout_after</code></th><td>호출 3 <code>unknown</code></td><td>호출 4가 앞선 영수증 반환 · <code>replayed=true</code></td><td>1회</td></tr>
+    <tr><th scope="row"><code>stale</code></th><td>호출 3 <code>stale</code></td><td>호출 4에서 파일을 다시 읽고 호출 5로 수정</td><td>1회</td></tr>
+  </tbody></table></div>
+  <p>이 실습은 모의 모델과 프로세스 안의 작업 기록을 사용합니다. 장기 운영을 검증하려면 쓰기와 기록 사이에서 프로세스를 중단시키고 새 프로세스에서 복구하는 테스트를 추가합니다. <a class="cite" href="#ref-28">[28]</a></p>
+  <h3 id="harness-parallel-lab">12.6 호출 순서와 검증 순서가 어긋나는 실험</h3>
+  <p>같은 실습 코드의 <code>--verify-order</code>는 Pi 소스에서 본 결과 정렬의 성질을 별도의 작은 실행기로 재현합니다. 현재 파일은 수량 계산을 올바르게 처리하는 상태에서 시작합니다. 편집 요청을 먼저 제출하되 두 작업을 병렬로 시작하고, 편집은 테스트가 끝날 때까지 기다리도록 제어합니다. 그 후 편집이 버그가 있는 식을 되돌려 놓습니다. 두 작업의 결과는 요청 순서대로 수집합니다. <a class="cite" href="#ref-83">[83]</a></p>
+  <pre><code>python3 agent_lab.py --verify-order
+
+요청 순서         edit → test
+실제 완료 순서    test → edit
+결과 전달 순서    edit → test
+이전 리비전 테스트  pass
+최종 리비전 검증    false · 다시 실행한 테스트는 tests_failed</code></pre>
+  <p>테스트의 통과와 편집 뒤 검증은 별개입니다. 결과가 전달된 순서만 보면 편집 뒤에도 테스트가 통과한 것처럼 보입니다. 실험에서는 테스트한 파일의 해시와 최종 파일의 해시를 비교해 완료를 보류했고, 최종 리비전에서 테스트를 다시 돌리자 실패했습니다. 테스트할 파일이 실행 중 바뀔 수 있는 환경에서는 고정된 체크아웃을 테스트하거나 실행 동안 쓰기를 막는 경계까지 필요합니다.</p>
   <div class="footnav">
     <a href="#ch11"><span class="dir">← 이전</span>다섯 하네스의 구현 비교</a>
     <a class="next" href="#app-a"><span class="dir">다음 →</span>용어집</a>
@@ -758,6 +863,21 @@ call_19  test  통과         검증한 리비전 rev-B · 종료 코드 0</code
     <div class="ref" id="ref-69"><span class="rid">[69]</span><span><span class="t">Run Pi safely</span><br><span class="a">Pi 공식 문서 · 프로젝트 신뢰, 확장과 운영체제·컨테이너 경계.</span><br><a class="u" href="https://docs.pi.dev/latest/security">자료 보기</a></span></div>
     <div class="ref" id="ref-70"><span class="rid">[70]</span><span><span class="t">OpenCode · Session execution</span><br><span class="a">공개 소스 4679fea · 세션 ID별 실행 라우팅과 러너 연결.</span><br><a class="u" href="https://github.com/anomalyco/opencode/blob/4679fea038c4cd972c27a8b50dc8dcdb5e274aa1/packages/core/src/session/execution.ts">자료 보기</a></span></div>
     <div class="ref" id="ref-71"><span class="rid">[71]</span><span><span class="t">DeepSeek Harness</span><br><span class="a">DeepSeek 공식 제품 소개와 공개 저장소·배포 경로.</span><br><a class="u" href="https://www.deepseek.com/harness/en/">자료 보기</a></span></div>
+    <div class="ref" id="ref-72"><span class="rid">[72]</span><span><span class="t">Claude Agent SDK · Configure permissions</span><br><span class="a">공식 문서 · 훅, 금지·확인 규칙, 권한 모드와 canUseTool의 평가 순서.</span><br><a class="u" href="https://code.claude.com/docs/en/agent-sdk/permissions#how-permissions-are-evaluated">자료 보기</a></span></div>
+    <div class="ref" id="ref-73"><span class="rid">[73]</span><span><span class="t">Claude Agent SDK · Stream responses in real-time</span><br><span class="a">공식 문서 · 스트림 이벤트, 도구 인자 조각, 최종 결과의 구분.</span><br><a class="u" href="https://code.claude.com/docs/en/agent-sdk/streaming-output">자료 보기</a></span></div>
+    <div class="ref" id="ref-74"><span class="rid">[74]</span><span><span class="t">Claude Agent SDK · Work with sessions</span><br><span class="a">공식 문서 · system/init의 세션 ID, 재개·분기와 파일 상태의 관계.</span><br><a class="u" href="https://code.claude.com/docs/en/agent-sdk/sessions">자료 보기</a></span></div>
+    <div class="ref" id="ref-75"><span class="rid">[75]</span><span><span class="t">OpenCode · Step stream and tool lifecycle</span><br><span class="a">소스 4679fea · 호출 이벤트 발행 뒤의 도구 실행, 취소, 출력 전 컨텍스트 초과 복구.</span><br><a class="u" href="https://github.com/anomalyco/opencode/blob/4679fea038c4cd972c27a8b50dc8dcdb5e274aa1/packages/core/src/session/runner/step.ts#L106-L211">자료 보기</a></span></div>
+    <div class="ref" id="ref-76"><span class="rid">[76]</span><span><span class="t">OpenCode · Session projector</span><br><span class="a">소스 4679fea · 스텝·셸·텍스트·도구 이벤트의 저장소 투영.</span><br><a class="u" href="https://github.com/anomalyco/opencode/blob/4679fea038c4cd972c27a8b50dc8dcdb5e274aa1/packages/core/src/session/projector.ts#L1091-L1143">자료 보기</a></span></div>
+    <div class="ref" id="ref-77"><span class="rid">[77]</span><span><span class="t">OpenCode · Pending tool settlement</span><br><span class="a">소스 4679fea · 미결 도구 오류 결과와 스텝 종료 처리.</span><br><a class="u" href="https://github.com/anomalyco/opencode/blob/4679fea038c4cd972c27a8b50dc8dcdb5e274aa1/packages/core/src/session/runner/step.ts#L225-L294">자료 보기</a></span></div>
+    <div class="ref" id="ref-78"><span class="rid">[78]</span><span><span class="t">Codex · StepContext capture</span><br><span class="a">소스 8b2a4a4 · 보류 입력 전달과 요청 단위 컨텍스트 캡처.</span><br><a class="u" href="https://github.com/openai/codex/blob/8b2a4a40a9fd10b7371ceaaf4d9b3d2cdcdef4df/codex-rs/core/src/session/turn.rs#L548-L623">자료 보기</a></span></div>
+    <div class="ref" id="ref-79"><span class="rid">[79]</span><span><span class="t">Codex · Drain in-flight tool results</span><br><span class="a">소스 8b2a4a4 · 진행 중 도구 결과를 기다린 뒤 이력에 기록하는 처리.</span><br><a class="u" href="https://github.com/openai/codex/blob/8b2a4a40a9fd10b7371ceaaf4d9b3d2cdcdef4df/codex-rs/core/src/session/turn.rs#L3999-L4025">자료 보기</a></span></div>
+    <div class="ref" id="ref-80"><span class="rid">[80]</span><span><span class="t">Codex · Retry approval scope</span><br><span class="a">소스 8b2a4a4 · 첫 승인과 권한이 달라진 재시도의 검토 범위.</span><br><a class="u" href="https://github.com/openai/codex/blob/8b2a4a40a9fd10b7371ceaaf4d9b3d2cdcdef4df/codex-rs/core/src/tools/orchestrator.rs#L437-L486">자료 보기</a></span></div>
+    <div class="ref" id="ref-81"><span class="rid">[81]</span><span><span class="t">DeepSeek Harness · Prepare and recover a step</span><br><span class="a">소스 841f76d · 대기 입력과 도구 계약 캡처, 실패 시 미결 호출 마무리.</span><br><a class="u" href="https://github.com/deepseek-ai/deepseek-harness/blob/841f76d3c51966375ebed9b25512ebce4ac02079/packages/core/agent-loop/src/agent.ts#L283-L403">자료 보기</a></span></div>
+    <div class="ref" id="ref-82"><span class="rid">[82]</span><span><span class="t">DeepSeek Harness · Build a request from the log</span><br><span class="a">소스 841f76d · 세션 메시지, 도구 이력, 요청의 컨텍스트를 확정.</span><br><a class="u" href="https://github.com/deepseek-ai/deepseek-harness/blob/841f76d3c51966375ebed9b25512ebce4ac02079/packages/core/agent-loop/src/agent.ts#L690-L724">자료 보기</a></span></div>
+    <div class="ref" id="ref-83"><span class="rid">[83]</span><span><span class="t">Pi · Parallel tool execution</span><br><span class="a">소스 b9aae35 · 순차 준비, 병렬 실행, 원래 호출 순서대로 결과 방출.</span><br><a class="u" href="https://github.com/earendil-works/pi/blob/b9aae35961ad04dac4eba04fd64e66678efe9d12/packages/agent/src/agent-loop.ts#L592-L655">자료 보기</a></span></div>
+    <div class="ref" id="ref-84"><span class="rid">[84]</span><span><span class="t">Pi · Prepare a tool call</span><br><span class="a">소스 b9aae35 · 인자 검증, 사전 훅과 취소 여부.</span><br><a class="u" href="https://github.com/earendil-works/pi/blob/b9aae35961ad04dac4eba04fd64e66678efe9d12/packages/agent/src/agent-loop.ts#L708-L776">자료 보기</a></span></div>
+    <div class="ref" id="ref-85"><span class="rid">[85]</span><span><span class="t">Pi · Truncated output and tool calls</span><br><span class="a">소스 b9aae35 · 토큰 한도에서 실행을 피하고 도구 오류 결과를 만드는 경로.</span><br><a class="u" href="https://github.com/earendil-works/pi/blob/b9aae35961ad04dac4eba04fd64e66678efe9d12/packages/agent/src/agent-loop.ts#L246-L305">자료 보기</a></span></div>
+    <div class="ref" id="ref-86"><span class="rid">[86]</span><span><span class="t">Pi · Compaction and Branch Summaries</span><br><span class="a">소스 b9aae35 · 문맥 압축의 검사 시점, 요약과 보존 시작 ID.</span><br><a class="u" href="https://github.com/earendil-works/pi/blob/b9aae35961ad04dac4eba04fd64e66678efe9d12/packages/coding-agent/docs/compaction.md#L25-L49">자료 보기</a></span></div>
   </div>
   <div class="footnav">
     <a href="#app-a"><span class="dir">← 이전</span>용어집</a>
