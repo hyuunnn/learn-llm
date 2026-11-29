@@ -48,6 +48,12 @@ SFT·DPO·검증 가능한 보상(RLVR)부터 GRPO 계산, DeepSeek-R1의 후학
 인터랙티브 3종과 GPU 없이 실행하는 채점·통계 예제를 포함합니다.
 자세한 소개: [6-reasoning-models/README.md](6-reasoning-models/README.md)
 
+### 시리즈 7권 · [분산 추론](7-distributed-inference/distributed-inference-book.html)
+가중치·KV 캐시를 여러 GPU에 나누는 방법을 다룹니다. TP의 집단 통신, PP의 버블, DP 복제,
+MoE의 전문가 병렬, DCP의 softmax 병합을 계산 예제로 설명합니다. 같은 GPU 여덟 장에서
+TP·PP·DP를 비교하는 측정 절차와 인터랙티브 2종을 포함합니다.
+자세한 소개: [7-distributed-inference/README.md](7-distributed-inference/README.md)
+
 ---
 
 ## 📁 저장소 구조
@@ -73,6 +79,9 @@ learn-llm/
 ├── 6-reasoning-models/
 │   ├── reasoning-book.html              # 시리즈 6권 본책
 │   └── README.md                        # 6권 소개·구성
+├── 7-distributed-inference/
+│   ├── distributed-inference-book.html  # 시리즈 7권 본책
+│   └── README.md                        # 7권 소개·구성
 └── README.md                            # 이 파일 (저장소 인덱스)
 ```
 
@@ -89,10 +98,12 @@ learn-llm/
   → 4권 8~9장 (커널·서빙 실전·정리)
   → 5권 전체 (continuous batching·chunked prefill·P/D 스케줄링) — 3권 7장의 시스템 관점 확장
   → 6권 전체 (추론 모델의 후학습과 토큰 예산) — 2권 1장의 디코더와 5권 6장의 측정에서 이어짐
+  → 7권 전체 (분산 추론의 메모리·통신·측정) — 3권과 5권을 읽은 뒤에도 바로 시작할 수 있음
 ```
 
-여섯 책은 서로 링크로 연결되어 있습니다 — 1권 6.3절(DSpark·DFly2)은 2권 7장의 채택 지도와,
+일곱 책은 서로 링크로 연결되어 있습니다 — 1권 6.3절(DSpark·DFly2)은 2권 7장의 채택 지도와,
 2권 9장(Inkling의 DSpark 내장)은 1권의 DSpark 해설과, 3권 5장(양자화×투기 디코딩)은 1권의
 검증·수용률 이론과, 4권의 가중치 양자화는 3권 5장의 KV 양자화와 연결됩니다.
 5권 4장은 3권 7장의 P/D 분리를 풀 규모 산정과 요청 배정으로 이어갑니다.
 6권 5~6장은 더 많은 후보를 생성·검증할 때 3권의 캐시와 5권의 지연 측정이 어떻게 연결되는지 설명합니다.
+7권은 한 모델 복제본의 가중치와 KV를 GPU 랭크에 배치하고 GPU 간 통신까지 측정합니다.

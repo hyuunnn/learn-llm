@@ -31,3 +31,4 @@
 
 - [시리즈 1권](../1-speculative-decoding/) · [2권](../2-transformer-a-z/) · [3권](../3-kv-cache-optimization/) · [4권](../4-quantization/)
 - [다음 권 · 추론 모델은 어떻게 만들어지나](../6-reasoning-models/reasoning-book.html) — 여러 풀이를 생성·검증할 때의 지연과 토큰 예산
+- [7권 · 분산 추론](../7-distributed-inference/distributed-inference-book.html) — 한 워커 풀 안에서 가중치·KV·통신을 GPU에 배치하는 방법

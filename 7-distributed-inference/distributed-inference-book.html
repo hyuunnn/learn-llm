@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="TP·PP·DP·EP·DCP를 메모리, 통신, 실측으로 비교하는 분산 추론 학습서.">
+<title>분산 추론 — 모델을 여러 GPU에 어떻게 나누나</title>
+<style>
+:root{
+  --paper:#f1f6f5; --paper-deep:#e4eeeb; --card:#fcfefe;
+  --ink:#22262a; --soft:#565c63; --faint:#87909a;
+  --line:#e2dfe9; --line-soft:#e9ede8;
+  --target:#0f766e; --target-deep:#115e59; --target-soft:#e4f4f1;
+  --draft:#d97706; --draft-deep:#92400e; --draft-soft:#fdf3e0;
+  --ok:#059669; --ok-soft:#e6f4ee;
+  --bad:#dc2626; --bad-soft:#fdeaea;
+  --code-bg:#2a2733; --code-ink:#e6e8e2;
+  --serif:'Noto Serif KR','Noto Serif CJK KR','Apple SD Gothic Neo','Malgun Gothic',serif;
+  --sans:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  --mono:'SF Mono','Menlo','Consolas','Noto Sans Mono KR',monospace;
+  --sidebar-w:306px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:var(--serif); font-size:16.5px; line-height:1.9;
+  word-break:keep-all; overflow-wrap:break-word;
+}
+::selection{background:#c9ece7}
+
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--draft),var(--target));z-index:99;transition:width .1s linear}
+
+#sidebar{
+  position:fixed;top:0;left:0;bottom:0;width:var(--sidebar-w);
+  background:#f9fcfb;border-right:1px solid var(--line);
+  overflow-y:auto;z-index:50;padding:26px 20px 40px;
+}
+#sidebar .brand{font-family:var(--sans);font-weight:800;font-size:16.5px;line-height:1.4;margin-bottom:2px;color:var(--ink)}
+#sidebar .brand-sub{font-family:var(--sans);font-size:12px;color:var(--faint);margin-bottom:20px}
+#sidebar nav a{
+  display:flex;gap:9px;align-items:baseline;text-decoration:none;color:var(--soft);
+  font-family:var(--sans);font-size:13px;padding:5px 9px;border-radius:8px;line-height:1.45;
+  transition:background .15s,color .15s;
+}
+#sidebar nav a:hover{background:var(--target-soft);color:var(--target-deep)}
+#sidebar nav a.active{background:var(--target);color:#fff}
+#sidebar nav a .n{flex:none;width:30px;text-align:center;font-weight:700;font-size:12px;color:var(--faint)}
+#sidebar nav a.active .n{color:#fff}
+.reading-controls{display:contents}
+#menu-btn{display:none;font-family:var(--sans);font-size:13px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
+
+main{margin-left:var(--sidebar-w);padding:0 40px 80px}
+.page{max-width:860px;margin:0 auto}
+section.chapter{padding-top:88px}
+.ch-head{border-bottom:3px double var(--line);padding-bottom:26px;margin-bottom:38px}
+.kicker{font-family:var(--sans);font-weight:800;color:var(--target);font-size:14px;letter-spacing:.14em;margin-bottom:6px}
+.ch-title{font-family:var(--sans);font-weight:900;font-size:32px;line-height:1.35;margin:0 0 14px;letter-spacing:-.01em}
+.ch-lead{font-size:17px;color:var(--soft);line-height:1.95}
+h2{font-family:var(--sans);font-weight:800;font-size:23px;margin:52px 0 16px;letter-spacing:-.01em}
+h2 .secno{color:var(--target);margin-right:10px}
+h3{font-family:var(--sans);font-weight:700;font-size:18.5px;margin:34px 0 12px}
+p{margin:0 0 16px}
+strong{font-weight:700;color:var(--ink)}
+em{font-style:normal;background:linear-gradient(transparent 62%,#c9e8e1 62%);padding:0 1px}
+a{color:var(--target)}
+a:hover{text-decoration:none}
+ul,ol{margin:0 0 16px;padding-left:24px}
+li{margin:5px 0}
+
+.co{border-radius:12px;padding:17px 21px;margin:25px 0;border:1px solid;position:relative}
+.co .co-title{font-family:var(--sans);font-weight:800;font-size:14.5px;margin-bottom:8px;display:flex;align-items:center;gap:7px}
+.co p:last-child{margin-bottom:0}
+.co.intuition{background:#f0fbf8;border-color:#bfe3db}.co.intuition .co-title{color:var(--target-deep)}
+.co.math{background:var(--target-soft);border-color:#b8ddd7}.co.math .co-title{color:var(--target-deep)}
+.co.warn{background:var(--bad-soft);border-color:#f3caca}.co.warn .co-title{color:#991b1b}
+
+.formula{
+  font-family:Georgia,'Times New Roman',serif;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:16px 20px;margin:22px 0;text-align:center;font-size:17.5px;
+  overflow-x:auto;line-height:1.75;
+}
+.formula .note{display:block;font-family:var(--sans);font-size:12.5px;color:var(--faint);margin-top:8px;line-height:1.6}
+sup,sub{font-size:.72em}
+
+.cite{font-family:var(--sans);font-size:11.5px;font-weight:600;color:var(--target);background:var(--target-soft);border-radius:6px;padding:1px 6px;text-decoration:none;white-space:nowrap;margin:0 1px}
+.cite:hover{background:var(--target);color:#fff}
+
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:20px 22px;overflow-x:auto;font-family:var(--mono);font-size:13.5px;line-height:1.75;margin:22px 0}
+code{font-family:var(--mono);font-size:.88em;background:#e5ebe4;border-radius:5px;padding:1.5px 6px}
+pre code{background:none;padding:0;font-size:1em}
+
+.tbl-wrap{margin:24px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:13.5px;line-height:1.6}
+th{background:var(--paper-deep);text-align:left;padding:10px 13px;font-weight:700;border-bottom:2px solid var(--line);vertical-align:bottom}
+td{padding:9px 13px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+tr:last-child td{border-bottom:none}
+
+figure.fig{margin:30px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 18px 12px}
+figcaption{font-family:var(--sans);font-size:13px;color:var(--soft);padding:12px 6px 4px;border-top:1px dashed var(--line);margin-top:14px;line-height:1.7}
+figcaption b{color:var(--ink)}
+
+.widget{margin:32px 0;background:linear-gradient(180deg,#fbfefd,#eff7f5);border:1.5px solid #cad2e8;border-radius:16px;overflow:hidden;box-shadow:0 2px 14px rgba(40,90,60,.07)}
+.w-head{font-family:var(--sans);font-weight:800;font-size:15px;padding:14px 22px;background:#e1f0ed;border-bottom:1px solid #d2e7e2;display:flex;align-items:center;gap:9px}
+.w-body{padding:20px 22px 24px}
+.w-controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:16px;font-family:var(--sans);font-size:13px}
+.w-controls label{display:grid;gap:4px;flex:1 1 150px}
+.w-controls input{width:100%;margin:0;accent-color:var(--target)}
+.w-readout{font-family:var(--sans);font-size:14px;display:flex;flex-wrap:wrap;gap:10px 24px;margin:12px 0}
+.w-readout .kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-width:130px}
+.w-readout .kpi .v{font-size:21px;font-weight:800;color:var(--target);font-variant-numeric:tabular-nums}
+.w-readout .kpi .l{font-size:12px;color:var(--faint)}
+.w-note{font-family:var(--sans);font-size:13px;color:var(--soft);background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 16px;margin-top:12px;line-height:1.75}
+
+
+#cover{min-height:85vh;display:flex;flex-direction:column;justify-content:center;padding-top:60px}
+.cover-kicker{font-family:var(--sans);font-weight:700;color:var(--target);letter-spacing:.3em;font-size:14px;margin-bottom:18px}
+.cover-title{font-family:var(--sans);font-weight:900;font-size:52px;line-height:1.25;letter-spacing:-.02em;margin:0 0 8px}
+.cover-sub{font-size:20px;color:var(--soft);margin:14px 0 34px;line-height:1.9}
+.cover-start{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px;font-family:var(--sans)}
+.cover-start a{display:inline-block;padding:8px 15px;border-radius:8px;background:var(--target);color:#fff;text-decoration:none}
+.cover-start a:hover{background:var(--target-deep)}
+.cover-start a.secondary{color:var(--target-deep);background:var(--target-soft);border:1px solid var(--line)}
+.cover-start a.secondary:hover{border-color:var(--target)}
+.cover-meta{font-family:var(--sans);font-size:13.5px;color:var(--faint);line-height:2}
+
+.footnav{display:flex;justify-content:space-between;gap:14px;margin:70px 0 20px;font-family:var(--sans)}
+.footnav a{flex:1;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:14px 18px;background:var(--card);color:var(--soft);font-size:13px;line-height:1.5}
+.footnav a:hover{border-color:var(--target);color:var(--target-deep)}
+.footnav .dir{display:block;font-size:11px;letter-spacing:.15em;color:var(--faint);margin-bottom:3px}
+.footnav .next{text-align:right}
+
+.refs{font-family:var(--sans);font-size:14px}
+.refs .ref{display:flex;gap:14px;padding:13px 4px;border-bottom:1px solid var(--line-soft);line-height:1.7}
+.refs .ref .rid{flex:none;font-weight:800;color:var(--target);min-width:44px}
+.refs .ref > span:last-child{min-width:0;overflow-wrap:anywhere}
+.refs .ref .t{font-weight:700}
+.refs .ref .a{color:var(--soft);font-size:13px}
+.refs .ref .u{color:var(--target);font-size:12.5px;word-break:break-all}
+
+.glossary dt{font-family:var(--sans);font-weight:800;margin-top:18px;color:var(--target-deep)}
+.glossary dd{margin:6px 0 0;padding-left:16px;border-left:3px solid var(--line)}
+.toc-back{position:fixed;right:22px;bottom:22px;z-index:60;font-family:var(--sans);font-size:13px;background:#fff;border:1px solid var(--line);border-radius:99px;padding:9px 16px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.toc-back:hover{border-color:var(--target);color:var(--target)}
+
+@media(max-width:1080px){
+  html{scroll-padding-top:58px}
+  .reading-controls{display:flex;position:sticky;top:0;z-index:60;align-items:center;justify-content:space-between;padding:9px 14px;background:var(--paper);border-bottom:1px solid var(--line)}
+  .reading-controls .toc-back{position:static;padding:4px 10px;box-shadow:none;text-decoration:none}
+  #sidebar{visibility:hidden;transform:translateX(-100%);transition:transform .25s;box-shadow:0 0 40px rgba(0,0,0,.15)}
+  #sidebar.open{visibility:visible;transform:none;padding-top:64px}
+  #menu-btn{display:block}
+  main{margin-left:0;padding:0 20px 60px}
+  .cover-title{font-size:36px}
+}
+@media print{
+  #sidebar,#progress,.reading-controls,.footnav,.w-controls{display:none!important}
+  main{margin:0;padding:0}
+  section.chapter{page-break-before:always;padding-top:20px}
+  body{font-size:12px}
+}
+/* Wide figures and tables keep readable proportions on narrow screens. */
+.tbl-wrap{overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:var(--faint) var(--card)}
+.tbl-wrap:focus-visible{outline:2px solid var(--target);outline-offset:2px}
+.tbl-wrap table:where(:has(thead th:nth-child(3))){min-width:21rem}
+.tbl-wrap table:where(:has(thead th:nth-child(4))){min-width:29rem}
+.tbl-wrap th,.tbl-wrap td{overflow-wrap:anywhere}
+.tbl-wrap[data-scrollable]{margin-bottom:0}
+.scroll-hint{font:600 12px/1.5 var(--sans);color:var(--soft);margin:8px 0 0}
+.tbl-wrap + .scroll-hint{margin:8px 4px 24px}
+@media(max-width:600px){
+  figure.fig{padding:12px 10px 8px}
+  .tbl-wrap th,.tbl-wrap td{padding:8px 10px}
+}
+@media print{
+  .tbl-wrap{overflow:visible}
+  .tbl-wrap table{min-width:0}
+  .scroll-hint{display:none}
+}
+:focus-visible{outline:2px solid var(--target);outline-offset:3px}
+.cover-desc{max-width:680px}
+.cover-meta{color:var(--soft)}
+#sidebar .brand a{color:inherit;text-decoration:none}
+#sidebar nav a{padding:7px 9px}
+.formula{overflow-wrap:anywhere}
+.formula .note{color:var(--soft)}
+figure.fig{break-inside:avoid}
+.step-flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));list-style:none;padding:0;margin:0;gap:22px;font:500 13px/1.6 var(--sans);counter-reset:flow}
+.step-flow li{position:relative;margin:0;padding:14px 12px;border:1px solid var(--line);border-radius:10px;background:var(--target-soft);counter-increment:flow}
+.step-flow li::before{content:counter(flow);display:block;color:var(--target-deep);font-weight:800;margin-bottom:2px}
+.step-flow li:not(:last-child)::after{content:"→";position:absolute;right:-19px;top:50%;transform:translateY(-50%);color:var(--target-deep);font-weight:800}
+.step-flow strong{display:block;margin-bottom:4px;line-height:1.35}
+.widget .w-head{margin:0;letter-spacing:normal;line-height:1.5}
+.widget .w-body{container-type:inline-size}
+.widget output{font-variant-numeric:tabular-nums}
+.w-controls input{min-width:0}
+.w-controls output{color:var(--target-deep);font-weight:800}
+.w-readout .kpi .l{color:var(--soft)}
+@media(max-width:620px){
+  .step-flow{grid-template-columns:1fr;gap:17px}
+  .step-flow li:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-17px;transform:none;line-height:16px}
+  .w-body{padding:16px}
+  .w-head{padding:12px 16px}
+}
+@container(max-width:320px){
+  .w-readout .kpi{min-width:0;flex:1 1 95px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.fields{margin-bottom:17px}
+.fields select{width:100%;min-width:0;font:inherit;color:var(--ink);background:var(--card);padding:7px;border:1px solid var(--line);border-radius:7px}
+.w-readout .kpi{flex:1 1 120px}
+.timeline th,.timeline td{text-align:center}
+.timeline .slot-a{background:var(--target-soft);color:var(--target-deep)}
+.timeline .slot-b{background:var(--ok-soft);color:var(--ok)}
+.timeline .slot-c{background:var(--draft-soft);color:var(--draft-deep)}
+.timeline .idle{color:var(--soft)}
+.matrix-example{font-variant-numeric:tabular-nums}
+.metric-guide dt{font-family:var(--sans);font-weight:800}
+.metric-guide dd{margin:0 0 12px;padding-left:14px;border-left:3px solid var(--line)}
+.output-note{margin-bottom:0}
+.fig .tbl-wrap{margin:0}
+.fig .scroll-hint{margin:7px 0 0}
+.tbl-wrap table.timeline{min-width:34rem}
+@media print{.tbl-wrap table.timeline{min-width:0}}
+</style>
+</head>
+<body id="page-start">
+<div id="progress" aria-hidden="true"></div>
+<div class="reading-controls">
+  <button id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">☰ 목차</button>
+  <a class="toc-back" id="top-btn" href="#page-start" hidden>맨 위로 ↑</a>
+</div>
+<aside id="sidebar">
+  <div class="brand"><a href="../index.html">LLM 학습 시리즈</a></div>
+  <div class="brand-sub">7권 · 분산 추론</div>
+  <nav id="toc" aria-label="7권 목차">
+    <a href="#cover"><span class="n">—</span>표지</a>
+    <a href="#ch0"><span class="n">0</span>배치의 다섯 축</a>
+    <a href="#ch1"><span class="n">1</span>랭크별 메모리 산정</a>
+    <a href="#ch2"><span class="n">2</span>텐서 병렬</a>
+    <a href="#ch3"><span class="n">3</span>집단 통신과 토폴로지</a>
+    <a href="#ch4"><span class="n">4</span>파이프라인 병렬</a>
+    <a href="#ch5"><span class="n">5</span>데이터 병렬과 전문가 병렬</a>
+    <a href="#ch6"><span class="n">6</span>디코드 문맥 병렬</a>
+    <a href="#ch7"><span class="n">7</span>벤치마크와 병목 진단</a>
+    <a href="#ch8"><span class="n">8</span>8-GPU 배치 비교</a>
+    <a href="#app-a"><span class="n">A</span>용어집</a>
+    <a href="#app-b"><span class="n">B</span>참고문헌</a>
+  </nav>
+</aside>
+<main>
+<div class="page">
+<section class="chapter" id="cover" tabindex="-1">
+  <div class="cover-kicker">LLM 학습 시리즈 · 7권</div>
+  <h1 class="cover-title">분산 추론</h1>
+  <p class="cover-sub">모델을 여러 GPU에 어떻게 나누나</p>
+  <p class="cover-desc">GPU를 두 배로 늘렸는데 첫 토큰이 늦어진다면 어떤 값을 먼저 볼까요? 가중치와 KV가 GPU에 나뉘는 방법부터 TP의 집단 통신, PP의 빈 슬롯, MoE의 토큰 이동까지 숫자로 추적합니다. 마지막에는 GPU 여덟 장을 같은 예산으로 놓고 세 가지 배치를 비교합니다.</p>
+  <p class="cover-meta">버전 1.0 · 2026년 11월 · 그림 3종 · 인터랙티브 2종 · 참고문헌 19건<br>
+    <a href="../index.html">시리즈 전체</a> · <a href="../5-serving/serving-book.html#ch4">5권 · 클러스터 스케줄링</a> · <a href="../6-reasoning-models/reasoning-book.html#ch8">6권 · 롤아웃 워커</a>
+  </p>
+  <div class="cover-start"><a href="#ch0">읽기 시작 →</a><a class="secondary" href="#ch8">8-GPU 비교 사례 →</a></div>
+</section>
+
+<section class="chapter" id="ch0" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제0장 · 배치 지도</div><h2 class="ch-title">어느 축을 나누고, 어디서 다시 모으나</h2>
+    <p class="ch-lead">3권은 KV 캐시를, 4권은 가중치를, 5권은 요청에 시간을 배정하는 스케줄러를 다뤘습니다. 이 책에서는 같은 모델의 한 실행에 누가 참여하고, 결과를 합치기 위해 무엇을 주고받는지 봅니다.</p>
+  </div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th scope="col">방식</th><th scope="col">나누는 축</th><th scope="col">요청 처리 중 주고받는 것</th></tr></thead>
+    <tbody>
+      <tr><td><strong>TP</strong> · 텐서 병렬</td><td>한 층의 행렬·어텐션 헤드</td><td>같은 토큰을 처리하는 랭크 사이의 부분 결과</td></tr>
+      <tr><td><strong>PP</strong> · 파이프라인 병렬</td><td>연속된 층 묶음</td><td>인접한 단계 사이의 활성값</td></tr>
+      <tr><td><strong>DP</strong> · 데이터 병렬</td><td>복제본마다 독립 요청 묶음</td><td>밀집 모델의 독립 복제본이라면 모델 순전파 중 공유할 값이 없음</td></tr>
+      <tr><td><strong>EP</strong> · 전문가 병렬</td><td>MoE 전문가</td><td>라우팅된 토큰 활성값과 전문가 출력</td></tr>
+      <tr><td><strong>DCP</strong> · 디코드 문맥 병렬</td><td>기존 KV의 문맥 길이</td><td>부분 어텐션과 합치는 데 필요한 통계</td></tr>
+    </tbody>
+  </table></div>
+  <p><strong>랭크(rank)</strong>는 분산 연산에 참여하는 프로세스의 식별자입니다. 예제에서는 랭크 하나가 GPU 하나를 쓴다고 가정합니다. 밀집 모델에서 독립 복제본에 TP와 PP를 조합하면 GPU 수는 보통 <strong>DP × TP × PP</strong>입니다. MoE의 EP와 디코드 문맥 병렬은 이미 존재하는 랭크 그룹을 다시 구성할 수 있습니다. 엔진 설정을 보고 실제 그룹을 확인합니다. <a class="cite" href="#ref-2">[2]</a><a class="cite" href="#ref-4">[4]</a><a class="cite" href="#ref-8">[8]</a><a class="cite" href="#ref-9">[9]</a></p>
+  <div class="co intuition"><div class="co-title">5권의 P/D 분리와 이어지는 지점</div><p>5권의 P/D 분리는 요청의 프리필과 디코드를 서로 다른 워커 풀에서 수행하고 KV를 인계합니다. 각 풀 안에서는 TP·PP·EP 같은 방식을 따로 선택할 수 있습니다. 프리필 풀에서 GPU당 메모리에 맞는 배치와 디코드 풀에서 토큰 지연에 맞는 배치가 다를 때, KV 전송까지 포함해 비교합니다. <a class="cite" href="#ref-16">[16]</a></p></div>
+  <div class="footnav">
+    <a href="#cover"><span class="dir">← 이전</span>표지</a>
+    <a class="next" href="#ch1"><span class="dir">다음 →</span>랭크별 메모리 산정</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch1" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제1장 · 메모리 산정</div><h2 class="ch-title">모델 크기에서 랭크별 용량으로</h2>
+    <p class="ch-lead">모든 GPU의 메모리를 합하면 가중치보다 커도, 가장 바쁜 GPU에 가중치·KV·실행 버퍼가 함께 들어가야 요청을 받을 수 있습니다.</p>
+  </div>
+  <h3>1.1 적재 비용과 요청마다 드는 비용</h3>
+  <p>모형의 파라미터를 70×10<sup>9</sup>개, BF16을 2바이트로 놓으면 가중치만 약 130.39 GiB입니다. 80층, Q 헤드 64개, KV 헤드 8개, 헤드 차원 128인 70B급 GQA 모형을 사용합니다. BF16 KV는 전체 모델에서 토큰당 <strong>2 × 80 × 8 × 128 × 2 = 327,680바이트</strong>입니다. 따라서 8,192토큰 요청 하나의 KV는 2.50 GiB입니다. 입력과 생성 결과가 차지하는 캐시 토큰을 모두 합한 길이를 뜻합니다. <a class="cite" href="#ref-3">[3]</a><a class="cite" href="#ref-17">[17]</a></p>
+  <div class="formula">
+    W<sub>rank</sub> ≈ (파라미터 수 × 가중치 바이트) / (TP × PP)
+    <br>
+    KV<sub>rank,req</sub> = 2 × 랭크의 층 수 × 랭크의 KV 헤드 수 × 헤드 차원 × KV 바이트 × 문맥 길이
+    <span class="note">가중치 식은 완전히 균등한 분할을 가정합니다. 임베딩·출력 헤드·복제 파라미터, 페이지 반올림과 메타데이터, 활성값·작업 버퍼는 실제 사용량에 더해질 수 있습니다.</span>
+  </div>
+  <p>TP=4, PP=1이면 8개 KV 헤드를 GPU당 2개씩 맡을 수 있습니다. 가중치는 랭크당 약 32.60 GiB, 요청 하나의 KV는 0.625 GiB입니다. 용량을 늘릴 때 어떤 항이 얼마나 줄어드는지는 따로 계산해야 합니다. 예를 들어 TP=16이면 8개의 KV 헤드 중 일부를 넘겨주는 방식으로 쪼갤 수 없어, 헤드 단위의 일반적인 배치에서는 같은 KV 헤드를 여러 랭크에 복제합니다. <a class="cite" href="#ref-4">[4]</a></p>
+  <section class="widget" aria-labelledby="memory-demo">
+    <h3 class="w-head" id="memory-demo">데모 ① · TP·PP를 바꿔 랭크별 메모리 계산하기</h3>
+    <div class="w-body">
+      <div class="w-controls fields">
+        <label for="mem-tp">텐서 병렬 TP<select id="mem-tp"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option></select></label>
+        <label for="mem-pp">파이프라인 병렬 PP<select id="mem-pp"><option selected>1</option><option>2</option><option>4</option></select></label>
+        <label for="mem-cap">GPU당 HBM (GiB)<select id="mem-cap"><option>24</option><option>48</option><option selected>80</option><option>96</option></select></label>
+        <label for="mem-context">요청당 캐시 토큰<select id="mem-context"><option>2048</option><option selected>8192</option><option>32768</option><option>131072</option></select></label>
+      </div>
+      <div class="w-readout">
+        <div class="kpi"><div class="v"><output id="mem-ranks">4</output></div><div class="l">복제본당 GPU</div></div>
+        <div class="kpi"><div class="v"><output id="mem-weights">32.60 GiB</output></div><div class="l">랭크당 가중치</div></div>
+        <div class="kpi"><div class="v"><output id="mem-kv">0.625 GiB</output></div><div class="l">요청 하나의 랭크당 KV</div></div>
+        <div class="kpi"><div class="v"><output id="mem-fit">63</output></div><div class="l">복제본의 동시 요청 수 추정</div></div>
+      </div>
+      <p class="w-note output-note" id="mem-note">GPU당 8 GiB의 실행 여유를 따로 둔 모형입니다. KV 헤드는 랭크당 2개이며, 시스템 전체에 헤드 복제가 없습니다.</p>
+    </div>
+  </section>
+  <h3>1.2 운영에서 빼야 할 여유</h3>
+  <p>데모의 8 GiB는 비교를 위한 가정입니다. 실제로는 엔진이 보고하는 가용 KV 토큰 수, 시작 시 프로파일링, CUDA 그래프·통신 버퍼, 프리필 활성값의 최대치를 확인합니다. 긴 요청이 일부만 들어오는 서비스라면 평균 길이로 채운 표 하나보다 <strong>짧은 분포와 긴 꼬리를 넣은 테스트</strong>가 낫습니다. 같은 모델이라도 PP 단계의 층 수와 헤드 배치, 임베딩 위치가 다르면 가장 작은 잔여 용량의 단계가 결정적입니다. <a href="../3-kv-cache-optimization/kv-cache-book.html#ch8">3권 8장</a> · <a class="cite" href="#ref-2">[2]</a></p>
+  <div class="footnav">
+    <a href="#ch0"><span class="dir">← 이전</span>배치의 다섯 축</a>
+    <a class="next" href="#ch2"><span class="dir">다음 →</span>텐서 병렬</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch2" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제2장 · 텐서 병렬</div><h2 class="ch-title">한 층을 나눌 때 언제 합쳐야 하나</h2>
+    <p class="ch-lead">텐서 병렬은 각 GPU가 같은 배치의 일부 계산을 합니다. 첫 선형층의 출력을 쪼갠 채 다음 선형층에 전달할 수 있으면, 합치는 통신을 한 번 줄일 수 있습니다.</p>
+  </div>
+  <h3>2.1 열 분할 뒤 행 분할</h3>
+  <p>토큰 수를 <i>M</i>, 은닉 차원을 <i>d</i>, 중간 차원을 <i>f</i>라 하겠습니다. 입력 X는 [<i>M</i>, <i>d</i>], 첫 가중치 W<sub>up</sub>은 [<i>d</i>, <i>f</i>], 두 번째 W<sub>down</sub>은 [<i>f</i>, <i>d</i>]입니다. TP=2라면 W<sub>up</sub>을 출력 특성 기준으로 두 조각, W<sub>down</sub>을 같은 중간 차원의 행 기준으로 두 조각 나눕니다. <a class="cite" href="#ref-1">[1]</a></p>
+  <figure class="fig">
+    <ol class="step-flow" aria-label="텐서 병렬 MLP 계산 순서">
+      <li><strong>입력 X 복제</strong>두 랭크가 [M, d]를 읽습니다.</li>
+      <li><strong>출력 차원 분할</strong>각 랭크에서 [M, f/2]를 만들고 활성화합니다.</li>
+      <li><strong>부분 출력</strong>맞는 W_down 행을 곱해 각각 [M, d]를 얻습니다.</li>
+      <li><strong>AllReduce 합</strong>부분 출력의 합을 구해 두 랭크에 둡니다.</li>
+    </ol>
+    <figcaption><b>그림 2-1.</b> 열 분할과 행 분할의 연결. 중간 활성화가 원소별이면 두 랭크가 자기 몫을 그대로 처리할 수 있습니다.</figcaption>
+  </figure>
+  <div class="formula">
+    Y = φ(X W<sub>up,0</sub>) W<sub>down,0</sub> + φ(X W<sub>up,1</sub>) W<sub>down,1</sub>
+    <span class="note">두 항 모두 [M, d]입니다. SwiGLU에서는 gate와 up을 같은 중간 채널로 맞추면 원소별 게이트 곱도 각 랭크에서 계산할 수 있습니다.</span>
+  </div>
+  <p class="matrix-example">중간 활성값 [2, 3, 5, 7]을 두 랭크에 [2, 3]과 [5, 7]로 둘 때, 출력 한 채널의 W<sub>down</sub> 계수가 [1, −1, 2, 1]이면 부분 합은 −1과 17입니다. AllReduce 후 각 랭크에서 합 16을 얻습니다. 부동소수점에서는 합산 순서에 따라 마지막 자리 반올림이 달라질 수 있습니다.</p>
+  <h3>2.2 어텐션 헤드와 KV의 배치</h3>
+  <p>다른 Q 헤드끼리는 어텐션을 각각 계산할 수 있으므로, Q·K·V 프로젝션과 헤드 계산을 나눈 뒤 출력 프로젝션에서 부분 합을 모으는 구현이 가능합니다. GQA에서는 Q의 수와 KV의 수가 다릅니다. 64Q/8KV의 예에서 TP=4는 랭크당 16Q/2KV를 받습니다. TP=16이면 랭크당 Q는 4개인데, KV 한 헤드를 두 랭크가 공유하는 형태가 됩니다. 헤드 수가 나뉘어 떨어지지 않으면 지원 규칙이 모델과 엔진에 따라 달라집니다. <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-3">[3]</a><a class="cite" href="#ref-4">[4]</a></p>
+  <p>기본적인 밀집 블록에서 어텐션 출력과 MLP 출력에 각각 AllReduce가 있으면 레이어당 두 번의 합산이 나옵니다. 이 책의 통신 데모는 그 경로를 모델링합니다. 시퀀스 병렬, 연산 융합, 독립적인 임베딩·출력 헤드 샤딩을 쓴 실제 엔진에서는 연산 수와 형태를 타임라인으로 확인합니다. <a class="cite" href="#ref-1">[1]</a></p>
+  <div class="footnav">
+    <a href="#ch1"><span class="dir">← 이전</span>랭크별 메모리 산정</a>
+    <a class="next" href="#ch3"><span class="dir">다음 →</span>집단 통신과 토폴로지</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch3" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제3장 · GPU 간 통신</div><h2 class="ch-title">집단 통신의 크기와 시간을 따로 세기</h2>
+    <p class="ch-lead">같은 양의 데이터를 옮겨도 한 번 크게 보내는 경우와 여러 층에서 조금씩 기다리는 경우는 지연이 다릅니다. 토큰마다 거치는 동기화의 횟수를 함께 세어야 합니다.</p>
+  </div>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th scope="col">연산</th><th scope="col">랭크마다 남는 결과</th><th scope="col">쓰이는 곳</th></tr></thead>
+    <tbody>
+      <tr><td>AllReduce</td><td>같은 위치의 값들을 합친 전체 결과</td><td>TP의 부분 출력 합</td></tr>
+      <tr><td>ReduceScatter</td><td>합한 결과 중 자기 조각</td><td>다음 연산도 분할된 결과를 받는 경로</td></tr>
+      <tr><td>AllGather</td><td>모든 랭크의 조각을 순서대로 연결한 결과</td><td>분할된 값을 한곳에서 모두 읽어야 할 때</td></tr>
+      <tr><td>AllToAll</td><td>다른 랭크들이 자신 앞으로 보낸 조각</td><td>MoE에서 전문가가 있는 곳으로 토큰을 보낼 때</td></tr>
+    </tbody>
+  </table></div>
+  <p>AllReduce를 ReduceScatter와 AllGather로 구성할 수 있습니다. 랭크 <i>P</i>개에 입력이 랭크당 <i>S</i>바이트라면, 균등 링은 각 단계에서 <i>S</i>/<i>P</i>바이트씩 보내고 두 과정이 각각 <i>P</i>−1단계를 밟습니다. 따라서 <strong>랭크당 송신량</strong>은 2(<i>P</i>−1)<i>S</i>/<i>P</i>입니다. 수신량을 더한 값이나 모든 랭크의 송신량과 구분합니다. <a class="cite" href="#ref-5">[5]</a><a class="cite" href="#ref-6">[6]</a></p>
+  <div class="formula">
+    T<sub>ring</sub> ≈ 2(P − 1) α + [2(P − 1) S / P] / B
+    <span class="note">α는 한 링 단계의 시작 지연, B는 단계당 유효 단방향 대역폭입니다. 이상화된 단일 링 비용입니다. 실제 NCCL은 토폴로지·메시지 크기·버전에 따라 다른 알고리즘·프로토콜을 쓸 수 있습니다.</span>
+  </div>
+  <section class="widget" aria-labelledby="ring-demo">
+    <h3 class="w-head" id="ring-demo">데모 ② · 디코드 스텝에서 AllReduce 비용 쌓아 보기</h3>
+    <div class="w-body">
+      <div class="w-controls fields">
+        <label for="ring-p">TP 랭크 수<select id="ring-p"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option></select></label>
+        <label for="ring-tokens"><span>스텝의 토큰 <output id="ring-tokens-label" for="ring-tokens">64개</output></span><input type="range" min="16" max="1024" step="16" value="64" id="ring-tokens"></label>
+        <label for="ring-bandwidth"><span>유효 대역폭 <output id="ring-bandwidth-label" for="ring-bandwidth">100 GB/s</output></span><input type="range" min="10" max="400" step="10" value="100" id="ring-bandwidth"></label>
+        <label for="ring-latency"><span>단계 지연 α <output id="ring-latency-label" for="ring-latency">2 µs</output></span><input type="range" min="1" max="20" value="2" id="ring-latency"></label>
+      </div>
+      <div class="w-readout">
+        <div class="kpi"><div class="v"><output id="ring-payload">1.00 MiB</output></div><div class="l">AllReduce 입력 / 랭크</div></div>
+        <div class="kpi"><div class="v"><output id="ring-sent">1.50 MiB</output></div><div class="l">링 송신 / 랭크</div></div>
+        <div class="kpi"><div class="v"><output id="ring-event">27.73 µs</output></div><div class="l">AllReduce 한 번 추정</div></div>
+        <div class="kpi"><div class="v"><output id="ring-total">4.44 ms</output></div><div class="l">80층 스텝의 통신 합계 추정</div></div>
+      </div>
+      <p class="w-note output-note">은닉 차원 8,192, 활성값 BF16, 층마다 2회, 연산과 통신의 중첩 0을 가정합니다. 메시지 크기와 통신의 직렬 합계만 계산합니다.</p>
+    </div>
+  </section>
+  <h3>3.1 로컬 GPU와 노드 간 경로를 구분한다</h3>
+  <p>GPU 번호가 연속이어도 서로 같은 NVLink/NVSwitch 도메인에 있는지는 토폴로지를 확인해야 합니다. PCIe 스위치, 소켓 간 경로, GPU와 NIC의 거리도 영향을 줍니다. GPU 간 로컬 링크와 노드 간 InfiniBand·RoCE 경로가 섞이면 가장 좁은 연결이나 공유 NIC가 관측값을 제한할 수 있습니다. 장비의 명목 대역폭을 그대로 <i>B</i>에 넣기 전에, 같은 랭크 배치와 메시지 크기에서 집단 통신을 잽니다. <a class="cite" href="#ref-2">[2]</a><a class="cite" href="#ref-14">[14]</a></p>
+  <p><code>nccl-tests</code>의 <code>algbw</code>는 연산 입력 크기 ÷ 시간입니다. AllReduce의 <code>busbw</code>는 여기에 2(<i>P</i>−1)/<i>P</i>를 곱한 환산치입니다. 같은 결과에 대한 두 지표이므로 링크 대역폭·토큰 지연과 비교할 때 어느 값을 쓰는지 기록합니다. 작은 메시지 구간에서는 속도보다 지연 자체를 읽는 편이 낫습니다. <a class="cite" href="#ref-6">[6]</a></p>
+  <div class="footnav">
+    <a href="#ch2"><span class="dir">← 이전</span>텐서 병렬</a>
+    <a class="next" href="#ch4"><span class="dir">다음 →</span>파이프라인 병렬</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch4" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제4장 · 파이프라인 병렬</div><h2 class="ch-title">층을 나누면 한 요청은 순서대로 이동한다</h2>
+    <p class="ch-lead">PP는 연속된 층을 여러 단계에 나눕니다. 가중치와 해당 층의 KV는 단계에 남고, 다음 단계에 넘기는 것은 해당 시점의 활성값입니다.</p>
+  </div>
+  <figure class="fig">
+    <div class="tbl-wrap"><table class="timeline">
+      <thead><tr><th scope="col">GPU 단계</th><th scope="col">슬롯 1</th><th scope="col">슬롯 2</th><th scope="col">슬롯 3</th><th scope="col">슬롯 4</th><th scope="col">슬롯 5</th></tr></thead>
+      <tbody>
+        <tr><td>단계 1</td><td class="slot-a">A</td><td class="slot-b">B</td><td class="slot-c">C</td><td class="idle">대기</td><td class="idle">대기</td></tr>
+        <tr><td>단계 2</td><td class="idle">대기</td><td class="slot-a">A</td><td class="slot-b">B</td><td class="slot-c">C</td><td class="idle">대기</td></tr>
+        <tr><td>단계 3</td><td class="idle">대기</td><td class="idle">대기</td><td class="slot-a">A</td><td class="slot-b">B</td><td class="slot-c">C</td></tr>
+      </tbody>
+    </table></div>
+    <figcaption><b>그림 4-1.</b> 속도가 같은 순전파 단계 세 개와 독립 작업 A·B·C. 채우고 비우는 동안에는 일부 단계가 기다립니다. GPipe의 층·작업 분할 원리를 순전파만 있는 모형으로 옮겼습니다. <a class="cite" href="#ref-7">[7]</a></figcaption>
+  </figure>
+  <h3>4.1 파이프라인 버블을 계산하기</h3>
+  <p>속도가 같은 단계 <i>P</i>개에 독립 작업 <i>M</i>개를 한 슬롯씩 넣고 전송을 무시하면 <strong><i>M</i> + <i>P</i> − 1</strong> 슬롯이 필요합니다. 유효 슬롯은 <i>P M</i>개, 모든 단계의 슬롯 합은 <i>P</i>(<i>M</i>+<i>P</i>−1)개입니다. 따라서 이용률은 <strong><i>M</i>/(<i>M</i>+<i>P</i>−1)</strong>입니다. 위 그림에서는 9/15 = 60%입니다. 작업 하나는 마지막 단계까지 가야 하므로, 이 모형에서 A는 단계 세 개를 모두 지난 뒤 나옵니다.</p>
+  <p>자기회귀 디코드는 앞 스텝의 결과가 다음 입력을 결정합니다. 독립 요청이나 마이크로배치가 충분해야 중간 슬롯을 다른 작업으로 채울 수 있습니다. 실제로 단계가 불균형하면 가장 느린 단계가 지속 처리율을 제한하고, 가중치가 많이 놓인 단계는 KV 용량까지 제한할 수 있습니다. 평균 층 실행 시간과 함께 <strong>단계별 HBM·타임라인</strong>을 봅니다. <a class="cite" href="#ref-2">[2]</a></p>
+  <h3>4.2 TP와 PP의 통신 경계</h3>
+  <p>TP=4, PP=2를 두 노드에 배치할 때, 한 노드 안의 네 GPU를 TP 그룹 하나로 만들고 노드 사이에는 PP 단계 경계만 두는 구성을 비교할 수 있습니다. TP의 층 내부 집단 연산이 노드 간 네트워크를 매층 통과하는 상황과, PP 경계에서 활성값을 주고받는 상황은 통신 횟수와 분포가 다릅니다. 이 배치의 이점은 네트워크뿐 아니라 단계 시간, 프리필과 디코드의 부하, 필요한 복제본 수에 따라 달라집니다. <a class="cite" href="#ref-2">[2]</a><a class="cite" href="#ref-14">[14]</a></p>
+  <div class="footnav">
+    <a href="#ch3"><span class="dir">← 이전</span>집단 통신과 토폴로지</a>
+    <a class="next" href="#ch5"><span class="dir">다음 →</span>데이터 병렬과 전문가 병렬</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch5" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제5장 · 데이터와 전문가 병렬</div><h2 class="ch-title">요청을 복제본으로, 토큰을 전문가로</h2>
+    <p class="ch-lead">밀집 모델은 복제본별로 요청을 독립 처리할 수 있습니다. MoE에서는 어텐션이 독립이어도 특정 토큰이 다른 GPU의 전문가를 찾아 이동할 수 있습니다.</p>
+  </div>
+  <h3>5.1 DP는 각 복제본에 가중치와 KV 공간을 둔다</h3>
+  <p>TP=4인 밀집 모델 복제본을 두 개 띄우면 총 여덟 GPU가 필요합니다. 한 복제본의 KV 캐시를 다른 복제본이 자동으로 공유하지는 않으므로, 어떤 복제본으로 요청을 보낼지가 중요합니다. 캐시 있는 복제본이 꽉 차면 재계산이 빨라질 수도 있습니다. 5권의 <a href="../5-serving/serving-book.html#ch3">캐시 인식 라우팅</a>처럼 캐시 절약량과 대기 시간을 함께 봅니다. <a class="cite" href="#ref-8">[8]</a></p>
+  <h3>5.2 EP의 dispatch와 combine</h3>
+  <figure class="fig">
+    <ol class="step-flow" aria-label="전문가 병렬의 한 층 계산">
+      <li><strong>라우팅</strong>토큰별 top-k 전문가와 결합 가중치를 정합니다.</li>
+      <li><strong>Dispatch</strong>토큰을 해당 전문가가 있는 랭크로 보냅니다.</li>
+      <li><strong>전문가 계산</strong>도착한 토큰을 전문가별로 묶어 FFN을 실행합니다.</li>
+      <li><strong>Combine</strong>출력을 되돌려 원래 순서에 맞춰 가중합합니다.</li>
+    </ol>
+    <figcaption><b>그림 5-1.</b> 전문가 병렬 순서. 워크로드에 따라 개별 토큰이 여러 전문가, 여러 GPU로 이동할 수 있습니다. <a class="cite" href="#ref-10">[10]</a><a class="cite" href="#ref-11">[11]</a></figcaption>
+  </figure>
+  <p>한 층에 토큰 1,024개, top-k=2, 은닉 차원 4,096, BF16이고 토큰·전문가 쌍의 75%가 원격 랭크에 도착한다고 가정합니다. 각 쌍이 활성값을 한 번 보낸다면 <strong>1,024 × 2 × 0.75 × 4,096 × 2바이트 = 12 MiB</strong>입니다. 같은 크기로 결과도 돌려보낸다면 왕복 송신 합계가 24 MiB입니다. 이는 모든 랭크의 송신량을 더한 값으로, 단일 링크의 전송량과 다릅니다. 같은 목적지의 중복 전송을 합치거나, 전송 정밀도가 달라지거나, 메타데이터가 붙으면 실측은 달라집니다. <a class="cite" href="#ref-9">[9]</a><a class="cite" href="#ref-11">[11]</a></p>
+  <p>랭크 네 곳에 토큰 배정이 [90, 20, 20, 10]으로 쏠리면 최대/평균은 90/35 ≈ 2.57입니다. 합계가 같아도 한 랭크가 늦으면 combine 시점에 다른 랭크가 기다릴 수 있습니다. 실제로는 토큰 수와 함께 랭크별 디스패치·계산·결합 시간, 원격 경로 비율을 봅니다. 전문가 위치를 다시 정하거나 인기 전문가를 복제하는 EPLB는 부하를 분산할 수 있지만 가중치가 더 들어갑니다. <a class="cite" href="#ref-9">[9]</a><a class="cite" href="#ref-18">[18]</a></p>
+  <div class="co intuition"><div class="co-title">MoE에서는 어텐션과 FFN의 분산 방식이 달라질 수 있다</div><p>vLLM 문서의 DP+EP 예제는 어텐션을 각 DP 엔진에서 처리하고, 전문가 층은 TP × DP 크기의 그룹에 배치합니다. 밀집 DP의 독립 복제본 모델을 그대로 적용하면 전문가 층 사이의 전송이나 참여 랭크 동기화를 빠뜨립니다. <a class="cite" href="#ref-8">[8]</a><a class="cite" href="#ref-9">[9]</a></p></div>
+  <div class="footnav">
+    <a href="#ch4"><span class="dir">← 이전</span>파이프라인 병렬</a>
+    <a class="next" href="#ch6"><span class="dir">다음 →</span>디코드 문맥 병렬</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch6" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제6장 · 디코드 문맥 병렬</div><h2 class="ch-title">길이 방향으로 KV를 쪼개도 같은 답을 얻는 법</h2>
+    <p class="ch-lead">TP로 KV 헤드를 다 나눈 뒤에는 문맥 길이 방향으로 KV를 더 나눌 수 있습니다. 각 조각에서 계산한 어텐션은 softmax의 분모가 다르므로 그 분모의 정보를 함께 가져와야 합니다.</p>
+  </div>
+  <h3>6.1 KV 복제 대신 서로 다른 토큰을 저장하기</h3>
+  <p>64Q/8KV인 예에서 TP=16이면 같은 KV 헤드를 두 랭크가 저장합니다. 그 두 랭크가 토큰 위치를 나눠 갖도록 DCP=2를 적용하는 배치를 생각할 수 있습니다. 이상적으로 KV 복제분을 절약하며, 디코드 어텐션에서 쿼리와 부분 결과를 모으는 통신이 추가됩니다. 실제 저장 용량은 블록 배치와 어텐션 백엔드에 따라 확인합니다. vLLM의 디코드 문맥 병렬은 기존 TP 랭크 안에서 KV 위치를 나누므로 GPU 수를 DCP 크기로 다시 곱하지 않습니다. <a class="cite" href="#ref-4">[4]</a></p>
+  <h3>6.2 softmax를 안정적으로 병합하기</h3>
+  <p>한 쿼리와 한 헤드에 대해, 어텐션 점수 <i>s</i><sub>j,i</sub>와 값 벡터 <i>V</i><sub>j,i</sub>가 조각 <i>j</i>에 있다고 합시다. 마스크로 제외된 위치는 계산에서 빼고, 유효한 위치가 있는 조각만 병합합니다. 각 조각의 최댓값 <i>m</i><sub>j</sub>를 기준으로 지수를 계산하면 수치 오버플로를 피할 수 있습니다. <a class="cite" href="#ref-12">[12]</a></p>
+  <div class="formula">
+    m<sub>j</sub> = max<sub>i</sub> s<sub>j,i</sub>,
+    &nbsp; Z<sub>j</sub> = ∑<sub>i</sub> exp(s<sub>j,i</sub> − m<sub>j</sub>),
+    &nbsp; U<sub>j</sub> = ∑<sub>i</sub> exp(s<sub>j,i</sub> − m<sub>j</sub>) V<sub>j,i</sub>
+    <br>
+    m = max<sub>j</sub> m<sub>j</sub>,
+    &nbsp; 출력 = [∑<sub>j</sub> exp(m<sub>j</sub> − m) U<sub>j</sub>] / [∑<sub>j</sub> exp(m<sub>j</sub> − m) Z<sub>j</sub>]
+    <span class="note">각 조각에서 빼 준 기준을 전체 최댓값으로 맞춰 더합니다. 실수 연산에서 전체 KV를 한꺼번에 본 softmax와 같은 식이며, 실제 계산에서는 반올림 차이가 생길 수 있습니다.</span>
+  </div>
+  <p>점수 [0, 0]과 값 [0, 2]인 조각은 가중치 합 2와 출력 1을, 점수 [log 4]와 값 [10]인 조각은 가중치 합 4와 출력 10을 가집니다. 단순 평균은 5.5이고 올바른 병합은 (2 × 1 + 4 × 10)/6 = <strong>7</strong>입니다. 아래 예제는 모든 점수에 1,000을 더해도 안정적으로 같은 값을 계산합니다.</p>
+  <pre tabindex="0" aria-label="파이썬으로 조각별 어텐션을 병합하는 예제"><code id="sample-attention">from math import exp, isclose, log
+
+def partial(scores, values):
+    peak = max(scores)
+    weights = [exp(score - peak) for score in scores]
+    return peak, sum(weights), sum(w * v for w, v in zip(weights, values))
+
+def merge(parts):
+    peak = max(m for m, _, _ in parts)
+    numerator = sum(exp(m - peak) * u for m, _, u in parts)
+    denominator = sum(exp(m - peak) * z for m, z, _ in parts)
+    return numerator / denominator
+
+for shift in (0, 1000):
+    parts = [partial([shift, shift], [0, 2]),
+             partial([shift + log(4)], [10])]
+    _, z, u = partial([shift, shift, shift + log(4)], [0, 2, 10])
+    assert isclose(merge(parts), u / z)
+    assert isclose(merge(parts), 7.0)
+print("전체 어텐션과 조각 병합이 일치합니다.")</code></pre>
+  <p>Flash-Decoding은 같은 GPU의 커널 안에서 여러 KV 조각을 병렬 처리할 때도 이 병합 원리를 씁니다. 여러 GPU에 KV를 놓을 때도 수학은 같으며, 부분 통계를 옮기는 경로와 고정 지연이 추가됩니다. 짧은 컨텍스트와 긴 컨텍스트에서 이득을 따로 측정합니다. <a class="cite" href="#ref-4">[4]</a><a class="cite" href="#ref-12">[12]</a></p>
+  <div class="footnav">
+    <a href="#ch5"><span class="dir">← 이전</span>데이터 병렬과 전문가 병렬</a>
+    <a class="next" href="#ch7"><span class="dir">다음 →</span>벤치마크와 병목 진단</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch7" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제7장 · 벤치마크와 병목 진단</div><h2 class="ch-title">링크, 엔진, 서비스 순으로 측정한다</h2>
+    <p class="ch-lead">GPU 간 통신이 빠르다는 결과만으로 사용자 요청이 빨라졌다고 판단하기 어렵습니다. 메시지 크기, 계산과의 중첩, 큐 대기를 각각 확인합니다.</p>
+  </div>
+  <h3>7.1 동일한 GPU 배치로 집단 통신을 잰다</h3>
+  <p>호스트에서 <code>nvidia-smi topo -m</code>으로 GPU 간 연결을 확인합니다. NCCL과 CUDA에 맞춰 빌드한 <code>nccl-tests</code>가 있는 단일 노드라면, 아래는 네 GPU로 메시지 크기를 바꿔 가며 AllReduce를 재는 예입니다. 여러 노드의 통신은 해당 랭크 배치에 맞춰 별도로 측정합니다. <a class="cite" href="#ref-14">[14]</a><a class="cite" href="#ref-19">[19]</a></p>
+  <pre tabindex="0" aria-label="NCCL AllReduce 통신 측정 예제"><code id="sample-nccl">CUDA_VISIBLE_DEVICES=0,1,2,3 ./build/all_reduce_perf -b 16K -e 16M -f 2 -g 4</code></pre>
+  <p>엔진 타임라인에서 자주 보이는 메시지 크기와 같은 구간의 <strong>시간</strong>을 우선 봅니다. 대형 메시지에서 얻은 최고 대역폭을 작은 디코드 집단 연산에 그대로 적용하면 반복 동기화 비용이 빠집니다. Nsight Systems에서 CUDA 커널, NCCL 통신과 대기 구간을 같은 시간축에 놓으면, 연산과 통신이 겹치는지 또는 뒤의 작업을 막는지 구분할 수 있습니다. <a class="cite" href="#ref-6">[6]</a><a class="cite" href="#ref-15">[15]</a></p>
+  <h3>7.2 같은 요청률과 실제 길이에서 비교하기</h3>
+  <p>아래는 vLLM에서 이미 적재한 모델의 이름을 <code>MODEL</code>에 넣어 요청률 8건/초를 목표로 짧은 부하를 보내는 예입니다. 엔진과 토크나이저 버전, 워밍업, 입력·출력 길이, EOS 처리와 요청률을 실험마다 기록합니다. 출력 길이를 고정하는 합성 부하로 분산 구성을 먼저 비교하고, 실제 길이와 도착 간격을 재현한 부하에서 다시 확인합니다. <a class="cite" href="#ref-13">[13]</a></p>
+  <pre tabindex="0" aria-label="vLLM 합성 부하 측정 예제"><code id="sample-bench">vllm bench serve --backend vllm --base-url http://127.0.0.1:8000 \
+  --model "$MODEL" --dataset-name random \
+  --random-input-len 1024 --random-output-len 128 --ignore-eos \
+  --num-prompts 200 --request-rate 8 \
+  --percentile-metrics ttft,itl,e2el --metric-percentiles 50,95,99</code></pre>
+  <dl class="metric-guide">
+    <dt>첫 토큰이 늦고 이후 토큰은 빠름</dt><dd>큐 대기와 프리필 시간, 긴 입력의 실행 시간을 분리합니다.</dd>
+    <dt>토큰 간 지연이 유독 늦음</dt><dd>디코드 스텝, GPU 간 집단 연산, 가장 느린 랭크나 단계의 시간을 확인합니다.</dd>
+    <dt>평균은 비슷한데 p95만 나빠짐</dt><dd>긴 요청과 메모리 부족, 전문가 쏠림, 노드 간 통신이 겹치는 시점을 찾습니다.</dd>
+    <dt>처리 토큰 수는 많지만 목표 지연을 못 맞춤</dt><dd>요청률을 여러 구간에서 재고, TTFT·TPOT 같은 목표를 동시에 만족한 요청/초를 비교합니다. 이때 출력 tok/s도 따로 기록합니다.</dd>
+  </dl>
+  <p>전체 GPU를 위한 한 가지 요구사항부터 정하면 비교가 쉬워집니다. 예를 들어 <a href="../5-serving/serving-book.html#ch6">5권</a>과 같이 낮은 부하에서 기준 지연을 잰 뒤 요청률을 올려 포화 전후의 goodput을 비교합니다. DP가 클 때는 복제본별 요청률과 캐시 적중도 같이 수집합니다. <a class="cite" href="#ref-8">[8]</a><a class="cite" href="#ref-16">[16]</a></p>
+  <div class="footnav">
+    <a href="#ch6"><span class="dir">← 이전</span>디코드 문맥 병렬</a>
+    <a class="next" href="#ch8"><span class="dir">다음 →</span>8-GPU 배치 비교</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch8" tabindex="-1">
+  <div class="ch-head">
+    <div class="kicker">제8장 · 같은 GPU 예산으로 비교</div><h2 class="ch-title">GPU 여덟 장으로 70B급 모델을 배치한다면</h2>
+    <p class="ch-lead">동일 GPU 여덟 장에 가중치를 어떻게 나누느냐에 따라 복제본 수와 KV 용량이 달라집니다. 가용 용량으로 후보를 좁히고, 지연과 처리량은 실측으로 결정합니다.</p>
+  </div>
+  <p>1장의 BF16 모형을 사용합니다. 카드당 HBM은 80 GiB로 가정하고 실행 여유 8 GiB를 뺍니다. 모든 요청의 총 캐시 길이는 8,192토큰, PP 층 분할은 균등하다고 가정합니다. 아래 값은 추정치입니다.</p>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th scope="col">배치</th><th scope="col">랭크당 가중치</th><th scope="col">요청당 랭크 KV</th><th scope="col">전체 동시 요청 추정</th></tr></thead>
+    <tbody>
+      <tr><td><strong>TP=8</strong></td><td>16.30 GiB</td><td>0.3125 GiB</td><td>178 × 1개 복제본</td></tr>
+      <tr><td><strong>TP=4, PP=2</strong></td><td>16.30 GiB</td><td>0.3125 GiB</td><td>178 × 1개 복제본</td></tr>
+      <tr><td><strong>TP=4, DP=2</strong></td><td>32.60 GiB</td><td>0.625 GiB</td><td>63 × 2개 복제본 = 126</td></tr>
+    </tbody>
+  </table></div>
+  <p>TP=8과 TP=4·PP=2는 이상적인 용량이 같아도 통신 경로가 다릅니다. TP=8은 여덟 랭크에서 층 내부 집단 연산을 수행하고, TP=4·PP=2는 네 랭크 안의 집단 연산과 두 단계 사이의 전송이 필요합니다. TP=4·DP=2는 가중치를 두 벌 적재한 뒤 각 복제본이 서로 다른 요청을 독립 처리합니다. 실제 goodput은 각 구성에서 통신과 큐 대기를 포함해 측정합니다. <a class="cite" href="#ref-2">[2]</a><a class="cite" href="#ref-8">[8]</a></p>
+  <h3>8.1 구성을 하나씩 실행해 비교하기</h3>
+  <p>단일 8-GPU 노드를 위한 vLLM 실행 예입니다. 변수 <code>MODEL</code>에 사용할 체크포인트를 넣고 아래 명령 중 한 줄만 실행합니다. 다음 구성은 앞서 실행한 서버를 종료한 뒤 시작합니다. 같은 컨텍스트 상한, 정밀도와 메모리 설정을 사용하고 별도 셸에서 7장의 클라이언트 부하를 보냅니다. 여러 노드에서는 실행 환경에 맞는 분산 런타임과 각 랭크의 배치를 먼저 확인합니다. <a class="cite" href="#ref-2">[2]</a><a class="cite" href="#ref-8">[8]</a></p>
+  <pre tabindex="0" aria-label="GPU 여덟 장의 세 가지 vLLM 실행 구성"><code id="sample-launch"># 한 번에 한 줄씩 실행합니다.
+vllm serve "$MODEL" --tensor-parallel-size 8 --max-model-len 8192
+vllm serve "$MODEL" --tensor-parallel-size 4 --pipeline-parallel-size 2 --max-model-len 8192
+vllm serve "$MODEL" --tensor-parallel-size 4 --data-parallel-size 2 --max-model-len 8192</code></pre>
+  <ol>
+    <li><strong>일단 적재되는지 확인합니다.</strong> 모델·정밀도·문맥 상한을 고정하고, 각 단계의 가용 KV 공간과 모델 로드 로그를 기록합니다.</li>
+    <li><strong>같은 부하로 세 구성을 순서대로 실행합니다.</strong> 동일 GPU와 연결에서 비교하며 TP 그룹을 어디에 배치했는지 남깁니다. 독립 복제본 두 개를 쓴다면 요청 배분과 캐시 정책도 기록합니다.</li>
+    <li><strong>요청률에 따른 곡선을 비교합니다.</strong> 짧은 낮은 부하, 긴 컨텍스트, 포화 부근에서 p95 TTFT·ITL·완료 시간과 goodput을 봅니다. 잘린 요청과 실패 요청도 집계합니다.</li>
+    <li><strong>원인 하나를 검증합니다.</strong> 예를 들어 TP=8의 p95 ITL이 나쁘다면, 같은 랭크의 작은 메시지 AllReduce와 타임라인을 맞춰 보고 집단 통신이 임계 경로에 있는지 확인합니다.</li>
+  </ol>
+  <div class="co math"><div class="co-title">문맥을 네 배로 늘리면</div><p>32,768토큰에서는 이 모형의 요청당 KV가 네 배입니다. 같은 랭크 메모리에서 <strong>TP=8의 한 복제본은 44개</strong>, <strong>TP=4·DP=2는 복제본당 15개, 합계 30개</strong>로 줄어듭니다. Q·KV 헤드를 이미 다 나눈 모델에서는 문맥 병렬, 가중치나 KV 정밀도 변경, 실제 최대 길이 분포에 따라 다시 계산합니다.</p></div>
+  <div class="footnav">
+    <a href="#ch7"><span class="dir">← 이전</span>벤치마크와 병목 진단</a>
+    <a class="next" href="#app-a"><span class="dir">다음 →</span>용어집</a>
+  </div>
+</section>
+
+<section class="chapter" id="app-a" tabindex="-1">
+  <div class="ch-head"><div class="kicker">부록 A · 찾아보기</div><h2 class="ch-title">용어집</h2></div>
+  <dl class="glossary">
+    <dt>랭크와 그룹</dt><dd>분산 연산에 참여하는 프로세스의 식별자와, 특정 집단 연산의 참여자 집합.</dd>
+    <dt>TP / PP</dt><dd>한 층의 행렬을 나누는 텐서 병렬과, 연속된 층을 서로 다른 단계로 나누는 파이프라인 병렬.</dd>
+    <dt>DP / EP</dt><dd>복제본에서 요청을 분담하는 데이터 병렬과, MoE 전문가들을 여러 랭크에 배치하는 전문가 병렬.</dd>
+    <dt>AllReduce</dt><dd>랭크마다 같은 위치의 값들을 합산해 모든 참여 랭크에서 결과를 사용할 수 있는 연산.</dd>
+    <dt>파이프라인 버블</dt><dd>앞 단계의 작업이 도착하기 전이나 마지막 작업을 비우는 동안 발생하는 유휴 슬롯.</dd>
+    <dt>Dispatch / Combine</dt><dd>선택된 MoE 전문가 쪽에 토큰 활성값을 보내고 출력을 되가져와 결합하는 경로.</dd>
+    <dt>DCP</dt><dd>디코드 어텐션에서 KV를 문맥 위치 기준으로 나눠 부분 결과를 합치는 방식.</dd>
+    <dt>Goodput</dt><dd>정해 둔 지연 목표를 충족하며 완료한 요청의 처리율.</dd>
+  </dl>
+  <div class="footnav">
+    <a href="#ch8"><span class="dir">← 이전</span>8-GPU 배치 비교</a>
+    <a class="next" href="#app-b"><span class="dir">다음 →</span>참고문헌</a>
+  </div>
+</section>
+
+<section class="chapter" id="app-b" tabindex="-1">
+  <div class="ch-head"><div class="kicker">부록 B · 원자료</div><h2 class="ch-title">참고문헌</h2></div>
+  <div class="refs">
+    <div class="ref" id="ref-1"><span class="rid">[1]</span><span><span class="t">Megatron-LM: Training Multi-Billion Parameter Language Models Using Model Parallelism</span><br><span class="a">Shoeybi et al. · 2019 · 트랜스포머 층 내부의 행렬 분할과 집단 통신.</span><br><a class="u" href="https://arxiv.org/html/1909.08053">원문 보기</a></span></div>
+    <div class="ref" id="ref-2"><span class="rid">[2]</span><span><span class="t">Parallelism and Scaling</span><br><span class="a">vLLM 공식 문서 · TP·PP 구성과 토폴로지별 배치.</span><br><a class="u" href="https://docs.vllm.ai/en/stable/serving/parallelism_scaling/">원문 보기</a></span></div>
+    <div class="ref" id="ref-3"><span class="rid">[3]</span><span><span class="t">GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints</span><br><span class="a">Ainslie et al. · 2023 · Q와 KV 헤드 수가 다른 어텐션 구조.</span><br><a class="u" href="https://arxiv.org/abs/2305.13245">원문 보기</a></span></div>
+    <div class="ref" id="ref-4"><span class="rid">[4]</span><span><span class="t">Context Parallel Deployment</span><br><span class="a">vLLM 공식 문서 · KV 헤드 복제와 디코드 문맥 분할.</span><br><a class="u" href="https://docs.vllm.ai/en/stable/serving/context_parallel_deployment/">원문 보기</a></span></div>
+    <div class="ref" id="ref-5"><span class="rid">[5]</span><span><span class="t">Collective Operations</span><br><span class="a">NVIDIA NCCL 공식 문서 · AllReduce·AllGather·ReduceScatter·AllToAll의 정의.</span><br><a class="u" href="https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/usage/collectives.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-6"><span class="rid">[6]</span><span><span class="t">NCCL Tests: Performance</span><br><span class="a">NVIDIA · algbw와 busbw의 정의와 연산별 환산식.</span><br><a class="u" href="https://github.com/NVIDIA/nccl-tests/blob/master/doc/PERFORMANCE.md">원문 보기</a></span></div>
+    <div class="ref" id="ref-7"><span class="rid">[7]</span><span><span class="t">GPipe: Efficient Training of Giant Neural Networks using Pipeline Parallelism</span><br><span class="a">Huang et al. · 2018 프리프린트 · 층 분할과 마이크로배치 타임라인의 기본 원리.</span><br><a class="u" href="https://arxiv.org/abs/1811.06965">원문 보기</a></span></div>
+    <div class="ref" id="ref-8"><span class="rid">[8]</span><span><span class="t">Data Parallel Deployment</span><br><span class="a">vLLM 공식 문서 · DP 복제와 MoE에서의 DP·TP·EP 결합.</span><br><a class="u" href="https://docs.vllm.ai/en/stable/serving/data_parallel_deployment/">원문 보기</a></span></div>
+    <div class="ref" id="ref-9"><span class="rid">[9]</span><span><span class="t">Expert Parallel Deployment</span><br><span class="a">vLLM 공식 문서 · 전문가 배치, 토큰 전송 백엔드와 EPLB.</span><br><a class="u" href="https://docs.vllm.ai/en/stable/serving/expert_parallel_deployment/">원문 보기</a></span></div>
+    <div class="ref" id="ref-10"><span class="rid">[10]</span><span><span class="t">DeepSeek-V3 Technical Report</span><br><span class="a">DeepSeek-AI · 2024 · 활성 전문가, 라우팅과 노드 간 전문가 통신.</span><br><a class="u" href="https://arxiv.org/abs/2412.19437">원문 보기</a></span></div>
+    <div class="ref" id="ref-11"><span class="rid">[11]</span><span><span class="t">DeepEP</span><br><span class="a">DeepSeek · 전문가 병렬의 dispatch·combine 통신 라이브러리.</span><br><a class="u" href="https://github.com/deepseek-ai/DeepEP">원문 보기</a></span></div>
+    <div class="ref" id="ref-12"><span class="rid">[12]</span><span><span class="t">Flash-Decoding for long-context inference</span><br><span class="a">PyTorch · K·V 분할과 log-sum-exp를 통한 정확한 부분 결과 병합.</span><br><a class="u" href="https://pytorch.org/blog/flash-decoding/">원문 보기</a></span></div>
+    <div class="ref" id="ref-13"><span class="rid">[13]</span><span><span class="t">vllm bench serve</span><br><span class="a">vLLM 공식 문서 · 요청률·출력 길이·지연 백분위·goodput 측정 옵션.</span><br><a class="u" href="https://docs.vllm.ai/en/stable/cli/bench/serve/">원문 보기</a></span></div>
+    <div class="ref" id="ref-14"><span class="rid">[14]</span><span><span class="t">NCCL Troubleshooting</span><br><span class="a">NVIDIA 공식 문서 · GPU 토폴로지와 GPU-NIC, 네트워크를 나눠 진단.</span><br><a class="u" href="https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/troubleshooting.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-15"><span class="rid">[15]</span><span><span class="t">Nsight Systems User Guide</span><br><span class="a">NVIDIA 공식 문서 · CUDA와 NCCL 타임라인을 분석하는 실행 프로파일러.</span><br><a class="u" href="https://docs.nvidia.com/nsight-systems/UserGuide/index.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-16"><span class="rid">[16]</span><span><span class="t">DistServe: Disaggregating Prefill and Decoding for Goodput-optimized LLM Serving</span><br><span class="a">Zhong et al. · 2024 · 프리필·디코드 분리와 요청 지연 목표.</span><br><a class="u" href="https://arxiv.org/abs/2401.09670">원문 보기</a></span></div>
+    <div class="ref" id="ref-17"><span class="rid">[17]</span><span><span class="t">The Llama 3 Herd of Models</span><br><span class="a">Meta · 2024 · 70B급 디코더와 GQA 구성의 참고 사례.</span><br><a class="u" href="https://arxiv.org/abs/2407.21783">원문 보기</a></span></div>
+    <div class="ref" id="ref-18"><span class="rid">[18]</span><span><span class="t">Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity</span><br><span class="a">Fedus et al. · 2021 프리프린트 · 토큰 단위 MoE 라우팅과 균형 문제.</span><br><a class="u" href="https://arxiv.org/abs/2101.03961">원문 보기</a></span></div>
+    <div class="ref" id="ref-19"><span class="rid">[19]</span><span><span class="t">NCCL Tests</span><br><span class="a">NVIDIA · all_reduce_perf와 전송 크기별 벤치마크 실행 예제.</span><br><a class="u" href="https://github.com/NVIDIA/nccl-tests">원문 보기</a></span></div>
+  </div>
+  <div class="footnav">
+    <a href="#app-a"><span class="dir">← 이전</span>용어집</a>
+    <a class="next" href="../index.html"><span class="dir">시리즈 →</span>전체 목록</a>
+  </div>
+</section>
+</div>
+</main>
+<script>
+{
+  const layers = 80;
+  const kvHeadCount = 8;
+  const headDimension = 128;
+  const bytesPerElement = 2;
+  const gibibyte = 1024 ** 3;
+  const reservedGiB = 8;
+  const weightsGiB = 70e9 * bytesPerElement / gibibyte;
+  const tpInput = document.getElementById('mem-tp');
+  const ppInput = document.getElementById('mem-pp');
+  const capInput = document.getElementById('mem-cap');
+  const contextInput = document.getElementById('mem-context');
+  const write = (name, value) => { document.getElementById('mem-' + name).value = value; };
+
+  function updateMemory() {
+    const tp = Number(tpInput.value);
+    const pp = Number(ppInput.value);
+    const capGiB = Number(capInput.value);
+    const context = Number(contextInput.value);
+    const headsPerRank = Math.max(1, kvHeadCount / tp);
+    const duplication = headsPerRank * tp / kvHeadCount;
+    const weightsPerRank = weightsGiB / (tp * pp);
+    const requestKv = 2 * (layers / pp) * headsPerRank * headDimension * bytesPerElement * context / gibibyte;
+    const remaining = Math.max(0, capGiB - reservedGiB - weightsPerRank);
+    const fit = Math.floor(remaining / requestKv);
+    write('ranks', tp * pp);
+    write('weights', weightsPerRank.toFixed(2) + ' GiB');
+    write('kv', requestKv.toFixed(3) + ' GiB');
+    write('fit', fit.toLocaleString('ko-KR'));
+    const placement = 'KV 헤드는 랭크당 ' + headsPerRank + '개입니다.';
+    const replication = duplication > 1
+      ? '복제본 전체의 물리 KV 원소는 헤드 복제로 ' + duplication + '배입니다.'
+      : '헤드 단위 복제가 없는 배치입니다.';
+    const status = fit === 0 ? '이 가정에서는 요청 하나가 들어갈 KV 여유가 없습니다.' : '';
+    document.getElementById('mem-note').textContent =
+      ['GPU당 8 GiB의 실행 여유를 포함한 용량 추정입니다.', placement, replication, status].join(' ').trim();
+  }
+
+  for (const input of [tpInput, ppInput, capInput, contextInput]) input.addEventListener('change', updateMemory);
+  updateMemory();
+}
+
+{
+  const hiddenSize = 8192;
+  const collectivesPerStep = 80 * 2;
+  const mebibyte = 1024 ** 2;
+  const ranksInput = document.getElementById('ring-p');
+  const tokensInput = document.getElementById('ring-tokens');
+  const bandwidthInput = document.getElementById('ring-bandwidth');
+  const latencyInput = document.getElementById('ring-latency');
+  const write = (name, value) => { document.getElementById('ring-' + name).value = value; };
+
+  function updateRing() {
+    const ranks = Number(ranksInput.value);
+    const tokens = tokensInput.valueAsNumber;
+    const bandwidth = bandwidthInput.valueAsNumber;
+    const latency = latencyInput.valueAsNumber;
+    const payload = tokens * hiddenSize * 2;
+    const rounds = 2 * (ranks - 1);
+    const traffic = rounds * payload / ranks;
+    const microseconds = rounds * latency + traffic / (bandwidth * 1000);
+    write('tokens-label', tokens.toLocaleString('ko-KR') + '개');
+    write('bandwidth-label', bandwidth + ' GB/s');
+    write('latency-label', latency + ' µs');
+    write('payload', (payload / mebibyte).toFixed(2) + ' MiB');
+    write('sent', (traffic / mebibyte).toFixed(2) + ' MiB');
+    write('event', microseconds.toFixed(2) + ' µs');
+    write('total', (microseconds * collectivesPerStep / 1000).toFixed(2) + ' ms');
+  }
+
+  ranksInput.addEventListener('change', updateRing);
+  for (const input of [tokensInput, bandwidthInput, latencyInput]) input.addEventListener('input', updateRing);
+  updateRing();
+}
+
+const sidebar = document.getElementById("sidebar");
+const menuButton = document.getElementById("menu-btn");
+const progress = document.getElementById("progress");
+const topLink = document.getElementById("top-btn");
+const navLinks = [...document.querySelectorAll("#toc a")];
+const chapters = navLinks.map(link => document.querySelector(link.getAttribute("href")));
+function showMenu(open) {
+  sidebar.classList.toggle("open", open);
+  menuButton.setAttribute("aria-expanded", String(open));
+}
+menuButton.addEventListener("click", () => showMenu(!sidebar.classList.contains("open")));
+navLinks.forEach(link => link.addEventListener("click", () => {
+  showMenu(false);
+  if (menuButton.getClientRects().length > 0) {
+    document.querySelector(link.getAttribute("href")).focus({preventScroll: true});
+  }
+}));
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && sidebar.classList.contains("open")) {
+    showMenu(false);
+    menuButton.focus();
+  }
+});
+
+function updateReadingPosition() {
+  const distance = document.documentElement.scrollHeight - window.innerHeight;
+  progress.style.width = (distance > 0 ? window.scrollY / distance * 100 : 0) + "%";
+  topLink.hidden = window.scrollY < window.innerHeight;
+  let current = 0;
+  chapters.forEach((chapter, index) => {
+    if (chapter.getBoundingClientRect().top <= 140) current = index;
+  });
+  navLinks.forEach((link, index) => {
+    const active = index === current;
+    link.classList.toggle("active", active);
+    if (active) link.setAttribute("aria-current", "location");
+    else link.removeAttribute("aria-current");
+  });
+}
+window.addEventListener("scroll", updateReadingPosition, {passive: true});
+window.addEventListener("resize", updateReadingPosition);
+updateReadingPosition();
+
+document.querySelectorAll('.tbl-wrap').forEach(area => {
+  const hint = document.createElement('p');
+  hint.className = 'scroll-hint';
+  hint.setAttribute('aria-hidden', 'true');
+  hint.textContent = '← 좌우로 스크롤해 전체 표 보기 →';
+  area.after(hint);
+
+  function updateScrollArea() {
+    const overflows = area.scrollWidth > area.clientWidth + 1;
+    hint.hidden = !overflows;
+    area.toggleAttribute('data-scrollable', overflows);
+    if (overflows) {
+      area.tabIndex = 0;
+      area.setAttribute('role', 'group');
+      area.setAttribute('aria-label', '가로로 스크롤할 수 있는 표');
+    } else {
+      area.removeAttribute('tabindex');
+      area.removeAttribute('role');
+      area.removeAttribute('aria-label');
+    }
+  }
+
+  updateScrollArea();
+  const observer = new ResizeObserver(updateScrollArea);
+  observer.observe(area);
+  observer.observe(area.firstElementChild);
+});
+</script>
+</body>
+</html>
