@@ -54,6 +54,11 @@ MoE의 전문가 병렬, DCP의 softmax 병합을 계산 예제로 설명합니�
 TP·PP·DP를 비교하는 측정 절차, A100 8장의 공개 실측 사례와 인터랙티브 2종을 포함합니다.
 자세한 소개: [7-distributed-inference/README.md](7-distributed-inference/README.md)
 
+### 시리즈 8권 · [LLM 사전학습](8-pretraining/pretraining-book.html)
+원문 정제와 바이트 BPE부터 입력·정답 마스크, 교차 엔트로피, 옵티마이저와 계산 예산까지 이어갑니다.
+CPU에서 소형 디코더를 학습하는 독립 실습, 바이트와 BPE의 비교, 체크포인트 재개 검증을 포함합니다.
+자세한 소개: [8-pretraining/README.md](8-pretraining/README.md)
+
 ---
 
 ## 📁 저장소 구조
@@ -82,6 +87,10 @@ learn-llm/
 ├── 7-distributed-inference/
 │   ├── distributed-inference-book.html  # 시리즈 7권 본책
 │   └── README.md                        # 7권 소개·구성
+├── 8-pretraining/
+│   ├── pretraining-book.html            # 시리즈 8권 본책
+│   ├── tiny_pretrain.py                 # CPU용 미니 사전학습 실습
+│   └── README.md                        # 8권 소개·구성
 └── README.md                            # 이 파일 (저장소 인덱스)
 ```
 
@@ -99,11 +108,13 @@ learn-llm/
   → 5권 전체 (continuous batching·chunked prefill·P/D 스케줄링) — 3권 7장의 시스템 관점 확장
   → 6권 전체 (추론 모델의 후학습과 토큰 예산) — 2권 1장의 디코더와 5권 6장의 측정에서 이어짐
   → 7권 전체 (분산 추론의 메모리·통신·측정) — 3권과 5권을 읽은 뒤에도 바로 시작할 수 있음
+  → 8권 전체 (원문에서 베이스 모델까지) — 처음 학습하는 흐름은 2권 다음, 6권 전에 읽어도 좋음
 ```
 
-일곱 책은 서로 링크로 연결되어 있습니다 — 1권 6.3절(DSpark·DFly2)은 2권 7장의 채택 지도와,
+여덟 책은 서로 링크로 연결되어 있습니다 — 1권 6.3절(DSpark·DFly2)은 2권 7장의 채택 지도와,
 2권 9장(Inkling의 DSpark 내장)은 1권의 DSpark 해설과, 3권 5장(양자화×투기 디코딩)은 1권의
 검증·수용률 이론과, 4권의 가중치 양자화는 3권 5장의 KV 양자화와 연결됩니다.
 5권 4장은 3권 7장의 P/D 분리를 풀 규모 산정과 요청 배정으로 이어갑니다.
 6권 5~6장은 더 많은 후보를 생성·검증할 때 3권의 캐시와 5권의 지연 측정이 어떻게 연결되는지 설명합니다.
 7권은 한 모델 복제본의 가중치와 KV를 GPU 랭크에 배치하고 GPU 간 통신까지 측정합니다.
+8권은 2권의 디코더 구조와 6권의 후학습 사이에서 베이스 가중치가 학습되는 과정을 다룹니다.
