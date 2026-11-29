@@ -219,6 +219,8 @@ figure.fig{break-inside:avoid}
 .metric-guide dt{font-family:var(--sans);font-weight:800}
 .metric-guide dd{margin:0 0 12px;padding-left:14px;border-left:3px solid var(--line)}
 .output-note{margin-bottom:0}
+.measured caption{text-align:left;padding:10px 13px;font-weight:700}
+.measured th.num,.measured td.num{text-align:right;font-variant-numeric:tabular-nums}
 .fig .tbl-wrap{margin:0}
 .fig .scroll-hint{margin:7px 0 0}
 .tbl-wrap table.timeline{min-width:34rem}
@@ -256,10 +258,10 @@ figure.fig{break-inside:avoid}
   <h1 class="cover-title">분산 추론</h1>
   <p class="cover-sub">모델을 여러 GPU에 어떻게 나누나</p>
   <p class="cover-desc">GPU를 두 배로 늘렸는데 첫 토큰이 늦어진다면 어떤 값을 먼저 볼까요? 가중치와 KV가 GPU에 나뉘는 방법부터 TP의 집단 통신, PP의 빈 슬롯, MoE의 토큰 이동까지 숫자로 추적합니다. 마지막에는 GPU 여덟 장을 같은 예산으로 놓고 세 가지 배치를 비교합니다.</p>
-  <p class="cover-meta">버전 1.0 · 2026년 11월 · 그림 3종 · 인터랙티브 2종 · 참고문헌 19건<br>
+  <p class="cover-meta">버전 1.1 · 2026년 11월 · 그림 3종 · 인터랙티브 2종 · 참고문헌 21건<br>
     <a href="../index.html">시리즈 전체</a> · <a href="../5-serving/serving-book.html#ch4">5권 · 클러스터 스케줄링</a> · <a href="../6-reasoning-models/reasoning-book.html#ch8">6권 · 롤아웃 워커</a>
   </p>
-  <div class="cover-start"><a href="#ch0">읽기 시작 →</a><a class="secondary" href="#ch8">8-GPU 비교 사례 →</a></div>
+  <div class="cover-start"><a href="#ch0">읽기 시작 →</a><a class="secondary" href="#ch8">8-GPU 용량 계산 →</a><a class="secondary" href="#ch8-measured">공개 GPU 실측 →</a></div>
 </section>
 
 <section class="chapter" id="ch0" tabindex="-1">
@@ -531,8 +533,8 @@ print("전체 어텐션과 조각 병합이 일치합니다.")</code></pre>
 
 <section class="chapter" id="ch8" tabindex="-1">
   <div class="ch-head">
-    <div class="kicker">제8장 · 같은 GPU 예산으로 비교</div><h2 class="ch-title">GPU 여덟 장으로 70B급 모델을 배치한다면</h2>
-    <p class="ch-lead">동일 GPU 여덟 장에 가중치를 어떻게 나누느냐에 따라 복제본 수와 KV 용량이 달라집니다. 가용 용량으로 후보를 좁히고, 지연과 처리량은 실측으로 결정합니다.</p>
+    <div class="kicker">제8장 · 같은 GPU 예산으로 비교</div><h2 class="ch-title">GPU 여덟 장을 어떻게 배치할까</h2>
+    <p class="ch-lead">먼저 70B급 모형으로 랭크별 용량을 계산합니다. 이어서 A100 여덟 장에서 다른 모델을 실제로 실행한 공개 결과로, 입력 길이와 동시 요청 수가 배치 선택을 어떻게 바꾸는지 살펴봅니다.</p>
   </div>
   <p>1장의 BF16 모형을 사용합니다. 카드당 HBM은 80 GiB로 가정하고 실행 여유 8 GiB를 뺍니다. 모든 요청의 총 캐시 길이는 8,192토큰, PP 층 분할은 균등하다고 가정합니다. 아래 값은 추정치입니다.</p>
   <div class="tbl-wrap"><table>
@@ -557,6 +559,37 @@ vllm serve "$MODEL" --tensor-parallel-size 4 --data-parallel-size 2 --max-model-
     <li><strong>원인 하나를 검증합니다.</strong> 예를 들어 TP=8의 p95 ITL이 나쁘다면, 같은 랭크의 작은 메시지 AllReduce와 타임라인을 맞춰 보고 집단 통신이 임계 경로에 있는지 확인합니다.</li>
   </ol>
   <div class="co math"><div class="co-title">문맥을 네 배로 늘리면</div><p>32,768토큰에서는 이 모형의 요청당 KV가 네 배입니다. 같은 랭크 메모리에서 <strong>TP=8의 한 복제본은 44개</strong>, <strong>TP=4·DP=2는 복제본당 15개, 합계 30개</strong>로 줄어듭니다. Q·KV 헤드를 이미 다 나눈 모델에서는 문맥 병렬, 가중치나 KV 정밀도 변경, 실제 최대 길이 분포에 따라 다시 계산합니다.</p></div>
+
+  <h3 id="ch8-measured">8.2 공개 실측 · A100 8장에서 짧은 입력과 긴 입력 비교</h3>
+  <p>Shadeform은 2026년 11월 NVLink로 연결된 단일 <strong>A100-SXM4-80GB 8장</strong> 노드에서 <strong>Qwen3.8-27B BF16</strong>과 같은 rank-32 LoRA 어댑터를 사용해 일곱 배치를 측정했습니다. vLLM 0.34.0, 공유 접두어가 없는 무작위 입력, 요청당 출력 512토큰입니다. 이 모델의 전체 어텐션 층에는 KV 헤드가 4개라 TP8에서는 헤드당 두 랭크에 KV가 복제됩니다. 위의 70B 용량 계산은 KV 헤드 8개를 가정한 별개 예제입니다. 아래는 공개 보고서 표 2와 표 4에서 비교에 필요한 값만 골랐습니다. <a class="cite" href="#ref-20">[20]</a></p>
+  <div class="tbl-wrap"><table class="measured">
+    <caption>긴 입력 32,768토큰 · 출력 512토큰</caption>
+    <thead><tr><th scope="col">배치</th><th scope="col" class="num">동시 요청 128개<br>TTFT 중앙값 (초)</th><th scope="col" class="num">동시 요청 512개<br>노드 출력 (tok/s)</th></tr></thead>
+    <tbody>
+      <tr><td>TP8</td><td class="num">6.8</td><td class="num">120</td></tr>
+      <tr><td>PP8</td><td class="num">3.9</td><td class="num">518</td></tr>
+      <tr><td>DP8</td><td class="num">56.0</td><td class="num">297</td></tr>
+      <tr><td>DP4 × PP2</td><td class="num">14.3</td><td class="num">185</td></tr>
+      <tr><td>DP2 × TP4</td><td class="num">24.6</td><td class="num">201</td></tr>
+    </tbody>
+  </table></div>
+  <p>동시 요청 512개에서 PP8은 518 tok/s로 TP8의 약 4.3배였습니다. 그 구간 후반의 엔진 로그에서 TP8의 KV 사용률은 26%였습니다. 이 경우에는 KV 용량만으로 낮은 처리량을 설명하기 어렵습니다. 동시 요청 128개에서는 DP4 × PP2와 DP8의 처리량이 각각 332와 341 tok/s로 가까웠지만, 첫 토큰 지연은 14.3초와 56.0초로 벌어졌습니다. <a class="cite" href="#ref-20">[20]</a></p>
+  <div class="tbl-wrap"><table class="measured">
+    <caption>짧은 입력 2,048토큰 · 출력 512토큰</caption>
+    <thead><tr><th scope="col">배치</th><th scope="col" class="num">동시 요청 32개<br>ITL 중앙값 (ms)</th><th scope="col" class="num">동시 요청 512개<br>노드 출력 (tok/s)</th></tr></thead>
+    <tbody>
+      <tr><td>TP8</td><td class="num">18</td><td class="num">1,736</td></tr>
+      <tr><td>PP8</td><td class="num">60</td><td class="num">2,831</td></tr>
+      <tr><td>DP8</td><td class="num">41</td><td class="num">3,231</td></tr>
+      <tr><td>DP4 × TP2</td><td class="num">27</td><td class="num">3,551</td></tr>
+      <tr><td>DP2 × TP4</td><td class="num">20</td><td class="num">2,792</td></tr>
+    </tbody>
+  </table></div>
+  <p>동시 요청 32개에서는 위 표에서 TP8의 ITL 중앙값이 18ms로 가장 낮았습니다. 동시 요청 512개에서는 DP4 × TP2의 처리량이 3,551 tok/s로 가장 높았습니다. 동일 모델과 장비에서도 프롬프트 길이·동시성·평가 지표를 고정하고 비교해야 하는 이유입니다. <a class="cite" href="#ref-20">[20]</a></p>
+  <div class="co warn"><div class="co-title">긴 입력과 동시 요청 512개의 측정 범위</div><p>이 실험은 처리율이 안정되는 정상상태에 이르지 못했습니다. 위 tok/s에는 측정 창 안에 스트리밍된 토큰도 포함됩니다. 예를 들어 DP4 × PP2는 완료 요청이 0건이었고, 스트리밍된 출력은 185 tok/s였습니다. 완료 요청/초와 goodput은 요청 단위로 별도 집계합니다. <a class="cite" href="#ref-20">[20]</a></p></div>
+
+  <h3 id="ch8-goodput">8.3 공개 실측 · 지연 목표를 통과한 요청만 세기</h3>
+  <p>별도의 공개 연구에서는 RoCEv2로 연결한 GB10 기반 ASUS Ascent GX10 두 대에서 <strong>Llama 3.1 8B BF16</strong>을 vLLM으로 실행했습니다. 동시 요청 1개에서 ITL 중앙값은 TP2 <strong>38ms</strong>, PP2 <strong>73ms</strong>였습니다. 요청별 TTFT 3초 이하와 평균 ITL 100ms 이하를 동시에 요구했을 때, 시험한 부하 중 최대 goodput은 TP2 <strong>0.73건/초</strong>, PP2 <strong>0.32건/초</strong>였습니다. 두 최대값은 구성별로 가장 높은 지점에서 읽은 값입니다. 이 실험은 A100 표와 하드웨어·모델·트래픽이 달라 수치를 직접 비교하기보다, 7장의 측정에 요청별 지연 기준을 적용하는 예로 봅니다. <a class="cite" href="#ref-21">[21]</a></p>
   <div class="footnav">
     <a href="#ch7"><span class="dir">← 이전</span>벤치마크와 병목 진단</a>
     <a class="next" href="#app-a"><span class="dir">다음 →</span>용어집</a>
@@ -603,6 +636,8 @@ vllm serve "$MODEL" --tensor-parallel-size 4 --data-parallel-size 2 --max-model-
     <div class="ref" id="ref-17"><span class="rid">[17]</span><span><span class="t">The Llama 3 Herd of Models</span><br><span class="a">Meta · 2024 · 70B급 디코더와 GQA 구성의 참고 사례.</span><br><a class="u" href="https://arxiv.org/abs/2407.21783">원문 보기</a></span></div>
     <div class="ref" id="ref-18"><span class="rid">[18]</span><span><span class="t">Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity</span><br><span class="a">Fedus et al. · 2021 프리프린트 · 토큰 단위 MoE 라우팅과 균형 문제.</span><br><a class="u" href="https://arxiv.org/abs/2101.03961">원문 보기</a></span></div>
     <div class="ref" id="ref-19"><span class="rid">[19]</span><span><span class="t">NCCL Tests</span><br><span class="a">NVIDIA · all_reduce_perf와 전송 크기별 벤치마크 실행 예제.</span><br><a class="u" href="https://github.com/NVIDIA/nccl-tests">원문 보기</a></span></div>
+    <div class="ref" id="ref-20"><span class="rid">[20]</span><span><span class="t">Pipeline parallelism for memory-bound inference on 8x A100 80GB</span><br><span class="a">Shadeform · 2026년 11월 24일 · 같은 노드에 배치한 일곱 구성의 입력 길이별 실측과 관측 시간의 한계.</span><br><a class="u" href="https://shadeform.com/resources/articles/pipeline-parallelism-for-memory-bound-inference-on-8x-a100-80gb">원문 보기</a></span></div>
+    <div class="ref" id="ref-21"><span class="rid">[21]</span><span><span class="t">Benchmarking LLM Inference on Desktop-Scale NVIDIA Grace Blackwell Clusters</span><br><span class="a">2026년 11월 프리프린트 · GB10 두 대에서 TP·PP의 지연과 요청별 SLO goodput 측정.</span><br><a class="u" href="https://arxiv.org/html/2611.20289">원문 보기</a></span></div>
   </div>
   <div class="footnav">
     <a href="#app-a"><span class="dir">← 이전</span>용어집</a>

@@ -51,7 +51,7 @@ SFT·DPO·검증 가능한 보상(RLVR)부터 GRPO 계산, DeepSeek-R1의 후학
 ### 시리즈 7권 · [분산 추론](7-distributed-inference/distributed-inference-book.html)
 가중치·KV 캐시를 여러 GPU에 나누는 방법을 다룹니다. TP의 집단 통신, PP의 버블, DP 복제,
 MoE의 전문가 병렬, DCP의 softmax 병합을 계산 예제로 설명합니다. 같은 GPU 여덟 장에서
-TP·PP·DP를 비교하는 측정 절차와 인터랙티브 2종을 포함합니다.
+TP·PP·DP를 비교하는 측정 절차, A100 8장의 공개 실측 사례와 인터랙티브 2종을 포함합니다.
 자세한 소개: [7-distributed-inference/README.md](7-distributed-inference/README.md)
 
 ---
