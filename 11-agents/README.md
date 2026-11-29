@@ -2,11 +2,12 @@
 
 [온라인 본책](https://hyuunnn.github.io/learn-llm/11-agents/agents-book.html) · [로컬 HTML](agents-book.html) · [실습 코드](agent_lab.py)
 
-OpenCode·Codex·Claude Code를 사례로 코딩 에이전트의 실행 구조를 읽습니다. 모델이 다음 도구를 고른 뒤 실행기가 검증하는 조건과, 수정의 결과를 어떻게 평가하는지 확인합니다.
+OpenCode·Codex·Claude Code·DeepSeek Harness·Pi를 사례로 코딩 에이전트의 실행 구조를 읽습니다. 모델이 다음 도구를 고른 뒤 실행기가 검증하는 조건과, 수정의 결과를 어떻게 평가하는지 확인합니다.
 
 - 0~3장 · 에이전트 루프, 실제 제품 비교, 도구 계약, 저장소 수정과 테스트
 - 4~7장 · 컨텍스트와 재개, 권한, MCP·스킬·훅, 타임아웃과 재시도
 - 8~10장 · 평가 벤치마크, 코딩 실습, 병렬 작업과 실행 관측
+- 11~12장 · 다섯 하네스의 철학, 실행 루프, 권한과 세션 구조. 공개 소스 비교와 자체 에이전트 설계 순서. [비교편](agents-book.html#ch11)
 
 ## 오프라인 실습
 

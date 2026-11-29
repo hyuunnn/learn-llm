@@ -71,8 +71,9 @@ Apple M4에서 반복한 PyTorch 측정과 A100·H100·B200의 공개 사례를 
 인터랙티브 3종과 CPU용 실습을 포함합니다. 자세한 소개: [10-rag/README.md](10-rag/README.md)
 
 ### 시리즈 11권 · [LLM은 어떻게 도구를 쓰고 일을 끝내나](11-agents/agents-book.html)
-OpenCode·Codex·Claude Code를 사례로 에이전트 루프, 도구 계약, 컨텍스트, 권한과 MCP를 설명합니다.
+OpenCode·Codex·Claude Code·DeepSeek Harness·Pi를 사례로 실행 루프, 세션, 권한과 확장 구조를 비교합니다.
 격리된 미니 저장소의 오프라인 실습은 한 줄 버그를 고치며 인자 오류, 타임아웃, 동시 수정과 검증 실패를 재현합니다.
+비교편은 공개 소스와 문서를 따라가며 직접 에이전트를 만들 때 참고할 부분을 짚습니다.
 자세한 소개: [11-agents/README.md](11-agents/README.md)
 
 ---

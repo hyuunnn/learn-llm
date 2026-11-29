@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="OpenCode, Codex, Claude Code로 이해하는 에이전트 루프, 도구 호출, MCP, 권한, 실패 복구와 검증입니다.">
+<meta name="description" content="OpenCode·Codex·Claude Code·DeepSeek Harness·Pi의 구조 비교와 에이전트 루프, 권한, 실패 복구 실습입니다.">
 <title>LLM은 어떻게 도구를 쓰고 일을 끝내나 — 코딩 에이전트</title>
 <style>
 :root{
@@ -220,10 +220,12 @@ figure.fig{break-inside:avoid}
 .policy-steps [data-state="blocked"],.retry-steps [data-state="blocked"]{background:var(--bad-soft)}
 .policy-steps [data-state="done"],.retry-steps [data-state="done"]{background:var(--ok-soft)}
 .policy-steps [data-state="waiting"],.retry-steps [data-state="waiting"]{background:#fbf0da}
+.harness-stages{grid-template-columns:repeat(2,minmax(0,1fr))}
+#ch11 h3[id]{scroll-margin-top:20px}
 .diagram-note{margin:12px 0 0;padding:8px 10px;border-radius:8px;background:var(--target-soft);font:600 12px/1.55 var(--sans);color:var(--target-deep)}
 @media(max-width:620px){
   .policy-steps,.retry-steps{grid-template-columns:1fr}
-  .evidence-grid{grid-template-columns:1fr}
+  .evidence-grid,.harness-stages{grid-template-columns:1fr}
 }
 @media(max-width:365px){
   .cover-title{font-size:32px}
@@ -255,6 +257,8 @@ figure.fig{break-inside:avoid}
     <a href="#ch8"><span class="n">8</span>에이전트 평가와 벤치마크</a>
     <a href="#ch9"><span class="n">9</span>오프라인 코딩 실습</a>
     <a href="#ch10"><span class="n">10</span>워크플로와 병렬 작업 설계</a>
+    <a href="#ch11"><span class="n">11</span>다섯 하네스의 구현 비교</a>
+    <a href="#ch12"><span class="n">12</span>내 에이전트 설계에 적용하기</a>
     <a href="#app-a"><span class="n">A</span>용어집</a>
     <a href="#app-b"><span class="n">B</span>참고자료</a>
   </nav>
@@ -265,11 +269,11 @@ figure.fig{break-inside:avoid}
   <div class="cover-kicker">LLM 학습 시리즈 · 11권</div>
   <h1 class="cover-title">LLM은 어떻게 도구를 쓰고<br>일을 끝내나</h1>
   <p class="cover-sub">코딩 에이전트 · 도구 호출에서 결과 검증까지</p>
-  <p class="cover-desc">“주문 합계가 틀려요. 고쳐 주세요.” 에이전트는 코드를 읽고, 실패를 재현하고, 수정한 다음 다시 확인합니다. OpenCode·Codex·Claude Code에 공통된 구조를 따라가며 권한, 실패 복구, 결과 검증을 살핍니다.</p>
-  <p class="cover-meta">버전 1.0 · 2026년 11월 · 그림 4종 · 인터랙티브 3종 · 참고자료 45건<br>
+  <p class="cover-desc">“주문 합계가 틀려요. 고쳐 주세요.” 에이전트는 코드를 읽고, 실패를 재현하고, 수정한 다음 다시 확인합니다. OpenCode·Codex·Claude Code·DeepSeek Harness·Pi의 실행 구조를 대조하고 권한, 실패 복구와 결과 검증을 살핍니다.</p>
+  <p class="cover-meta">버전 1.1 · 2026년 11월 · 그림 5종 · 인터랙티브 4종 · 참고자료 71건<br>
     <a href="../index.html">시리즈 전체</a> · <a href="../10-rag/rag-book.html">10권 · 검색 증강 생성</a>
   </p>
-  <div class="cover-start"><a href="#ch0">읽기 시작 →</a><a class="secondary" href="#ch9">코딩 실습 바로 보기 →</a></div>
+  <div class="cover-start"><a href="#ch0">읽기 시작 →</a><a class="secondary" href="#ch9">코딩 실습 바로 보기 →</a><a class="secondary" href="#ch11">하네스 비교 →</a></div>
 </section>
 
 <section class="chapter" id="ch0" tabindex="-1">
@@ -303,6 +307,7 @@ figure.fig{break-inside:avoid}
     <tr><td>Codex</td><td><code>AGENTS.md</code>를 작업 범위에 따라 적용합니다. 공식 가이드에서 루트와 하위 경로의 지침을 설명합니다. <a class="cite" href="#ref-9">[9]</a></td><td>실행 환경의 샌드박스와 승인 정책을 확인합니다. 공개 자료에서 모델 호출, 도구 실행, 컨텍스트 관리 흐름을 볼 수 있습니다. <a class="cite" href="#ref-8">[8]</a><a class="cite" href="#ref-10">[10]</a><a class="cite" href="#ref-22">[22]</a></td></tr>
     <tr><td>Claude Code</td><td><code>CLAUDE.md</code>에 공유 프로젝트 지침을 적을 수 있습니다. 메모리 문서는 이 지침과 자동 메모리의 역할을 설명합니다. <a class="cite" href="#ref-15">[15]</a></td><td>코드 탐색·작업·검증의 흐름과 함께 도구 권한 모드와 규칙을 확인합니다. <a class="cite" href="#ref-14">[14]</a><a class="cite" href="#ref-16">[16]</a></td></tr>
   </tbody></table></div>
+  <p><a href="#ch11">11장 하네스 비교</a>에서는 이 세 도구와 DeepSeek Harness·Pi의 실행 루프 및 상태 저장을 같은 예제로 대조합니다.</p>
   <p>표는 2026년 11월 기준으로 확인한 문서의 개념을 묶었습니다. 이름이 비슷한 모드도 파일·셸·네트워크 범위와 적용 시점은 제품과 실행 환경별로 읽습니다. 공정하게 비교하려면 동일한 저장소 기준 커밋, 요청, 허용 범위와 검증 세트를 먼저 정합니다. 모델과 하네스 버전, 모델에 노출된 도구, 실행 시간과 토큰 예산도 함께 기록합니다. <a class="cite" href="#ref-6">[6]</a><a class="cite" href="#ref-35">[35]</a></p>
   <div class="co intuition"><div class="co-title">저장소 지침에 남길 것</div><p>어떤 디렉터리에서 테스트하는지, 외부 API를 부르지 않고 통과할 검증 명령이 무엇인지, 고쳐야 할 파일 범위와 기존 API 계약을 적습니다. 디렉터리별 예외가 다르면 해당 범위 가까이에 둡니다. 권한 허용 여부는 실행 정책에서도 확인할 수 있어야 합니다. <a class="cite" href="#ref-9">[9]</a><a class="cite" href="#ref-12">[12]</a><a class="cite" href="#ref-15">[15]</a></p></div>
   <div class="footnav">
@@ -551,6 +556,108 @@ python3 -m unittest discover</code></pre>
   <div class="co intuition"><div class="co-title">첫 배포에서 확인할 작업</div><p>잘 알려진 버그, 환경 문제로 실행이 막힌 작업, 승인 거절, 수정 범위가 겹치는 작업을 포함한 평가를 준비합니다. 그 결과에서 오래 걸린 한 단계를 골라 도구 설명, 작업 분해, 테스트 환경 중 하나를 개선하고 같은 평가를 다시 돌립니다. <a class="cite" href="#ref-4">[4]</a><a class="cite" href="#ref-35">[35]</a><a class="cite" href="#ref-40">[40]</a></p></div>
   <div class="footnav">
     <a href="#ch9"><span class="dir">← 이전</span>오프라인 코딩 실습</a>
+    <a class="next" href="#ch11"><span class="dir">다음 →</span>다섯 하네스의 구현 비교</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch11" tabindex="-1">
+  <div class="ch-head"><div class="kicker">제11장 · 구현 비교</div><h2 class="ch-title">같은 버그를 다섯 하네스에서 따라간다</h2>
+    <p class="ch-lead">9장의 “주문 합계에서 수량이 빠진 문제를 고치고 테스트해 줘”를 공통 요청으로 둡니다. 무엇을 모델에 보내고, 누가 도구 호출을 받아 실행하며, 어떤 기록으로 다시 시작하는지를 각 구현에서 따라갑니다.</p>
+  </div>
+  <p>조사 기준은 2026년 11월입니다. OpenCode·Codex·DeepSeek Harness·Pi는 아래에 고정한 공개 소스를, Claude Code는 공식 사용 문서와 Agent SDK의 관찰 가능한 계약을 사용했습니다. 아래 실행 흐름은 이 자료를 주문 예제에 대입한 설명입니다. 실제 도구의 호출 순서는 모델과 환경에 따라 달라집니다. 12장에는 공개 벤치마크의 집계 결과를 실었습니다.</p>
+  <figure class="fig">
+    <ol class="step-flow" aria-label="다섯 하네스를 대조하는 네 경계">
+      <li><strong>요청 진입</strong>터미널·앱·SDK가 작업 위치와 사용자의 요청을 전달합니다.</li>
+      <li><strong>상태에서 입력 구성</strong>현재 브랜치와 대화, 규칙과 도구 정의를 준비합니다.</li>
+      <li><strong>도구 실행</strong>모델이 찾은 함수와 인자를 호스트 정책과 실제 실행 환경이 검증합니다.</li>
+      <li><strong>결과와 기록</strong>도구 결과를 다음 모델 입력에 넣고, 테스트한 파일 상태와 실행 이력을 남깁니다.</li>
+    </ol>
+    <figcaption><b>그림 11-1.</b> 특히 구현이 갈리는 곳은 모델과 도구 사이의 정책 경계, 그리고 모델 입력·UI 출력·재개에 쓰는 상태를 저장하는 방법입니다. <a class="cite" href="#ref-46">[46]</a><a class="cite" href="#ref-51">[51]</a><a class="cite" href="#ref-54">[54]</a><a class="cite" href="#ref-58">[58]</a><a class="cite" href="#ref-63">[63]</a></figcaption>
+  </figure>
+  <div class="tbl-wrap"><table aria-label="다섯 코딩 에이전트 하네스 비교"><thead><tr><th scope="col">도구</th><th scope="col">중심 설계</th><th scope="col">세션과 실행 경계</th><th scope="col">직접 구현할 때 참고할 점</th></tr></thead><tbody>
+    <tr><th scope="row"><a href="#harness-claude">Claude Code</a></th><td>탐색·실행·검증 루프와 코딩 도구를 완성된 제품과 SDK로 제공</td><td>로컬 JSONL 대화와 편집 체크포인트, 권한 규칙과 훅</td><td>제품 API에서 모델 판단, 사용자 승인, 파일 복원을 각각 표현</td></tr>
+    <tr><th scope="row"><a href="#harness-opencode">OpenCode</a></th><td>모델 제공자 선택과 에이전트 역할·도구 구성을 프로젝트에서 바꿀 수 있음</td><td>세션 서비스·이벤트와 SQLite 상태, 에이전트별 권한 규칙</td><td>모델 참조와 실행 정책을 각각 구성하고 UI와 런타임을 분리</td></tr>
+    <tr><th scope="row"><a href="#harness-codex">Codex</a></th><td>Rust 실행 코어와 App Server의 스트리밍 클라이언트 계약</td><td>Thread·Turn·Item, 로컬 JSONL 이력과 SQLite 메타데이터, 도구 정책</td><td>승인·중단·진행 이벤트를 UI가 소비할 수 있는 구조로 정의</td></tr>
+    <tr><th scope="row"><a href="#harness-deepseek">DeepSeek Harness</a></th><td>Cordis에서 모델·루프·도구·저장까지 플러그인으로 조립</td><td>세션 이벤트에서 모델 이력·화면 상태를 파생, 실행 단계의 도구 집합을 고정</td><td>서비스 계약을 유지하면서 구현을 교체하고 실행 이력을 재구성</td></tr>
+    <tr><th scope="row"><a href="#harness-pi">Pi</a></th><td>작은 기본 흐름 위에 코어 라이브러리와 확장 기능을 조립</td><td>JSONL 세션 트리, 실행 프로세스의 권한과 선택한 격리 환경</td><td>작은 모델 어댑터·도구 루프에서 출발하고 대화 트리와 편집 상태를 별도 관리</td></tr>
+  </tbody></table></div>
+
+  <h3 id="harness-claude">11.1 Claude Code · 작업과 감독을 함께 제공한다</h3>
+  <p><strong>설계.</strong> 공식 문서는 컨텍스트 수집, 행동, 검증을 반복하는 적응적 루프를 설명합니다. <code>CLAUDE.md</code> 등의 프로젝트 지침, 도구, 자동 메모리, 필요에 따른 압축이 다음 요청의 입력을 구성합니다. Agent SDK는 애플리케이션이 Claude Code 바이너리와 같은 루프를 Python이나 TypeScript에서 구동할 수 있도록 묶습니다. <a class="cite" href="#ref-14">[14]</a><a class="cite" href="#ref-15">[15]</a><a class="cite" href="#ref-46">[46]</a><a class="cite" href="#ref-49">[49]</a></p>
+  <p><strong>실행.</strong> 주문 테스트가 실패하면 모델이 관련 파일 읽기와 편집을 요청할 수 있습니다. 호스트는 권한 규칙을 적용하고, 설정된 <code>PreToolUse</code>에서 실행 전 정책을 적용할 수 있습니다. 실행 뒤에는 <code>PostToolUse</code> 계열 이벤트와 도구 결과로 성공·오류를 구분합니다. SDK의 결과 메시지는 호출자가 루프의 종료와 오류를 관찰하는 경계입니다. 호출 승인과 테스트의 통과 여부는 각각 확인합니다. <a class="cite" href="#ref-16">[16]</a><a class="cite" href="#ref-46">[46]</a><a class="cite" href="#ref-47">[47]</a></p>
+  <p><strong>상태.</strong> 로컬 대화는 JSONL로 기록되고, 편집 도구의 변경은 체크포인트로 추적할 수 있습니다. 대화만 되돌릴지 파일도 되돌릴지 따로 선택할 수 있습니다. 공식 문서는 셸 명령이 만든 파일 변경이나 외부 시스템 상태가 이 복원 범위에 들어가지 않는다고 설명합니다. 직접 구현할 때도 “대화를 복구했다”와 “파일 및 외부 작업을 되돌렸다”는 상태를 구분합니다. <a class="cite" href="#ref-14">[14]</a><a class="cite" href="#ref-48">[48]</a></p>
+
+  <h3 id="harness-opencode">11.2 OpenCode · 제공자와 실행 정책을 바꿀 수 있는 호스트</h3>
+  <p><strong>설계.</strong> 다음 설명은 공개 소스 커밋 <code>4679fea</code>의 V2 구조를 기준으로 합니다. 모델은 제공자와 모델 ID로 지정하고, Build·Plan 같은 에이전트 정의에는 역할별 권한을 둘 수 있습니다. 호스트를 직접 구성하는 SDK와 서버에 연결하는 클라이언트가 있습니다. V2 SDK의 인프로세스 호스트는 HTTP 라우터에 메모리 안에서 요청을 전달합니다. 제품 UI와 내부 요청 계약을 분리하는 방식입니다. V1 환경에선 설정 키와 모듈 구조가 다를 수 있습니다. <a class="cite" href="#ref-11">[11]</a><a class="cite" href="#ref-13">[13]</a><a class="cite" href="#ref-50">[50]</a></p>
+  <p><strong>실행.</strong> 세션의 프롬프트 요청이 준비되면 세션 실행 서비스가 해당 인스턴스의 러너로 전달합니다. 한 스텝에서 모델 스트림을 소비하고, 도구 호출 이벤트를 준비된 실행 경로에 넘겨 결과를 수집합니다. 도구 정책은 대상별 규칙을 적용하고 충족하지 못한 제약을 실행 전에 처리합니다. 주문 버그에서 모델을 교체해도 프로젝트 경로와 도구 정책을 명시해 같은 조건을 유지할 수 있습니다. <a class="cite" href="#ref-51">[51]</a><a class="cite" href="#ref-53">[53]</a><a class="cite" href="#ref-70">[70]</a></p>
+  <p><strong>상태.</strong> 확인한 SQLite 스키마는 세션·메시지·메시지 파트를 따로 저장합니다. 세션 ID와 메시지 순서를 색인으로 표현하므로 최근 메시지나 특정 실행 결과를 UI에서 조회할 수 있습니다. 자신의 런타임도 채팅 텍스트 전체를 한 덩어리로 쌓기보다 메시지, 모델 사용량, 도구 결과를 구조화하면 추적과 재개가 쉬워집니다. 에이전트별 규칙은 실행기의 자원 격리와 별도로 설계합니다. <a class="cite" href="#ref-52">[52]</a><a class="cite" href="#ref-53">[53]</a></p>
+
+  <h3 id="harness-codex">11.3 Codex · 턴과 도구 진행을 클라이언트 API에 드러낸다</h3>
+  <p><strong>설계.</strong> Rust 코어가 모델 요청, 도구 실행과 세션을 관리하고, App Server는 호스트 앱에 <em>스레드 → 턴 → 아이템</em> 단위로 상태를 공개합니다. 제품 UI에서 각 항목의 시작·진행·종료를 표시하고, 실행 중 사용자 입력이나 중단 요청을 별도 메시지로 처리할 수 있습니다. <a class="cite" href="#ref-8">[8]</a><a class="cite" href="#ref-22">[22]</a><a class="cite" href="#ref-54">[54]</a></p>
+  <p><strong>실행.</strong> 소스 커밋 <code>8b2a4a4</code>의 <code>run_turn</code>이 모델 샘플링과 그 결과로 반환되는 도구 실행을 반복합니다. 셸 명령처럼 제약을 받는 도구의 실행에서는 도구 오케스트레이터가 승인 필요 여부와 샌드박스 선택을 다룹니다. 승인 요청은 호스트가 답하고 명령 출력의 델타와 최종 결과는 아이템 이벤트로 이어질 수 있습니다. 모델이 보게 될 실제 테스트 종료 코드는 실행기에서 얻습니다. <a class="cite" href="#ref-10">[10]</a><a class="cite" href="#ref-54">[54]</a><a class="cite" href="#ref-55">[55]</a><a class="cite" href="#ref-56">[56]</a></p>
+  <p><strong>상태.</strong> 공개된 로컬 <code>ThreadStore</code>는 표준화한 이력을 rollout JSONL에 기록하고, 사용할 수 있을 때 조회용 메타데이터를 SQLite에 저장합니다. 앱에서는 스레드 읽기, 재개, 분기, 턴 중단에 각기 다른 연산을 씁니다. 이 API로 대화가 분기돼도 작업 파일의 브랜치와 테스트 버전은 별도로 확인합니다. <a class="cite" href="#ref-54">[54]</a><a class="cite" href="#ref-57">[57]</a></p>
+
+  <h3 id="harness-deepseek">11.4 DeepSeek Harness · 실행 코어까지 플러그인으로 조립한다</h3>
+  <p><strong>설계.</strong> DeepSeek가 공개한 <code>dsh</code>를 말합니다. 공개 소스 커밋 <code>841f76d</code>의 설계 문서에서 Cordis 플러그인이 모델 어댑터, 툴 레지스트리, 세션 로그, 에이전트 루프를 제공합니다. 프로필은 여러 번들을 조합합니다. 서비스 계약을 유지하면서 로컬 파일·프로세스 제공자를 다른 실행 환경을 쓰는 제공자로 교체할 수 있고, 같은 서비스를 사용하는 도구도 함께 새 환경을 바라봅니다. <a class="cite" href="#ref-58">[58]</a><a class="cite" href="#ref-71">[71]</a></p>
+  <p><strong>실행.</strong> 턴의 각 스텝은 모델 요청과 그 요청에서 비롯된 도구 호출의 묶음입니다. 먼저 대기 입력, 모델 선택과 그 스텝의 도구 집합을 잡고 로그에서 모델 이력을 구성합니다. 모델 출력 스트림이 정리되면 도구의 실행 전·실행·실행 후 이벤트를 지나 결과를 기록합니다. 프로그램 방식 도구 호출(PTC)은 모델이 생성한 프로그램이 해당 범위에 등록된 도구를 하위 호출하는 구성입니다. 프로그램 실행기와 하위 호출 한도는 별도입니다. <a class="cite" href="#ref-58">[58]</a><a class="cite" href="#ref-59">[59]</a><a class="cite" href="#ref-61">[61]</a></p>
+  <p><strong>상태.</strong> 세션 이벤트에서 모델 이력과 화면 상태를 파생합니다. UI에 바로 보여 주는 스트림 조각과 저장이 확정된 메시지·실패 기록을 구분합니다. 주문 테스트가 중간에 끊긴 경우, 버퍼에 보인 내용만으로 실행 완료를 판정하면 안 되는 이유입니다. 문서에는 프로세스가 확정 기록 전에 강제 종료되면 진행 중 스트림이 남지 않는 한계도 명시돼 있습니다. <a class="cite" href="#ref-58">[58]</a><a class="cite" href="#ref-60">[60]</a></p>
+
+  <h3 id="harness-pi">11.5 Pi · 작은 코어 위에 필요한 기능을 붙인다</h3>
+  <p><strong>설계.</strong> 여기서 Pi는 <code>pi.dev</code>의 코딩 에이전트입니다. 제공자 API를 통합하는 <code>pi-ai</code>, 상태와 도구 루프를 가진 <code>pi-agent-core</code>, 세션·UI·확장을 제공하는 <code>pi-coding-agent</code>를 분리합니다. 기본 코딩 경험은 읽기·편집·쓰기·셸 같은 작은 도구 세트에서 시작합니다. 공식 문서는 현재 MCP 기본 확장과 도구의 직접·지연·프로그램 방식 노출도 설명합니다. 내장 계획 모드나 하위 에이전트가 없어도 확장 패키지에서 프로젝트에 맞는 흐름을 조립할 수 있습니다. <a class="cite" href="#ref-62">[62]</a><a class="cite" href="#ref-65">[65]</a><a class="cite" href="#ref-66">[66]</a></p>
+  <p><strong>실행.</strong> 공개 소스 커밋 <code>b9aae35</code>의 코어는 모델 스트림에서 도구 호출을 받아 실행하고 결과 메시지를 컨텍스트에 넣습니다. 실행 설정과 개별 도구 조건에 따라 도구를 직렬 또는 병렬로 처리합니다. 모델 출력 토큰 한도에 걸려 도구 인자가 잘렸을 수 있으면 실행하지 않고 오류 결과를 돌려보내 모델이 완전한 인자를 다시 낼 수 있게 합니다. 도구 훅을 쓰더라도 전체 프로세스의 파일·네트워크·자격 증명 접근 범위는 별도로 격리합니다. <a class="cite" href="#ref-63">[63]</a><a class="cite" href="#ref-65">[65]</a><a class="cite" href="#ref-69">[69]</a></p>
+  <p><strong>상태.</strong> 각 세션의 JSONL 항목은 <code>id</code>와 <code>parentId</code>로 이어져 대화 분기를 지원합니다. 모델이 보는 활성 경로와 압축 요약은 전체 보관 기록과 다릅니다. 파일을 실제로 바꿨다면 대화 트리에서 예전 지점으로 이동한 뒤에도 작업 트리 상태를 따로 확인합니다. 이 구조는 모델 입력을 재구성할 수 있는 작은 로컬 에이전트를 만들 때 참고할 만합니다. <a class="cite" href="#ref-64">[64]</a><a class="cite" href="#ref-69">[69]</a></p>
+
+  <section class="widget" aria-labelledby="compare-title">
+    <h3 class="w-head" id="compare-title">실험 ④ · 한 요청의 네 경계를 대조하기</h3>
+    <div class="w-body">
+      <div class="w-controls"><label><span>비교할 하네스</span><select id="harness-choice">
+        <option value="claude">Claude Code</option><option value="opencode">OpenCode</option><option value="codex">Codex</option><option value="deepseek">DeepSeek Harness</option><option value="pi">Pi</option>
+      </select></label></div>
+      <ol id="harness-stages" class="evidence-grid harness-stages"></ol>
+      <p class="w-note" id="harness-compare-note" role="status">공식 문서와 공개 소스에서 확인한 실행 경계입니다.</p>
+      <p class="w-note"><a href="#harness-claude" id="harness-compare-detail">선택한 하네스의 자세한 설명</a> · 실행 구조를 대조하는 예시입니다.</p>
+    </div>
+  </section>
+  <div class="footnav">
+    <a href="#ch10"><span class="dir">← 이전</span>워크플로와 병렬 작업 설계</a>
+    <a class="next" href="#ch12"><span class="dir">다음 →</span>내 에이전트 설계에 적용하기</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch12" tabindex="-1">
+  <div class="ch-head"><div class="kicker">제12장 · 직접 설계</div><h2 class="ch-title">다섯 하네스에서 무엇을 가져올까</h2>
+    <p class="ch-lead">반복할 작업 하나를 고르고, 실패가 발생했을 때 어떤 기록과 실행 경계가 필요한지부터 설계합니다.</p>
+  </div>
+  <h3>12.1 같은 모델을 쓴 공개 비교에서 읽을 수 있는 것</h3>
+  <p>DeepSeek의 V4.1 보고서와 공식 모델 카드는 <strong>DeepSeek-V4.1-Flash의 동일 모델</strong>을 여러 하네스에 연결한 비교를 공개했습니다. 아래는 원자료에서 이 장의 도구와 관련된 두 결과를 가져온 것입니다. DeepSeek Harness의 Minimal·Standard·PTC는 이 실험에 쓰인 구성입니다. 앞 절의 현재 소스 커밋과 평가 때의 실행 버전은 각각 별도의 근거입니다. <a class="cite" href="#ref-67">[67]</a><a class="cite" href="#ref-68">[68]</a></p>
+  <div class="tbl-wrap"><table aria-label="DeepSeek-V4.1-Flash로 하네스를 바꿔 비교한 공개 결과"><thead><tr><th scope="col">하네스</th><th scope="col">평가 당시 버전·구성</th><th scope="col">DeepSWE v1.1 해결률</th><th scope="col">Terminal-Bench 2.1 Pass@1</th></tr></thead><tbody>
+    <tr><th scope="row">Claude Code</th><td>v2.1.251 · Agent SDK</td><td>69.8%</td><td>88.0%</td></tr>
+    <tr><th scope="row">OpenCode</th><td>v1.18.15 · Build 에이전트</td><td>65.5%</td><td>85.0%</td></tr>
+    <tr><th scope="row">Codex</th><td>v0.147.0 · App Server, 도구 스키마 변환</td><td>65.6%</td><td>84.1%</td></tr>
+    <tr><th scope="row">DeepSeek Harness Minimal</th><td>셸 도구 하나</td><td>72.6%</td><td>90.6%</td></tr>
+    <tr><th scope="row">DeepSeek Harness Standard</th><td>SDK 프로필 · 초기 함수 도구 26개</td><td>70.5%</td><td>85.8%</td></tr>
+    <tr><th scope="row">DeepSeek Harness PTC</th><td>TypeScript 프로그램에서 도구 24개 호출 가능</td><td>67.6%</td><td>85.8%</td></tr>
+    <tr><th scope="row">Pi</th><td>v0.84.2 · RPC 모드와 검색 확장</td><td>66.2%</td><td>86.1%</td></tr>
+  </tbody></table></div>
+  <p>공개 조건은 Linux 컨테이너, 최대 추론 강도, 컨텍스트 상한 100만 토큰, 에이전트당 최대 500회 모델 생성입니다. 문제당 DeepSWE는 8회, Terminal-Bench는 3회 샘플링했고, Terminal-Bench에는 네트워크를 차단했습니다. 공급자 측이 수행한 비교로, 모델을 같게 둬도 프롬프트, 도구 정의, 호출 변환, 오류 처리와 중단 조건이 함께 달라집니다. 예를 들어 이 표의 OpenCode는 V1이며 11장에서 읽은 소스는 V2입니다. 자체 비교를 설계할 때는 제품 버전과 모델 설정을 고정하고 도구 집합이나 중단 조건을 하나씩 바꿔 효과를 잽니다. <a class="cite" href="#ref-67">[67]</a><a class="cite" href="#ref-68">[68]</a></p>
+  <h3>12.2 첫 구현은 도구 세 개와 명시적인 완료 조건으로</h3>
+  <ol>
+    <li><strong>Pi처럼 작게 시작합니다.</strong> 모델 어댑터를 바꿔도 호출 구조가 같도록 <code>read_source</code>, <code>apply_edit</code>, <code>run_tests</code>와 결과 계약을 정합니다. 시작 과제는 외부 계정 없이 검증 가능한 저장소 버그 하나로 잡습니다. <a class="cite" href="#ref-19">[19]</a><a class="cite" href="#ref-63">[63]</a></li>
+    <li><strong>Claude Code와 Codex처럼 사용자 제어를 흐름에 넣습니다.</strong> 도구 결정과 승인을 다른 이벤트로 둡니다. 사용자 추가 입력과 중단을 받고, 지연되거나 권한이 필요한 행동을 UI가 표시할 수 있게 합니다. 편집의 실제 리비전과 마지막 테스트 리비전을 기록합니다. <a class="cite" href="#ref-47">[47]</a><a class="cite" href="#ref-54">[54]</a></li>
+    <li><strong>OpenCode처럼 모델과 실행 환경을 독립적으로 고릅니다.</strong> 모델을 바꿀 때 도구 범위까지 바뀌면 실패 원인을 나누기 어렵습니다. 모델 설정, 저장소 경로와 실행 정책을 독립으로 전달하고 테스트에 각 조합을 기록합니다. <a class="cite" href="#ref-50">[50]</a><a class="cite" href="#ref-53">[53]</a></li>
+    <li><strong>DeepSeek Harness처럼 원본 기록과 파생 상태를 나눕니다.</strong> 단계마다 <code>run_id</code>, <code>step_id</code>, 호출 ID, 대상 버전, 실행 상태와 결과를 남깁니다. UI에서 보이는 상태와 모델의 압축 문맥은 필요한 항목만 투영합니다. 도구 제공자 교체는 같은 계약을 만족하는 두 구현이 실제로 필요해졌을 때 시작해도 됩니다. <a class="cite" href="#ref-58">[58]</a><a class="cite" href="#ref-60">[60]</a></li>
+  </ol>
+  <p>도구 호출 ID는 한 번의 호출과 응답을 연결합니다. 다시 호출할 때는 현재 권한과 대상이 유효한지 확인하고, 동일한 변경의 멱등 키를 유지합니다. 프로세스 중단 뒤 <code>started</code>만 남은 요청은 실제 상태를 조회하거나 동일 작업으로 재시도해 확인합니다. 체크아웃이 바뀌면 새 리비전에서 테스트합니다. 9장 실습의 <code>timeout_after</code>, <code>stale</code>, <code>weak_tests</code>가 이 조건의 가장 작은 회귀 사례입니다. <a class="cite" href="#ref-28">[28]</a><a class="cite" href="#ref-35">[35]</a></p>
+  <pre><code>call_17  edit  요청됨       작업 키 fix-quantity · 읽은 리비전 rev-A
+call_17  edit  실행 시작
+call_17  edit  결과 미확인   연결 타임아웃
+call_18  edit  확인됨       같은 키 fix-quantity · 쓰기 영수증 rev-B
+call_19  test  통과         검증한 리비전 rev-B · 종료 코드 0</code></pre>
+  <p>예시 기록에서는 두 편집 호출이 같은 작업을 가리킵니다. 완료 판정은 가장 최근 쓰기와 테스트가 같은 <code>rev-B</code>를 가리키고 종료 코드가 0일 때 할 수 있습니다. 다른 작업이 파일을 바꿀 수 있다면 아직도 <code>rev-B</code>인지 확인하는 조건을 추가합니다.</p>
+  <h3>12.3 어떤 하네스를 먼저 읽을까</h3>
+  <p>코드량과 구조를 함께 보고 싶다면 <strong>Pi의 루프</strong>에서 시작해 호출·결과·중단이 한 턴에서 어떻게 오가는지 그려 봅니다. 편집기나 별도 UI를 붙이려면 <strong>Codex App Server</strong>의 이벤트를, 여러 모델을 같은 제품에 연결하려면 <strong>OpenCode</strong>의 세션·권한 분리를 봅니다. <strong>Claude Code</strong>는 승인·훅·파일 복원을 사용자가 조작하는 형태를, <strong>DeepSeek Harness</strong>는 모델 요청을 재구성할 세션 로그와 교체 가능한 서비스를 설계할 때 참고하기 좋습니다. <a class="cite" href="#ref-47">[47]</a><a class="cite" href="#ref-50">[50]</a><a class="cite" href="#ref-54">[54]</a><a class="cite" href="#ref-58">[58]</a><a class="cite" href="#ref-63">[63]</a></p>
+  <div class="footnav">
+    <a href="#ch11"><span class="dir">← 이전</span>다섯 하네스의 구현 비교</a>
     <a class="next" href="#app-a"><span class="dir">다음 →</span>용어집</a>
   </div>
 </section>
@@ -570,7 +677,7 @@ python3 -m unittest discover</code></pre>
     <dt>결과 채점</dt><dd>최종 파일이나 레코드가 요구를 만족하는지 테스트, 검토 기준, 상태 비교로 확인하는 평가입니다.</dd>
   </dl>
   <div class="footnav">
-    <a href="#ch10"><span class="dir">← 이전</span>워크플로와 병렬 작업 설계</a>
+    <a href="#ch12"><span class="dir">← 이전</span>내 에이전트 설계에 적용하기</a>
     <a class="next" href="#app-b"><span class="dir">다음 →</span>참고자료</a>
   </div>
 </section>
@@ -625,6 +732,32 @@ python3 -m unittest discover</code></pre>
     <div class="ref" id="ref-43"><span class="rid">[43]</span><span><span class="t">We are Changing our Developer Productivity Experiment Design</span><br><span class="a">METR · 2026년 후속 실험의 표본 선택과 시간 측정 한계.</span><br><a class="u" href="https://metr.org/blog/2026-02-24-uplift-update/">자료 보기</a></span></div>
     <div class="ref" id="ref-44"><span class="rid">[44]</span><span><span class="t">Many SWE-bench-Passing PRs Would Not Be Merged into Main</span><br><span class="a">METR · 테스트 통과와 유지보수자의 병합 판단이 달랐던 사례.</span><br><a class="u" href="https://metr.org/notes/2026-03-10-many-swe-bench-passing-prs-would-not-be-merged-into-main/">자료 보기</a></span></div>
     <div class="ref" id="ref-45"><span class="rid">[45]</span><span><span class="t">Hooks</span><br><span class="a">OpenAI 공식 문서 · Codex의 실행 시점별 훅과 결과 처리.</span><br><a class="u" href="https://learn.chatgpt.com/docs/hooks">자료 보기</a></span></div>
+    <div class="ref" id="ref-46"><span class="rid">[46]</span><span><span class="t">How the agent loop works</span><br><span class="a">Anthropic Agent SDK · 모델 요청, 도구 처리, 종료 조건과 반환 메시지.</span><br><a class="u" href="https://code.claude.com/docs/en/agent-sdk/agent-loop">자료 보기</a></span></div>
+    <div class="ref" id="ref-47"><span class="rid">[47]</span><span><span class="t">Hooks reference</span><br><span class="a">Claude Code · PreToolUse, PostToolUse, 실패·압축과 세션의 관찰 가능한 이벤트.</span><br><a class="u" href="https://code.claude.com/docs/en/hooks">자료 보기</a></span></div>
+    <div class="ref" id="ref-48"><span class="rid">[48]</span><span><span class="t">Checkpointing</span><br><span class="a">Claude Code · 대화와 편집 파일의 되돌리기, 복원 범위와 제한.</span><br><a class="u" href="https://code.claude.com/docs/en/checkpointing">자료 보기</a></span></div>
+    <div class="ref" id="ref-49"><span class="rid">[49]</span><span><span class="t">Agent SDK overview</span><br><span class="a">Anthropic · Claude Code 바이너리와 SDK의 런타임 경계.</span><br><a class="u" href="https://code.claude.com/docs/en/agent-sdk/overview">자료 보기</a></span></div>
+    <div class="ref" id="ref-50"><span class="rid">[50]</span><span><span class="t">OpenCode V2 SDK overview</span><br><span class="a">OpenCode · 인프로세스 호스트와 네트워크 클라이언트의 차이.</span><br><a class="u" href="https://opencode.ai/docs/build/sdk/">자료 보기</a></span></div>
+    <div class="ref" id="ref-51"><span class="rid">[51]</span><span><span class="t">OpenCode · Session runner step</span><br><span class="a">공개 소스 4679fea · 모델 스트림과 도구 이벤트가 만나는 한 스텝.</span><br><a class="u" href="https://github.com/anomalyco/opencode/blob/4679fea038c4cd972c27a8b50dc8dcdb5e274aa1/packages/core/src/session/runner/step.ts">자료 보기</a></span></div>
+    <div class="ref" id="ref-52"><span class="rid">[52]</span><span><span class="t">OpenCode · Session SQLite schema</span><br><span class="a">공개 소스 4679fea · 세션·메시지·파트의 저장 구조와 색인.</span><br><a class="u" href="https://github.com/anomalyco/opencode/blob/4679fea038c4cd972c27a8b50dc8dcdb5e274aa1/packages/core/src/session/sql.ts">자료 보기</a></span></div>
+    <div class="ref" id="ref-53"><span class="rid">[53]</span><span><span class="t">OpenCode · Permission policy</span><br><span class="a">공개 소스 4679fea · 도구별·대상별 권한 정책의 평가.</span><br><a class="u" href="https://github.com/anomalyco/opencode/blob/4679fea038c4cd972c27a8b50dc8dcdb5e274aa1/packages/core/src/permission/policy.ts">자료 보기</a></span></div>
+    <div class="ref" id="ref-54"><span class="rid">[54]</span><span><span class="t">Codex App Server</span><br><span class="a">OpenAI 공식 문서 · Thread·Turn·Item과 스트리밍, 승인, 재개·중단.</span><br><a class="u" href="https://learn.chatgpt.com/docs/app-server">자료 보기</a></span></div>
+    <div class="ref" id="ref-55"><span class="rid">[55]</span><span><span class="t">Codex · turn.rs</span><br><span class="a">공개 소스 8b2a4a4 · Rust 코어의 턴, 모델 샘플링과 도구 결과.</span><br><a class="u" href="https://github.com/openai/codex/blob/8b2a4a40a9fd10b7371ceaaf4d9b3d2cdcdef4df/codex-rs/core/src/session/turn.rs">자료 보기</a></span></div>
+    <div class="ref" id="ref-56"><span class="rid">[56]</span><span><span class="t">Codex · Tool orchestrator</span><br><span class="a">공개 소스 8b2a4a4 · 제약을 받는 도구의 실행 승인과 샌드박스 선택.</span><br><a class="u" href="https://github.com/openai/codex/blob/8b2a4a40a9fd10b7371ceaaf4d9b3d2cdcdef4df/codex-rs/core/src/tools/orchestrator.rs">자료 보기</a></span></div>
+    <div class="ref" id="ref-57"><span class="rid">[57]</span><span><span class="t">Codex · Thread Store</span><br><span class="a">공개 소스 8b2a4a4 · 로컬 JSONL 이력, SQLite 메타데이터와 저장 계약.</span><br><a class="u" href="https://github.com/openai/codex/blob/8b2a4a40a9fd10b7371ceaaf4d9b3d2cdcdef4df/codex-rs/thread-store/README.md">자료 보기</a></span></div>
+    <div class="ref" id="ref-58"><span class="rid">[58]</span><span><span class="t">DeepSeek Harness Architecture</span><br><span class="a">공개 소스 841f76d · Cordis, 프로필·번들, 턴과 세션 이벤트.</span><br><a class="u" href="https://github.com/deepseek-ai/deepseek-harness/blob/841f76d3c51966375ebed9b25512ebce4ac02079/docs/architecture.md">자료 보기</a></span></div>
+    <div class="ref" id="ref-59"><span class="rid">[59]</span><span><span class="t">DeepSeek Harness · Agent loop</span><br><span class="a">공개 소스 841f76d · 스텝 준비, 모델 응답, 도구 실행과 취소.</span><br><a class="u" href="https://github.com/deepseek-ai/deepseek-harness/blob/841f76d3c51966375ebed9b25512ebce4ac02079/packages/core/agent-loop/src/agent.ts">자료 보기</a></span></div>
+    <div class="ref" id="ref-60"><span class="rid">[60]</span><span><span class="t">DeepSeek Harness · Session</span><br><span class="a">공개 소스 841f76d · 이벤트 계약, 이력·도구 정의의 재구성과 버전.</span><br><a class="u" href="https://github.com/deepseek-ai/deepseek-harness/blob/841f76d3c51966375ebed9b25512ebce4ac02079/packages/core/session/README.md">자료 보기</a></span></div>
+    <div class="ref" id="ref-61"><span class="rid">[61]</span><span><span class="t">DeepSeek Harness · Programmatic tool registry</span><br><span class="a">공개 소스 841f76d · 프로그램 실행 경계, 도구 범위와 하위 호출 제한.</span><br><a class="u" href="https://github.com/deepseek-ai/deepseek-harness/blob/841f76d3c51966375ebed9b25512ebce4ac02079/packages/core/tool-registry-ptc/README.md">자료 보기</a></span></div>
+    <div class="ref" id="ref-62"><span class="rid">[62]</span><span><span class="t">How Pi Works</span><br><span class="a">Pi 공식 문서 · 작은 에이전트의 모델·도구·세션과 확장 철학.</span><br><a class="u" href="https://docs.pi.dev/latest/how-pi-works">자료 보기</a></span></div>
+    <div class="ref" id="ref-63"><span class="rid">[63]</span><span><span class="t">Pi · agent-loop.ts</span><br><span class="a">공개 소스 b9aae35 · 도구 실행 루프, 취소, 직렬·병렬 처리 및 불완전한 인자 처리.</span><br><a class="u" href="https://github.com/earendil-works/pi/blob/b9aae35961ad04dac4eba04fd64e66678efe9d12/packages/agent/src/agent-loop.ts">자료 보기</a></span></div>
+    <div class="ref" id="ref-64"><span class="rid">[64]</span><span><span class="t">Pi · Session file format</span><br><span class="a">공개 소스 b9aae35 · JSONL의 부모 ID, 분기와 압축 항목.</span><br><a class="u" href="https://github.com/earendil-works/pi/blob/b9aae35961ad04dac4eba04fd64e66678efe9d12/packages/coding-agent/docs/session-format.md">자료 보기</a></span></div>
+    <div class="ref" id="ref-65"><span class="rid">[65]</span><span><span class="t">Pi · Extensions</span><br><span class="a">공개 소스 b9aae35 · 도구 등록, 이벤트 훅과 확장 수명 주기.</span><br><a class="u" href="https://github.com/earendil-works/pi/blob/b9aae35961ad04dac4eba04fd64e66678efe9d12/packages/coding-agent/docs/extensions.md">자료 보기</a></span></div>
+    <div class="ref" id="ref-66"><span class="rid">[66]</span><span><span class="t">Pi · MCP Servers</span><br><span class="a">Pi 공식 문서 · 내장 MCP 확장, 도구 노출과 SDK에서의 설정.</span><br><a class="u" href="https://docs.pi.dev/latest/mcp">자료 보기</a></span></div>
+    <div class="ref" id="ref-67"><span class="rid">[67]</span><span><span class="t">DeepSeek-V4.1-Flash model card</span><br><span class="a">DeepSeek 공식 · 동일 모델을 여러 에이전트 하네스에서 평가한 수치와 조건.</span><br><a class="u" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash#performance-across-agent-scaffolds-deepswe-v11-and-terminal-bench-21-max-reasoning-effort">자료 보기</a></span></div>
+    <div class="ref" id="ref-68"><span class="rid">[68]</span><span><span class="t">DeepSeek-V4.1 Technical Report</span><br><span class="a">DeepSeek 공식 보고서 · 에이전트 하네스 성능 비교와 실험 맥락.</span><br><a class="u" href="https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash/blob/main/DeepSeek_V41_Tech_Report.pdf">자료 보기</a></span></div>
+    <div class="ref" id="ref-69"><span class="rid">[69]</span><span><span class="t">Run Pi safely</span><br><span class="a">Pi 공식 문서 · 프로젝트 신뢰, 확장과 운영체제·컨테이너 경계.</span><br><a class="u" href="https://docs.pi.dev/latest/security">자료 보기</a></span></div>
+    <div class="ref" id="ref-70"><span class="rid">[70]</span><span><span class="t">OpenCode · Session execution</span><br><span class="a">공개 소스 4679fea · 세션 ID별 실행 라우팅과 러너 연결.</span><br><a class="u" href="https://github.com/anomalyco/opencode/blob/4679fea038c4cd972c27a8b50dc8dcdb5e274aa1/packages/core/src/session/execution.ts">자료 보기</a></span></div>
+    <div class="ref" id="ref-71"><span class="rid">[71]</span><span><span class="t">DeepSeek Harness</span><br><span class="a">DeepSeek 공식 제품 소개와 공개 저장소·배포 경로.</span><br><a class="u" href="https://www.deepseek.com/harness/en/">자료 보기</a></span></div>
   </div>
   <div class="footnav">
     <a href="#app-a"><span class="dir">← 이전</span>용어집</a>
@@ -738,6 +871,41 @@ function updateEval() {
 evalProbability.addEventListener("input", updateEval);
 evalAttempts.addEventListener("input", updateEval);
 updateEval();
+
+const harnessChoice = document.getElementById("harness-choice");
+const harnessStages = ["요청 진입", "모델 입력", "도구 실행", "기록과 재개"];
+const harnessFlows = {
+  claude: {
+    steps: ["터미널 또는 Agent SDK가 세션을 시작합니다.", "프로젝트 지침과 관련 대화·도구 결과를 구성합니다.", "권한과 설정된 훅을 거쳐 읽기·편집·테스트를 실행합니다.", "로컬 대화와 추적 대상 파일의 편집 기록을 따로 다룹니다."],
+    note: "Claude Code · 공식 문서와 SDK의 동작을 기준으로 정리했습니다."
+  },
+  opencode: {
+    steps: ["클라이언트 또는 인프로세스 SDK가 세션을 선택합니다.", "모델 제공자와 에이전트 설정을 적용해 요청을 준비합니다.", "세션 러너가 모델 스트림을 소비하고 도구 실행 경로에 요청을 보냅니다.", "세션·메시지·파트를 SQLite 상태에서 조회할 수 있습니다."],
+    note: "OpenCode · V2 공개 소스 4679fea 기준입니다."
+  },
+  codex: {
+    steps: ["App Server 클라이언트라면 스레드에서 턴을 시작합니다.", "Rust 코어가 턴의 입력과 모델 호출을 구성합니다.", "도구 오케스트레이터가 필요 시 승인과 샌드박스를 적용합니다.", "App Server는 아이템 이벤트를 보내고 로컬 저장소는 이력을 유지합니다."],
+    note: "Codex · App Server 공식 계약과 공개 소스 8b2a4a4 기준입니다."
+  },
+  deepseek: {
+    steps: ["프로필과 번들에서 필요한 서비스를 조립합니다.", "스텝에서 모델과 도구 집합을 잡고 세션 로그에서 이력을 구성합니다.", "도구의 실행 전·실행·실행 후 이벤트를 거칩니다.", "확정 이벤트를 저장하고 필요한 이력과 화면 상태를 파생합니다."],
+    note: "DeepSeek Harness · Cordis 구조와 공개 소스 841f76d 기준입니다."
+  },
+  pi: {
+    steps: ["코딩 CLI나 SDK가 에이전트 세션을 준비합니다.", "활성 대화 경로의 메시지와 도구를 제공자 어댑터에 전달합니다.", "코어 루프가 결과를 모델에 다시 주고, 실질 권한은 실행 환경이 정합니다.", "부모 ID로 연결한 JSONL 항목으로 대화 분기를 기록합니다."],
+    note: "Pi · 코어 루프와 세션 공개 소스 b9aae35 기준입니다."
+  }
+};
+
+function updateHarnessComparison() {
+  const id = harnessChoice.value;
+  const {steps, note} = harnessFlows[id];
+  renderSteps("harness-stages", steps.map((detail, index) => [harnessStages[index], "", detail]));
+  document.getElementById("harness-compare-note").textContent = note;
+  document.getElementById("harness-compare-detail").setAttribute("href", "#harness-" + id);
+}
+harnessChoice.addEventListener("change", updateHarnessComparison);
+updateHarnessComparison();
 
 const sidebar = document.getElementById("sidebar");
 const menuButton = document.getElementById("menu-btn");
