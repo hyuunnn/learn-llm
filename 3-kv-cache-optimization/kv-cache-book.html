@@ -1014,11 +1014,12 @@ canvas{display:block;max-width:100%}
   <div class="co warn">
     <div class="co-title">⚠️ 투기적 디코딩과의 상호작용 — 의외의 결론</div>
     <p>
-      KV 양자화는 <strong>수용률에 크게 해롭지 않을 수 있습니다</strong>. QuantSpec(<a class="cite" href="#ref-27">[27]</a>)의 연구:
-      드래프트 단계에서 KV의 상위 4비트만 로드하고 검증에서 전체를 쓰는 방식으로 <strong>수용률 89~94%(&gt;90%)</strong>를
-      유지하며 128K 컨텍스트에서 <strong>2.49×</strong> 가속 — 이유는 <em>양자화는 토큰을 버리지 않기 때문</em>
-      (드래프트-타깃 분포 정렬이 유지됨). 반면 <strong>희소-KV 드래프트는 요약류 워크로드에서 수용률이 급락</strong>합니다 —
-      "압축은 거의 무손실, 희소는 유실이 있다"는 5·6장의 관계가 투기적 디코딩에서도 재현되는 것입니다.
+      QuantSpec은 이전 토큰의 KV에서 드래프트에 상위 4비트, 검증에 복원한 8비트를 사용하고, 최근 KV는 고정밀 버퍼에 둡니다.
+      배치 1 실험에서 수용률은 약 <strong>89.9~94.3%</strong>였고, LWM-Text-Chat-128k의 128K 요약에서는
+      자기회귀 기준 대비 <strong>2.49×</strong>를 보고했습니다. 같은 논문의 8K Multi-LexSum에서 SnapKV 드래프트는
+      55.6%, StreamingLLM은 90.8%, QuantSpec은 91.2%였습니다. 어떤 정보를 보존하는지와 수용률은 워크로드와 설정에 따라 달라집니다.
+      무손실 검증의 기준 분포는 <strong>검증에 사용한 타깃</strong>이 정의하므로, 타깃 KV의 정밀도를 바꾸면 그 기준도 달라질 수 있습니다.
+      <a class="cite" href="#ref-27">[27]</a>
     </p>
   </div>
 
@@ -1481,7 +1482,7 @@ vllm serve meta-llama/Llama-3.1-8B-Instruct \
     <div class="ref" id="ref-24"><span class="rid">[24]</span><span><span class="t">NVIDIA NIM 벤치마크 지표 정의 (TTFT·ITL/TPOT)</span><br><span class="a">공식 지표 정의 문서.</span><br><a class="u" href="https://docs.nvidia.com/nim/benchmarking/llm/metrics">https://docs.nvidia.com/nim/benchmarking/llm/metrics</a></span></div>
     <div class="ref" id="ref-25"><span class="rid">[25]</span><span><span class="t">KVQuant: Towards 10 Million Context Length with 4-bit KV Cache</span><br><span class="a">Hooper et al. — NeurIPS 2024 · 캘리브레이션 기반·pre-RoPE 양자화·비균일 데이터타입.</span><br><a class="u" href="https://arxiv.org/abs/2401.18079">https://arxiv.org/abs/2401.18079</a></span></div>
     <div class="ref" id="ref-26"><span class="rid">[26]</span><span><span class="t">Massive Activations in Large Language Models</span><br><span class="a">Sun et al. — COLM 2024 · attention sink의 수치적 실체(최대 100,000× 활성).</span><br><a class="u" href="https://arxiv.org/abs/2402.17762">https://arxiv.org/abs/2402.17762</a></span></div>
-    <div class="ref" id="ref-27"><span class="rid">[27]</span><span><span class="t">QuantSpec: Self-Speculative Decoding with Quantized KV Cache</span><br><span class="a">2025 · 상위 4비트 드래프트 + 전체 검증 — 수용률 89~94%·128K에서 2.49×.</span><br><a class="u" href="https://arxiv.org/abs/2502.10424">https://arxiv.org/abs/2502.10424</a></span></div>
+    <div class="ref" id="ref-27"><span class="rid">[27]</span><span><span class="t">QuantSpec: Self-Speculative Decoding with Hierarchical Quantized KV Cache</span><br><span class="a">Tiwari et al. · ICML 2025 · 계층형 양자화 KV와 최근 토큰의 고정밀 버퍼, 배치 1 비교.</span><br><a class="u" href="https://proceedings.mlr.press/v267/tiwari25b.html">학회 원문</a> · <a class="u" href="https://arxiv.org/html/2502.10424">HTML 원문</a></span></div>
     <div class="ref" id="ref-28"><span class="rid">[28]</span><span><span class="t">PyramidKV: Dynamic KV Cache Management based on Pyramidal Information Funneling</span><br><span class="a">2024 · 층별 예산 차등(하위 넓게·상위 좁게).</span><br><a class="u" href="https://arxiv.org/abs/2406.02069">https://arxiv.org/abs/2406.02069</a></span></div>
     <div class="ref" id="ref-29"><span class="rid">[29]</span><span><span class="t">TransMLA: Multi-Head Latent Attention for All Existing LLMs</span><br><span class="a">2025-02 · GQA 체크포인트의 MLA 변환 — KV 93% 압축·8K에서 10.6×.</span><br><a class="u" href="https://arxiv.org/abs/2502.07864">https://arxiv.org/abs/2502.07864</a></span></div>
     <div class="ref" id="ref-30"><span class="rid">[30]</span><span><span class="t">FlashMLA (DeepSeek)</span><br><span class="a">MIT · MLA 전용 커널 — H800 최대 660 TFLOPS, Blackwell fused sparse 1460/950 TFLOPS, FP8 528B·FP4 288B/토큰·레이어 형식.</span><br><a class="u" href="https://github.com/deepseek-ai/FlashMLA">https://github.com/deepseek-ai/FlashMLA</a></span></div>

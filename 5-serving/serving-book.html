@@ -571,6 +571,7 @@ canvas{display:block;max-width:100%}
     <li><strong>SWAP(스왑):</strong> KV를 CPU RAM 등으로 옮겨 보존 — 복원 시 재계산이 필요 없지만 <strong>호스트 메모리·전송 비용</strong>이 듭니다(3권 7장의 계층 캐시와 같은 논리).</li>
     <li><strong>vLLM V1의 기본은 재계산.</strong> 선점이 잦으면 실행 중 요청 수, 스텝당 토큰 예산, KV 공간을 함께 점검합니다. <a class="cite" href="#ref-4">[4]</a></li>
   </ul>
+  <p id="preemption-cost">예를 들어 요청 하나의 KV가 512 MiB이고, GPU와 호스트 사이의 유효 대역폭이 양방향 각각 24 GB/s라면 한 번 옮기는 데 약 <strong>22 ms</strong>가 듭니다. 내보낸 뒤 다시 가져오는 총 전송 시간은 겹침이 없을 때 약 <strong>45 ms</strong>입니다. KV를 다시 만드는 데 30 ms가 걸린다면 재계산이 왕복 복사보다 짧습니다. 다만 내보내기가 재개 요청 전에 끝났다면, 재개 경로에서 직접 기다리는 복사는 한 번이며 약 22 ms입니다. 장비나 엔진을 비교할 때는 <strong>왕복에 쓴 시간과 재개 경로에 남은 시간</strong>을 각각 잽니다.</p>
 
   <h2><span class="secno">3.2</span>투입 순서 — fairness와 우선순위</h2>
   <ul>

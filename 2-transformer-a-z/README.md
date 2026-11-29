@@ -35,7 +35,7 @@
 | 7 | 모델 계보 — **Llama 표준의 성립** + 14개 모델 채택 지도 |
 | 8 | 효율화 — DeepSeek-V3 정밀 설계·하이브리드 SSM(Mamba/Jamba/Qwen3-Next/Kimi Linear)·컨텍스트 1K→4M |
 | 9 | **2025-26 — 루프 트랜스포머**(Universal Transformers→Coconut→TRM→**Inkling-2-Mini 해부**, Louapre의 소형 모델 실험)·네이티브 스파스·MTP 내장화 |
-| 10 | 구조 선택의 지도·2027 전망 + 부록(용어집 30·참고문헌 66건) |
+| 10 | 구조 선택의 지도·2027 전망 + 부록(용어집 30·참고문헌 67건) |
 
 ## 인터랙티브 4종
 

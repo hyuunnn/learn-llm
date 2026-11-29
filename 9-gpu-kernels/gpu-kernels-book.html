@@ -243,6 +243,31 @@ figure.fig{break-inside:avoid}
   .w-readout{gap:8px}
   .w-readout .kpi{padding:8px 11px}
 }
+
+/* Worked examples keep their labels in the document flow at narrow widths. */
+.depth-figure{container-type:inline-size;font-family:var(--sans);overflow-wrap:anywhere}
+.depth-figure figcaption{font-family:var(--serif)}
+.depth-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.depth-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.depth-panel{min-width:0;padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--paper);font-size:13px;line-height:1.55;color:var(--ink)}
+.depth-panel strong{display:block;margin-bottom:6px;color:var(--target-deep);font-size:14px}
+.depth-panel small{display:block;color:var(--soft);font-size:12px;line-height:1.5}
+.depth-panel code{white-space:normal}
+.depth-focus{background:var(--target-soft)}
+@media(max-width:600px){
+  .depth-grid,.depth-grid.three{grid-template-columns:1fr}
+  .depth-panel{padding:10px 12px}
+}
+@container(max-width:470px){
+  .depth-grid,.depth-grid.three{grid-template-columns:1fr}
+}
+.depth-sectors{height:16px;margin:10px 0;background:var(--card);border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.depth-sectors::before{content:"";display:block;width:calc(var(--sectors) * 3.125%);height:100%;background:var(--target)}
+.depth-sectors::after{content:"";display:block;height:100%;margin-top:-16px;background:repeating-linear-gradient(90deg,transparent 0 calc(3.125% - 1px),var(--card) calc(3.125% - 1px) 3.125%)}
+.depth-share{display:flex;height:14px;margin:8px 0;border-radius:4px;overflow:hidden;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.depth-share i{flex:0 0 var(--share);background:var(--target)}
+.depth-share .alternate{background:#c8811d}
+.depth-share .exchange{background:#7354a1}
 </style>
 </head>
 <body id="page-start">
@@ -277,7 +302,7 @@ figure.fig{break-inside:avoid}
   <h1 class="cover-title">LLM은 GPU에서<br>왜 느린가</h1>
   <p class="cover-sub">GPU 커널과 프로파일링</p>
   <p class="cover-desc">토큰 하나가 늦게 나올 때 어디서 시간을 썼을까요? 모델의 한 스텝을 GPU 타임라인에서 찾고, 오래 걸린 커널의 연산·메모리 사용량을 읽습니다. 브라우저에서 먼저 병목을 예측하고, PyTorch 실습과 공개 GPU 측정으로 예측을 확인합니다.</p>
-  <p class="cover-meta">버전 1.0 · 2026년 11월 · 그림 3종 · 인터랙티브 2종 · 참고자료 29건<br>
+  <p class="cover-meta">버전 1.1 · 2026년 11월 · 그림 5종 · 인터랙티브 2종 · 참고자료 30건<br>
     <a href="../index.html">시리즈 전체</a> · <a href="../5-serving/serving-book.html">5권 · 서빙 스케줄링</a> · <a href="../7-distributed-inference/distributed-inference-book.html#ch7">7권 · 분산 측정</a>
   </p>
   <div class="cover-start"><a href="#ch0">읽기 시작 →</a><a class="secondary" href="#ch8">측정 실습 바로 보기 →</a></div>
@@ -340,6 +365,17 @@ figure.fig{break-inside:avoid}
   <p><code>A[M,K] × W[K,N]</code>의 출력 타일 하나를 블록에 배정합니다. 블록은 K축을 작은 구간으로 나누어 A와 W의 조각을 불러오고, 그 조각으로 여러 출력 원소를 누적한 뒤 다음 K 구간으로 넘어갑니다. 가령 64×64 출력 타일의 K를 32만큼 진행하면 A와 W에서 각각 2,048개 원소를 가져옵니다. 가져온 A 원소 하나는 출력 열 64개에, W 원소 하나는 출력 행 64개에 쓰입니다. 이 재사용은 한 블록 안에서의 계산이며 다른 블록 사이의 공유까지 보장하지는 않습니다. <a class="cite" href="#ref-7">[7]</a></p>
   <p>HBM을 쓰는 GPU에서는 가중치와 활성값이 장치 DRAM에 놓이고, L2가 그중 일부를 캐시합니다. 커널은 공유 메모리와 레지스터의 더 작은 공간에 타일을 두고, 구현과 아키텍처에 따라 다음 타일의 복사와 현재 타일의 계산을 겹칩니다. 타일이 너무 크면 경계가 남거나 SM당 블록 수가 줄 수 있습니다. CUTLASS는 타일링을 블록·워프·명령 단계로 나누고, Triton 튜토리얼은 프로그램 ID와 포인터 오프셋으로 같은 문제를 보여 줍니다. <a class="cite" href="#ref-5">[5]</a><a class="cite" href="#ref-7">[7]</a><a class="cite" href="#ref-8">[8]</a></p>
   <div class="co intuition"><div class="co-title">읽는 양을 셀 때 경계를 적어 둔다</div><p>L2가 주소 요청을 흡수하는 만큼 DRAM으로 가는 트래픽이 줄어듭니다. 재사용을 기대한 가중치가 캐시에서 밀려나면 DRAM에서 다시 읽어야 합니다. 3장에서는 비교를 위한 모델을 만들고, 7장에서는 실제 계층별 카운터에 연결합니다.</p></div>
+  <h3 id="warp-sector-math">2.3 워프가 요청하는 32바이트 구간을 센다</h3>
+  <p>32개 lane이 동시에 FP32 하나씩 읽는다고 합시다. 유용한 데이터는 세 경우 모두 <strong>32 × 4 B = 128 B</strong>입니다. CUDA 가이드가 설명하는 32 B 구간 기준으로 워프 하나의 요청을 묶으면, 시작 주소의 정렬과 lane 사이의 주소 간격에 따라 필요한 구간 수가 달라집니다. 아래 오프셋은 32 B 경계에서 시작하며 <i>i</i>는 lane의 번호입니다. <a class="cite" href="#ref-5">[5]</a></p>
+  <figure class="fig depth-figure" id="fig-warp-sectors">
+    <div class="depth-grid three">
+      <div class="depth-panel depth-focus"><strong>연속 · 4<i>i</i></strong><div class="depth-sectors" style="--sectors:4" aria-hidden="true"></div><small>4구간 × 32 B = 128 B<br>유효 비율 <b>100%</b></small></div>
+      <div class="depth-panel"><strong>4 B 밀림 · 4<i>i</i> + 4</strong><div class="depth-sectors" style="--sectors:5" aria-hidden="true"></div><small>5구간 × 32 B = 160 B<br>유효 비율 <b>80%</b></small></div>
+      <div class="depth-panel"><strong>큰 간격 · 32<i>i</i></strong><div class="depth-sectors" style="--sectors:32" aria-hidden="true"></div><small>32구간 × 32 B = 1,024 B<br>유효 비율 <b>12.5%</b></small></div>
+    </div>
+    <figcaption><b>그림 2-2.</b> 막대의 칸 하나는 요청이 걸친 32 B 구간 하나입니다. 4 B 밀린 경우 마지막 lane이 다섯 번째 구간에 들어갑니다. 32<i>i</i>에서는 lane마다 다른 구간을 읽습니다.</figcaption>
+  </figure>
+  <p>이 비율의 분모는 <strong>한 워프의 요청이 걸친 구간</strong>입니다. 워프 사이의 재사용이나 캐시 히트가 있으면 DRAM에서 실제로 이동한 바이트는 달라집니다. 행렬을 읽는 lane의 방향을 바꿔 비교할 때는 먼저 요청당 섹터 수를 보고, 이어서 L2와 DRAM 바이트를 확인해 변화가 어디까지 전달되는지 추적합니다. <a class="cite" href="#ref-5">[5]</a><a class="cite" href="#ref-21">[21]</a></p>
   <div class="footnav">
     <a href="#ch1"><span class="dir">← 이전</span>스레드·워프·SM</a>
     <a class="next" href="#ch3"><span class="dir">다음 →</span>Roofline으로 병목 추정</a>
@@ -502,6 +538,17 @@ figure.fig{break-inside:avoid}
   python3 kernel_lab.py --device cuda --case decode --dtype float16 \
   --warmup 3 --repeats 2 --calls 4</code></pre>
   <div class="co warn"><div class="co-title">계측과 시간 확인을 다른 실행에 둔다</div><p>카운터 수집에는 여러 패스와 재실행이 필요할 수 있고, 도구 설정에 따라 캐시 상태도 달라집니다. <code>ncu</code> 아래에서 스크립트가 출력한 시간으로 가속 배수를 계산하지 않습니다. 프로파일은 병목을 설명하는 데 쓰고, 수정 전후 시간은 같은 조건에서 프로파일러 없이 다시 측정합니다. <a class="cite" href="#ref-21">[21]</a><a class="cite" href="#ref-23">[23]</a></p></div>
+  <h3 id="hierarchical-roofline-example">7.2 DRAM이 한가해도 L2에서 막히는 경우</h3>
+  <p>가상의 커널 한 번에서 <strong>20억 FLOP</strong>을 50 µs에 처리했다고 둡니다. L2 경계에서 읽기와 쓰기를 합해 400 MB, DRAM 경계에서 40 MB를 셌습니다. 같은 연산을 각각 400 MB와 40 MB로 나누므로 산술 강도는 <strong>L2에서 5 FLOP/B, DRAM에서 50 FLOP/B</strong>입니다. GB와 TB는 10의 거듭제곱으로 계산합니다. <a class="cite" href="#ref-9">[9]</a><a class="cite" href="#ref-30">[30]</a></p>
+  <figure class="fig depth-figure" id="fig-tier-roofline">
+    <div class="depth-grid three">
+      <div class="depth-panel"><strong>연산 경로</strong><div class="depth-share" aria-hidden="true"><i style="--share:33.333%"></i></div><small>관측 40 / 천장 120 TFLOP/s<br>천장의 약 33%</small></div>
+      <div class="depth-panel depth-focus"><strong>L2 경계</strong><div class="depth-share" aria-hidden="true"><i style="--share:100%"></i></div><small>관측 8 / 천장 8 TB/s<br>연산률 상한 8 × 5 = <b>40 TFLOP/s</b></small></div>
+      <div class="depth-panel"><strong>DRAM 경계</strong><div class="depth-share" aria-hidden="true"><i style="--share:40%"></i></div><small>관측 0.8 / 천장 2 TB/s<br>연산률 상한 2 × 50 = <b>100 TFLOP/s</b></small></div>
+    </div>
+    <figcaption><b>그림 7-1.</b> 막대마다 해당 자원의 대역폭 또는 연산률 천장을 100%로 놓았습니다. 예제에서는 관측 연산률 40 TFLOP/s가 L2에서 계산한 상한과 같습니다.</figcaption>
+  </figure>
+  <p>이 기록이라면 한 블록이 이미 가져온 값을 공유 메모리나 레지스터에서 더 재사용하도록 바꾸고 <strong>같은 연산량에서 L2 바이트와 실행 시간이 함께 줄었는지</strong> 봅니다. 반대로 L2 바이트만 줄고 시간이 그대로면 새로 늘어난 레지스터나 동기화 비용도 확인합니다. 실제 보고서에서는 카운터가 무엇을 읽기·쓰기로 세는지와 피크가 어떤 정밀도·연산 경로·클럭을 가정하는지 맞춰야 같은 계산을 할 수 있습니다. <a class="cite" href="#ref-21">[21]</a><a class="cite" href="#ref-30">[30]</a></p>
   <div class="footnav">
     <a href="#ch6"><span class="dir">← 이전</span>타임라인 읽기</a>
     <a class="next" href="#ch8"><span class="dir">다음 →</span>CPU·Apple GPU·CUDA 실습</a>
@@ -623,6 +670,7 @@ python3 kernel_lab.py --device cuda --case prefill --dtype float16</code></pre>
     <div class="ref" id="ref-27"><span class="rid">[27]</span><span><span class="t">Profiling vLLM</span><br><span class="a">vLLM 개발 문서 · 추론 엔진의 PyTorch 및 Nsight Systems 프로파일링.</span><br><a class="u" href="https://docs.vllm.ai/en/stable/contributing/profiling/">원문 보기</a></span></div>
     <div class="ref" id="ref-28"><span class="rid">[28]</span><span><span class="t">MARLIN: Mixed-Precision Auto-Regressive Parallel Inference on Large Language Models</span><br><span class="a">Frantar 외 · 역양자화·행렬 곱 파이프라인과 배치별 커널·서빙 측정.</span><br><a class="u" href="https://arxiv.org/abs/2408.11743">원문 보기</a></span></div>
     <div class="ref" id="ref-29"><span class="rid">[29]</span><span><span class="t">Introduction to torch.compile</span><br><span class="a">PyTorch 튜토리얼 · 컴파일과 최적화 경로, 예열 비용과 측정.</span><br><a class="u" href="https://pytorch.org/tutorials/intermediate/torch_compile_tutorial.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-30"><span class="rid">[30]</span><span><span class="t">Nsight Compute User Guide · Rooflines</span><br><span class="a">NVIDIA 공식 문서 · L1·L2·장치 메모리의 계층별 Roofline과 보고서 읽기.</span><br><a class="u" href="https://docs.nvidia.com/nsight-compute/NsightCompute/index.html#rooflines">원문 보기</a></span></div>
   </div>
   <div class="footnav">
     <a href="#app-a"><span class="dir">← 이전</span>용어집</a>

@@ -225,6 +225,33 @@ figure.fig{break-inside:avoid}
 .fig .scroll-hint{margin:7px 0 0}
 .tbl-wrap table.timeline{min-width:34rem}
 @media print{.tbl-wrap table.timeline{min-width:0}}
+
+/* Worked examples keep their labels in the document flow at narrow widths. */
+.depth-figure{container-type:inline-size;font-family:var(--sans);overflow-wrap:anywhere}
+.depth-figure figcaption{font-family:var(--serif)}
+.depth-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.depth-panel{min-width:0;padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--paper);font-size:13px;line-height:1.55;color:var(--ink)}
+.depth-panel strong{display:block;margin-bottom:6px;color:var(--target-deep);font-size:14px}
+.depth-panel small{display:block;color:var(--soft);font-size:12px;line-height:1.5}
+.depth-panel code{white-space:normal}
+.depth-focus{background:var(--target-soft)}
+.depth-note{display:block;font:600 13px/1.55 var(--sans);color:var(--target-deep);margin:12px 0 0}
+@media(max-width:600px){
+  .depth-grid{grid-template-columns:1fr}
+  .depth-panel{padding:10px 12px}
+}
+@container(max-width:470px){
+  .depth-grid{grid-template-columns:1fr}
+}
+.depth-edge{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin:8px 0;text-align:center}
+.depth-edge span{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 4px}
+.depth-edge b{color:var(--target-deep);font-size:17px}
+.depth-share{display:flex;height:14px;margin:8px 0;border-radius:4px;overflow:hidden;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.depth-share i{flex:0 0 var(--share);background:var(--target)}
+.depth-share .alternate{background:#c8811d}
+.depth-share .exchange{background:#7354a1}
+.depth-timeline>div+div{margin-top:12px}
+.depth-timeline small{display:block;color:var(--soft);font-size:12px}
 </style>
 </head>
 <body id="page-start">
@@ -258,7 +285,7 @@ figure.fig{break-inside:avoid}
   <h1 class="cover-title">분산 추론</h1>
   <p class="cover-sub">모델을 여러 GPU에 어떻게 나누나</p>
   <p class="cover-desc">GPU를 두 배로 늘렸는데 첫 토큰이 늦어진다면 어떤 값을 먼저 볼까요? 가중치와 KV가 GPU에 나뉘는 방법부터 TP의 집단 통신, PP의 빈 슬롯, MoE의 토큰 이동까지 숫자로 추적합니다. 마지막에는 GPU 여덟 장을 같은 예산으로 놓고 세 가지 배치를 비교합니다.</p>
-  <p class="cover-meta">버전 1.1 · 2026년 11월 · 그림 3종 · 인터랙티브 2종 · 참고문헌 21건<br>
+  <p class="cover-meta">버전 1.2 · 2026년 11월 · 그림 5종 · 인터랙티브 2종 · 참고문헌 21건<br>
     <a href="../index.html">시리즈 전체</a> · <a href="../5-serving/serving-book.html#ch4">5권 · 클러스터 스케줄링</a> · <a href="../6-reasoning-models/reasoning-book.html#ch8">6권 · 롤아웃 워커</a>
   </p>
   <div class="cover-start"><a href="#ch0">읽기 시작 →</a><a class="secondary" href="#ch8">8-GPU 용량 계산 →</a><a class="secondary" href="#ch8-measured">공개 GPU 실측 →</a></div>
@@ -424,6 +451,18 @@ figure.fig{break-inside:avoid}
   <p>자기회귀 디코드는 앞 스텝의 결과가 다음 입력을 결정합니다. 독립 요청이나 마이크로배치가 충분해야 중간 슬롯을 다른 작업으로 채울 수 있습니다. 실제로 단계가 불균형하면 가장 느린 단계가 지속 처리율을 제한하고, 가중치가 많이 놓인 단계는 KV 용량까지 제한할 수 있습니다. 평균 층 실행 시간과 함께 <strong>단계별 HBM·타임라인</strong>을 봅니다. <a class="cite" href="#ref-2">[2]</a></p>
   <h3>4.2 TP와 PP의 통신 경계</h3>
   <p>TP=4, PP=2를 두 노드에 배치할 때, 한 노드 안의 네 GPU를 TP 그룹 하나로 만들고 노드 사이에는 PP 단계 경계만 두는 구성을 비교할 수 있습니다. TP의 층 내부 집단 연산이 노드 간 네트워크를 매층 통과하는 상황과, PP 경계에서 활성값을 주고받는 상황은 통신 횟수와 분포가 다릅니다. 이 배치의 이점은 네트워크뿐 아니라 단계 시간, 프리필과 디코드의 부하, 필요한 복제본 수에 따라 달라집니다. <a class="cite" href="#ref-2">[2]</a><a class="cite" href="#ref-14">[14]</a></p>
+  <h3 id="two-node-topology">4.3 GPU 여덟 장을 두 노드에 놓고 통신을 센다</h3>
+  <p>노드당 GPU가 네 장이고, 32층 모델이 한 디코드 마이크로배치에서 활성 토큰 32개를 처리한다고 합시다. 은닉 차원은 4,096, 활성값은 BF16입니다. 전체 은닉값 한 벌은 <strong>32 × 4,096 × 2 B = 256 KiB</strong>입니다. 2장에서 본 기본 TP 구성을 따라 한 층에서 어텐션과 FFN에 AllReduce가 한 번씩 필요하고, 통신·계산이 겹치지 않는다고 둡니다. <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-5">[5]</a></p>
+  <figure class="fig depth-figure" id="fig-two-node-topology">
+    <div class="depth-grid">
+      <div class="depth-panel"><strong>TP8 · 두 노드가 매 층에서 합산</strong><div class="depth-edge"><span>노드 A<br>GPU 0–3</span><b>↔</b><span>노드 B<br>GPU 4–7</span></div><small>한 TP 그룹이 모든 32층을 실행<br>노드 간 경로를 쓰는 AllReduce 64회</small></div>
+      <div class="depth-panel depth-focus"><strong>TP4 × PP2 · 층 묶음 사이에서 전달</strong><div class="depth-edge"><span>노드 A<br>층 1–16</span><b>→</b><span>노드 B<br>층 17–32</span></div><small>노드 안에서 AllReduce 각 32회<br>마이크로배치당 노드 경계 한 번 통과</small></div>
+    </div>
+    <figcaption><b>그림 4-2.</b> TP8은 집단 통신마다 두 노드가 모두 참여합니다. TP4 × PP2는 TP 그룹을 각 노드 안에 두고 단계 사이에서 활성값을 전달합니다.</figcaption>
+  </figure>
+  <p>동일한 메시지 크기에서 두 노드 TP8의 AllReduce가 가상으로 35 µs, 노드 내 TP4가 7 µs라고 둡니다. PP 경계는 논리적으로 256 KiB 한 벌을 옮기고 15 µs가 든다고 가정합니다. 이 마이크로배치의 통신 시간 합은 각각 <strong>64 × 35 = 2,240 µs</strong>, <strong>64 × 7 + 15 = 463 µs</strong>입니다. PP의 실제 전송은 엔진이 여러 랭크에 분할하거나 복제할 수 있으므로 메시지 수와 물리 링크 바이트는 별도로 잽니다.</p>
+  <p>이 모형에서 PP의 전달 비용 15 µs는 집단 연산 64회에 나누면 한 번당 약 0.23 µs입니다. 그러므로 TP8의 AllReduce가 <strong>7 + 15/64 ≈ 7.23 µs</strong>보다 느리면 TP4 × PP2의 통신 합이 더 작습니다. TP8에서 랭크당 연산 모양이 달라지고, PP에서는 단계 불균형과 빈 슬롯이 전체 처리량에 영향을 줍니다. 실제 배치를 고를 때는 <a href="#ch7">7장의 엔진 측정</a>으로 같은 요청률에서 첫 토큰과 토큰 간 지연을 확인합니다.</p>
+  <p>Meta도 Llama 3 405B를 BF16으로 두 H100 노드에 배치할 때 노드 내부는 TP, 노드 사이는 PP를 사용했습니다. 기술 보고서 6.1절의 4,096토큰 입력·256토큰 출력 실험에서는 마이크로배치 두 개를 사용해 같은 로컬 배치 크기에서 처리량을 개선했습니다. 동기화가 추가되면서 지연도 늘었습니다. 위 계산이 통신 경로를 비교한다면, 이 측정은 파이프라인을 실제 요청으로 채웠을 때의 처리량과 지연을 보여 줍니다. <a class="cite" href="#ref-17">[17]</a></p>
   <div class="footnav">
     <a href="#ch3"><span class="dir">← 이전</span>집단 통신과 토폴로지</a>
     <a class="next" href="#ch5"><span class="dir">다음 →</span>데이터 병렬과 전문가 병렬</a>
@@ -526,6 +565,16 @@ print("전체 어텐션과 조각 병합이 일치합니다.")</code></pre>
     <dt>처리 토큰 수는 많지만 목표 지연을 못 맞춤</dt><dd>요청률을 여러 구간에서 재고, TTFT·TPOT 같은 목표를 동시에 만족한 요청/초를 비교합니다. 이때 출력 tok/s도 따로 기록합니다.</dd>
   </dl>
   <p>전체 GPU를 위한 한 가지 요구사항부터 정하면 비교가 쉬워집니다. 예를 들어 <a href="../5-serving/serving-book.html#ch6">5권</a>과 같이 낮은 부하에서 기준 지연을 잰 뒤 요청률을 올려 포화 전후의 goodput을 비교합니다. DP가 클 때는 복제본별 요청률과 캐시 적중도 같이 수집합니다. <a class="cite" href="#ref-8">[8]</a><a class="cite" href="#ref-16">[16]</a></p>
+  <h3 id="collective-arrival-skew">7.3 통신 시간이 길어질 때 가장 늦은 랭크 찾기</h3>
+  <p>같은 집단 연산을 두 랭크에서 한 타임라인으로 맞춥니다. 설명용 예제에서 랭크 0은 입력이 8 µs에 준비되고 랭크 1은 20 µs에 준비됩니다. 단순화해 둘 다 준비된 뒤 통신이 5 µs 걸린다고 하면 다음 연산은 25 µs에 시작할 수 있습니다.</p>
+  <figure class="fig depth-figure" id="fig-collective-skew">
+    <div class="depth-timeline">
+      <div><strong>랭크 0</strong><div class="depth-share" aria-hidden="true"><i style="--share:32%"></i><i class="alternate" style="--share:48%"></i><i class="exchange" style="--share:20%"></i></div><small>계산 0–8 µs · 대기 8–20 µs · 전송 20–25 µs</small></div>
+      <div><strong>랭크 1</strong><div class="depth-share" aria-hidden="true"><i style="--share:80%"></i><i class="exchange" style="--share:20%"></i></div><small>계산 0–20 µs · 전송 20–25 µs</small></div>
+    </div>
+    <figcaption><b>그림 7-1.</b> 랭크 0에서 입력 준비 후 완료까지는 17 µs입니다. 이 중 12 µs는 다른 랭크의 입력을 기다립니다. 색 막대는 두 랭크에 같은 0–25 µs 시간축을 사용합니다.</figcaption>
+  </figure>
+  <p>실제 추적에서는 같은 스텝·층·통신 그룹의 연산을 맞춘 다음 <strong>CPU에서 호출한 시각</strong>과 <strong>GPU 입력 의존성이 풀린 시각</strong>을 구별합니다. 여러 노드의 보고서를 겹칠 때는 시계 정렬 오차도 확인합니다. 가장 늦은 랭크의 선행 커널이 길면 해당 랭크의 토큰 수나 GPU 실행 간격을 먼저 조사합니다. 준비 시각이 비슷한데 모든 랭크에서 통신 구간이 길면 같은 크기와 배치의 <code>nccl-tests</code> 결과에 대조합니다. <a class="cite" href="#ref-6">[6]</a><a class="cite" href="#ref-15">[15]</a></p>
   <div class="footnav">
     <a href="#ch6"><span class="dir">← 이전</span>디코드 문맥 병렬</a>
     <a class="next" href="#ch8"><span class="dir">다음 →</span>8-GPU 배치 비교</a>
@@ -634,7 +683,7 @@ vllm serve "$MODEL" --tensor-parallel-size 4 --data-parallel-size 2 --max-model-
     <div class="ref" id="ref-14"><span class="rid">[14]</span><span><span class="t">NCCL Troubleshooting</span><br><span class="a">NVIDIA 공식 문서 · GPU 토폴로지와 GPU-NIC, 네트워크를 나눠 진단.</span><br><a class="u" href="https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/troubleshooting.html">원문 보기</a></span></div>
     <div class="ref" id="ref-15"><span class="rid">[15]</span><span><span class="t">Nsight Systems User Guide</span><br><span class="a">NVIDIA 공식 문서 · CUDA와 NCCL 타임라인을 분석하는 실행 프로파일러.</span><br><a class="u" href="https://docs.nvidia.com/nsight-systems/UserGuide/index.html">원문 보기</a></span></div>
     <div class="ref" id="ref-16"><span class="rid">[16]</span><span><span class="t">DistServe: Disaggregating Prefill and Decoding for Goodput-optimized LLM Serving</span><br><span class="a">Zhong et al. · 2024 · 프리필·디코드 분리와 요청 지연 목표.</span><br><a class="u" href="https://arxiv.org/abs/2401.09670">원문 보기</a></span></div>
-    <div class="ref" id="ref-17"><span class="rid">[17]</span><span><span class="t">The Llama 3 Herd of Models</span><br><span class="a">Meta · 2024 · 70B급 디코더와 GQA 구성의 참고 사례.</span><br><a class="u" href="https://arxiv.org/abs/2407.21783">원문 보기</a></span></div>
+    <div class="ref" id="ref-17"><span class="rid">[17]</span><span><span class="t">The Llama 3 Herd of Models</span><br><span class="a">Meta · 2024 · 디코더의 GQA 구성과 405B 모델의 두 노드 추론 배치(§6.1).</span><br><a class="u" href="https://arxiv.org/html/2407.21783">원문 보기</a></span></div>
     <div class="ref" id="ref-18"><span class="rid">[18]</span><span><span class="t">Switch Transformers: Scaling to Trillion Parameter Models with Simple and Efficient Sparsity</span><br><span class="a">Fedus et al. · 2021 프리프린트 · 토큰 단위 MoE 라우팅과 균형 문제.</span><br><a class="u" href="https://arxiv.org/abs/2101.03961">원문 보기</a></span></div>
     <div class="ref" id="ref-19"><span class="rid">[19]</span><span><span class="t">NCCL Tests</span><br><span class="a">NVIDIA · all_reduce_perf와 전송 크기별 벤치마크 실행 예제.</span><br><a class="u" href="https://github.com/NVIDIA/nccl-tests">원문 보기</a></span></div>
     <div class="ref" id="ref-20"><span class="rid">[20]</span><span><span class="t">Pipeline parallelism for memory-bound inference on 8x A100 80GB</span><br><span class="a">Shadeform · 2026년 11월 24일 · 같은 노드에 배치한 일곱 구성의 입력 길이별 실측과 관측 시간의 한계.</span><br><a class="u" href="https://shadeform.com/resources/articles/pipeline-parallelism-for-memory-bound-inference-on-8x-a100-80gb">원문 보기</a></span></div>

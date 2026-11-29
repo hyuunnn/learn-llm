@@ -1235,7 +1235,7 @@ canvas{display:block;max-width:100%}
     <thead><tr><th scope="col">수용률 α</th><th scope="col" class="num">γ=3</th><th scope="col" class="num">γ=5</th><th scope="col" class="num">γ=7</th><th scope="col" class="num">γ=10</th><th scope="col">해석</th></tr></thead>
     <tbody>
       <tr><td class="m">0.3</td><td class="num">1.42</td><td class="num">1.43</td><td class="num">1.43</td><td class="num">1.43</td><td>거의 도움 안 됨 (≈1.4 토큰 한계)</td></tr>
-      <tr><td class="m">0.5</td><td class="num">1.88</td><td class="num">1.97</td><td class="num">1.99</td><td class="num">2.00</td><td>2배 한계에 수렴</td></tr>
+      <tr><td class="m">0.5</td><td class="num">1.88</td><td class="num">1.97</td><td class="num">1.99</td><td class="num">2.00</td><td>사이클당 2토큰에 수렴</td></tr>
       <tr><td class="m">0.7</td><td class="num">2.53</td><td class="num">2.94</td><td class="num">3.14</td><td class="num">3.27</td><td>후보 길이를 늘릴수록 추가 이득 감소</td></tr>
       <tr><td class="m">0.8</td><td class="num">2.95</td><td class="num">3.69</td><td class="num">4.16</td><td class="num">4.57</td><td>후보를 늘리면 기대 출력 길이 증가</td></tr>
       <tr><td class="m">0.9</td><td class="num">3.44</td><td class="num">4.69</td><td class="num">5.70</td><td class="num">6.86</td><td>열 번째 후보까지 수용할 확률 약 35%</td></tr>
@@ -1247,9 +1247,9 @@ canvas{display:block;max-width:100%}
     <div class="co-title">💡 직관 — α가 이렇게 중요한 이유</div>
     <p>
       연쇄 수용은 <strong>기하급수적으로 붕괴</strong>합니다. 0.7의 수용률로 10개를 이어가면 0.7¹⁰ ≈ 2.8%만 끝까지 살아남습니다.
-      그래서 α가 0.5를 넘지 못하는 드래프트로는 아무리 길게 뽑아도 2배의 벽을 못 넘고, α=0.8 이상에서야
-      드래프트 길이를 늘리는 것이 의미를 갖습니다. <strong>"드래프트 모델 개선 = α 개선"이 이 분야 연구의 절반이다</strong>는 것을
-      지금부터 기억해두세요 (4장 DistillSpec, 6장 Medusa, 7장 EAGLE이 모두 α를 높이는 전쟁입니다).
+      이 모형에서 α가 0.5 이하면 드래프트를 아무리 늘려도 사이클당 기대 출력은 2토큰을 넘지 않습니다.
+      <strong>후보를 하나 더 붙일 때 얻는 기대 토큰은 α<sup>γ+1</sup></strong>입니다. 실제로 길이를 늘릴 기준은
+      다음 절에서 그 토큰 이득을 드래프트와 검증에 드는 시간과 비교해 정합니다.
     </p>
   </div>
 

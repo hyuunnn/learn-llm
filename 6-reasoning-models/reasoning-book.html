@@ -226,6 +226,28 @@ figure.fig{break-inside:avoid}
   .w-readout .kpi{min-width:0;flex:1 1 95px}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+/* Worked examples keep their labels in the document flow at narrow widths. */
+.depth-figure{container-type:inline-size;font-family:var(--sans);overflow-wrap:anywhere}
+.depth-figure figcaption{font-family:var(--serif)}
+.depth-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.depth-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.depth-panel{min-width:0;padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--paper);font-size:13px;line-height:1.55;color:var(--ink)}
+.depth-panel strong{display:block;margin-bottom:6px;color:var(--target-deep);font-size:14px}
+.depth-panel small{display:block;color:var(--soft);font-size:12px;line-height:1.5}
+.depth-panel code{white-space:normal}
+.depth-focus{background:var(--target-soft)}
+@media(max-width:600px){
+  .depth-grid,.depth-grid.three{grid-template-columns:1fr}
+  .depth-panel{padding:10px 12px}
+}
+@container(max-width:470px){
+  .depth-grid,.depth-grid.three{grid-template-columns:1fr}
+}
+.depth-share{display:flex;height:14px;margin:8px 0;border-radius:4px;overflow:hidden;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.depth-share i{flex:0 0 var(--share);background:var(--target)}
+.depth-share .alternate{background:#c8811d}
+.depth-share .exchange{background:#7354a1}
 </style>
 </head>
 <body id="page-start">
@@ -261,7 +283,7 @@ figure.fig{break-inside:avoid}
   <h1 class="cover-title">추론 모델은<br>어떻게 만들어지나</h1>
   <p class="cover-sub">검증 가능한 보상 · GRPO · test-time compute</p>
   <p class="cover-desc">정답 보상 하나가 어떻게 토큰 확률을 바꿀까요? 검증기가 틀릴 때도 후보를 더 생성하면 유리할까요? 0~6장은 GRPO와 DeepSeek-R1의 흐름을 설명합니다. 7~10장은 정책 경사를 유도하고, 실제 롤아웃과 비교 실험에서 가정이 깨지는 지점을 살펴봅니다.</p>
-  <p class="cover-meta">버전 1.1 · 2026년 11월 · 그림 3종 · 인터랙티브 3종 · 참고문헌 34건<br>
+  <p class="cover-meta">버전 1.2 · 2026년 11월 · 그림 5종 · 인터랙티브 4종 · 참고문헌 34건<br>
     <a href="../index.html">시리즈 전체</a> · <a href="../5-serving/serving-book.html">이전 권 · 서빙 시스템 심화</a>
   </p>
   <div class="cover-start"><a href="#ch0">읽기 시작 →</a><a class="secondary" href="#ch7">심화편 바로 보기 →</a></div>
@@ -578,8 +600,17 @@ print("채점 테스트 통과")</code></pre>
       <tr><td><strong>언어 모델 PPO의 한 형태</strong></td><td>별도로 학습한 가치 모델로 각 문맥의 미래 보상을 추정하고, 관측 보상과 함께 토큰별 이점을 구성합니다.</td><td>가치 추정의 정확도와 추가 메모리·연산 비용을 함께 봅니다. PPO의 클리핑과 가치 모델은 서로 다른 장치입니다. <a class="cite" href="#ref-4">[4]</a></td></tr>
     </tbody>
   </table></div>
-  <p><strong>길이 정규화에서 생기는 차이.</strong> 생성 토큰이 2개와 8개인 응답을 하나씩 보겠습니다. 각 응답 안에서 평균 낸 뒤 두 응답을 평균하면, 토큰 하나에 곱해지는 집계 계수는 각각 1/4와 1/16입니다. 유효 토큰을 모아 한 번에 평균 내면 모든 토큰에 1/10이 곱해집니다. 두 식 모두 이점과 토큰별 경사를 별도로 곱하므로, 같은 샘플로도 긴 응답이 업데이트에 기여하는 정도가 달라집니다. <a class="cite" href="#ref-15">[15]</a><a class="cite" href="#ref-16">[16]</a></p>
   <p>결과 보상에 같은 값을 배정해도 각 토큰의 문맥과 확률이 달라 경사도 달라집니다. 다만 최종 결과 한 개를 받으면 실수의 계기가 된 단계와 그 뒤의 토큰이 함께 영향을 받습니다. 어떤 행동이 결과에 얼마나 기여했는지 추정하는 문제를 <strong>신용 할당(credit assignment)</strong>이라 합니다. 과정 보상이 뒤따르는 경우에는 토큰 <i>t</i>부터 종료까지의 보상 합을 토큰 <i>t</i>의 경사에 곱할 수 있습니다. 이미 받은 보상은 그 토큰을 고르기 전에 결정됐으므로 평균 경사에 기여하지 않습니다. <a href="#ch9">9장</a>에서 과정 보상을 구하는 방법을 살펴봅니다.</p>
+  <h3 id="grpo-token-weight">7.4 짧은 답과 긴 답은 토큰 하나의 비중이 다르다</h3>
+  <p>생성 토큰이 2개와 8개인 응답을 비교합니다. 프롬프트와 패딩을 제외한 뒤 원형 GRPO처럼 응답 안에서 먼저 평균하면, 짧은 답의 토큰에는 각각 ½ × ½ = <strong>1/4</strong>, 긴 답의 토큰에는 각각 ½ × ⅛ = <strong>1/16</strong>이 곱해집니다. DAPO의 토큰 단위 집계처럼 유효 토큰 10개를 한 번에 평균하면 둘 다 <strong>1/10</strong>입니다. 아래 비율은 두 응답만 떼어 집계했을 때의 정규화 계수입니다. <a class="cite" href="#ref-15">[15]</a><a class="cite" href="#ref-18">[18]</a></p>
+  <figure class="fig depth-figure" id="fig-grpo-token-weight">
+    <div class="depth-grid">
+      <div class="depth-panel"><strong>응답별 평균 · 원형 GRPO</strong><div class="depth-share" aria-hidden="true"><i style="--share:50%"></i><i class="alternate" style="--share:50%"></i></div><small>짧은 답 2 × 1/4 = 50%<br>긴 답 8 × 1/16 = 50%</small></div>
+      <div class="depth-panel"><strong>전체 토큰 평균 · DAPO</strong><div class="depth-share" aria-hidden="true"><i style="--share:20%"></i><i class="alternate" style="--share:80%"></i></div><small>짧은 답 2 × 1/10 = 20%<br>긴 답 8 × 1/10 = 80%</small></div>
+    </div>
+    <figcaption><b>그림 7-1.</b> 짧은 답과 긴 답이 차지하는 집계 계수의 합. 왼쪽부터 짧은 답, 긴 답입니다. 실제 업데이트에는 토큰별 경사, 이점의 부호와 크기, 클립 여부도 반영됩니다.</figcaption>
+  </figure>
+  <p>예를 들어 짧은 정답과 긴 오답이 같은 질문에 속한다면, 길게 반복한 오답의 각 토큰은 원형 GRPO에서 상대적으로 작은 계수를 받습니다. 전체 토큰 평균으로 바꾸면 그 토큰의 계수는 1/16에서 1/10으로 커집니다. 반대로 긴 정답도 같은 변화의 영향을 받습니다. 집계 방식만 바꿔 비교할 때는 평균 길이 옆에 <strong>정답·오답 각각의 길이 분포, 유효 토큰 수, 길이 구간별 클립 비율</strong>을 같이 기록합니다. <a class="cite" href="#ref-15">[15]</a></p>
   <div class="footnav">
     <a href="#ch6"><span class="dir">← 이전</span>토큰을 적게 써서 비교하기</a>
     <a class="next" href="#ch8"><span class="dir">다음 →</span>롤아웃과 학습 사이</a>
@@ -620,6 +651,28 @@ print("채점 테스트 통과")</code></pre>
       <tr><td>GPU가 기다리는데 요청은 많이 생성됨</td><td>롤아웃 출력 tok/s, 검증기 대기, p95 응답 길이, 스텝당 유효 토큰</td><td>생성·채점·역전파·동기화 시간을 구간별로 잽니다. 생성이 병목이면 <a href="../5-serving/serving-book.html#ch1">5권의 continuous batching</a>도 비교할 수 있습니다.</td></tr>
     </tbody>
   </table></div>
+  <h3 id="policy-clip-directions">8.4 이점의 부호에 따라 클리핑이 멈추는 방향</h3>
+  <p>한 토큰의 확률비를 <i>r</i>, 이점을 <i>A</i>로 두고, 최대화하는 정책 항 <strong>min(<i>rA</i>, clip(<i>r</i>, 0.8, 1.2) × <i>A</i>)</strong>만 떼어 봅니다. 예를 들어 생성 정책이 선택 토큰에 0.10을 줬고 현재 정책이 0.14를 주면 <i>r</i>=1.4입니다. <i>A</i>=+1일 때 정책 항은 <strong>1.2</strong>에서 평평해집니다. <i>A</i>=−1이면 −1.4와 −1.2 중 작은 <strong>−1.4</strong>를 택하므로 같은 토큰이 여전히 경사를 냅니다. <a class="cite" href="#ref-4">[4]</a><a class="cite" href="#ref-15">[15]</a></p>
+  <figure class="fig depth-figure" id="fig-policy-clip">
+    <div class="depth-grid three">
+      <div class="depth-panel"><strong><i>r</i> = 0.6</strong>양의 이점 <b>+0.6</b> · 경사 있음<br>음의 이점 <b>−0.8</b> · 평평</div>
+      <div class="depth-panel depth-focus"><strong><i>r</i> = 1.0</strong>양의 이점 <b>+1.0</b> · 경사 있음<br>음의 이점 <b>−1.0</b> · 경사 있음</div>
+      <div class="depth-panel"><strong><i>r</i> = 1.4</strong>양의 이점 <b>+1.2</b> · 평평<br>음의 이점 <b>−1.4</b> · 경사 있음</div>
+    </div>
+    <figcaption><b>그림 8-2.</b> 이점이 +1 또는 −1일 때의 정책 항입니다. ‘평평’은 이 정책 항을 확률비로 미분했을 때 0인 구간입니다.</figcaption>
+  </figure>
+  <section class="widget" aria-labelledby="clip-demo">
+    <h3 class="w-head" id="clip-demo">데모 ④ · 같은 확률비에서 이점의 부호 바꿔 보기</h3>
+    <div class="w-body">
+      <div class="w-controls"><label><span>확률비 r <output id="clip-ratio-value" for="clip-ratio">1.40</output></span><input id="clip-ratio" type="range" min="0.4" max="1.6" step="0.05" value="1.4"></label></div>
+      <div class="depth-grid">
+        <div class="depth-panel"><strong>양의 이점 A = +1</strong><output id="clip-positive" for="clip-ratio">+1.20 · 평평</output></div>
+        <div class="depth-panel"><strong>음의 이점 A = −1</strong><output id="clip-negative" for="clip-ratio">−1.40 · 경사 있음</output></div>
+      </div>
+      <p class="w-note">정책 항의 값과 확률비 방향의 기울기를 표시합니다. 0.8과 1.2에서 식이 바뀌는 쪽은 ‘경계’로 표시합니다.</p>
+    </div>
+  </section>
+  <p>좋은 표본의 확률을 이미 충분히 올렸거나 나쁜 표본의 확률을 이미 충분히 내렸으면 이 항이 같은 방향으로 더 밀지 않습니다. 그 반대 방향으로 움직인 표본에는 교정 신호가 남습니다. 로그에서 <code>r &lt; 0.8</code> 또는 <code>r &gt; 1.2</code>만 세면 이 둘이 섞입니다. 평평한 항을 세려면 <strong>양의 이점에서 상한 초과</strong>와 <strong>음의 이점에서 하한 미만</strong>을 분리하고, 생성·학습 로그 확률 차이도 같이 봅니다. 추가 KL 항이나 다른 토큰이 공유 파라미터에 가하는 경사는 여전히 남을 수 있습니다.</p>
   <div class="footnav">
     <a href="#ch7"><span class="dir">← 이전</span>정책 경사와 기준선</a>
     <a class="next" href="#ch9"><span class="dir">다음 →</span>채점 결과를 얼마나 믿을까</a>
@@ -809,6 +862,28 @@ print(f"95% 백분위 구간: [{100 * lower:+.1f}, {100 * upper:+.1f}]%p")</code
 </main>
 <script>
 const formatPercent = new Intl.NumberFormat('ko-KR', {style: 'percent', maximumFractionDigits: 1, minimumFractionDigits: 1});
+
+{
+  const slider = document.getElementById('clip-ratio');
+  const readout = document.getElementById('clip-ratio-value');
+  const positive = document.getElementById('clip-positive');
+  const negative = document.getElementById('clip-negative');
+
+  function updateClip() {
+    const ratio = slider.valueAsNumber;
+    const lower = 0.8;
+    const upper = 1.2;
+    const state = (atBoundary, flat) => atBoundary ? '경계' : flat ? '평평' : '경사 있음';
+    readout.value = ratio.toFixed(2);
+    positive.value = '+' + Math.min(ratio, upper).toFixed(2)
+      + ' · ' + state(ratio === upper, ratio > upper);
+    negative.value = '−' + Math.max(ratio, lower).toFixed(2)
+      + ' · ' + state(ratio === lower, ratio < lower);
+  }
+
+  slider.addEventListener('input', updateClip);
+  updateClip();
+}
 
 {
   const checks = [...document.querySelectorAll('input[name="reward"]')];

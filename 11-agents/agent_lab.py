@@ -3,10 +3,14 @@
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from dataclasses import dataclass
 from hashlib import sha256
 import json
+from multiprocessing import get_context
+import os
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -297,12 +301,80 @@ def verify_parallel_order():
         }
 
 
+def add_credits(database, operation_id, amount, crash_at=None):
+    with closing(sqlite3.connect(database)) as connection:
+        with connection:
+            connection.execute("BEGIN IMMEDIATE")
+            receipt = connection.execute(
+                "SELECT amount, balance FROM receipts WHERE operation_id = ?", (operation_id,)
+            ).fetchone()
+            if receipt is not None:
+                saved_amount, saved_balance = receipt
+                if saved_amount != amount:
+                    return {"status": "conflict"}
+                return {"status": "success", "replayed": True, "receipt_balance": saved_balance}
+
+            connection.execute("UPDATE account SET balance = balance + ? WHERE id = 1", (amount,))
+            balance = connection.execute("SELECT balance FROM account WHERE id = 1").fetchone()[0]
+            connection.execute(
+                "INSERT INTO receipts VALUES (?, ?, ?)", (operation_id, amount, balance)
+            )
+            if crash_at == "before_commit":
+                os._exit(23)
+        if crash_at == "after_commit":
+            os._exit(23)
+        return {"status": "success", "replayed": False, "receipt_balance": balance}
+
+
+def read_ledger(database):
+    with closing(sqlite3.connect(database)) as connection:
+        balance = connection.execute("SELECT balance FROM account WHERE id = 1").fetchone()[0]
+        receipt_count = connection.execute("SELECT COUNT(*) FROM receipts").fetchone()[0]
+    return {"balance": balance, "receipt_count": receipt_count}
+
+
+def verify_durable_retries():
+    with TemporaryDirectory(prefix="agent-ledger-") as directory:
+        for crash_at in ("before_commit", "after_commit"):
+            database = Path(directory) / f"{crash_at}.sqlite3"
+            with closing(sqlite3.connect(database)) as connection, connection:
+                connection.executescript("""
+                    CREATE TABLE account (id INTEGER PRIMARY KEY CHECK (id = 1), balance INTEGER NOT NULL);
+                    INSERT INTO account VALUES (1, 500);
+                    CREATE TABLE receipts (
+                        operation_id TEXT PRIMARY KEY, amount INTEGER NOT NULL, balance INTEGER NOT NULL
+                    );
+                """)
+
+            operation_id = "grant-01"
+            worker = get_context("spawn").Process(
+                target=add_credits, args=(database, operation_id, 250, crash_at)
+            )
+            worker.start()
+            worker.join(10)
+            if worker.is_alive():
+                worker.kill()
+                worker.join()
+            if worker.exitcode != 23:
+                raise RuntimeError(f"worker did not reach {crash_at}: exitcode={worker.exitcode}")
+            worker.close()
+
+            yield {
+                "crash_at": crash_at,
+                "after_restart": read_ledger(database),
+                "retry": add_credits(database, operation_id, 250),
+                "same_key_other_amount": add_credits(database, operation_id, 300),
+                "final": read_ledger(database),
+            }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--scenario", choices=CASES, default="normal")
     group.add_argument("--all", action="store_true", help="execute all lab scenarios")
     group.add_argument("--verify-order", action="store_true", help="replay the edit/test ordering experiment")
+    group.add_argument("--durable", action="store_true", help="verify SQLite state after a worker crash")
     group.add_argument("--export", type=Path, metavar="NEW_DIRECTORY",
                        help="materialize only the starter exercise in a new directory")
     parser.add_argument("--max-calls", type=int, help="override the scenario's tool-call budget")
@@ -318,6 +390,10 @@ def main():
         return
     if args.verify_order:
         print(json.dumps(verify_parallel_order(), ensure_ascii=False))
+        return
+    if args.durable:
+        for result in verify_durable_retries():
+            print(json.dumps(result, ensure_ascii=False))
         return
     scenarios = CASES if args.all else (args.scenario,)
     for scenario in scenarios:

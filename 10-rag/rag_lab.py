@@ -4,6 +4,7 @@
 import argparse
 from collections import Counter
 from dataclasses import dataclass
+from itertools import zip_longest
 from math import log, log2
 import re
 from typing import Optional
@@ -216,6 +217,28 @@ def run(queries, dense_scores, k, depth, budget):
             print(f"  {name}: {found}/{count} returned at least one candidate")
 
 
+def compare_query_forms(query, budget):
+    chunks = visible_chunks(query)
+    rewrite = bm25("워크숍 결제 환불 기한과 환불 접수 절차", chunks)
+    deadline = bm25("워크숍 결제 후 환불 신청 기한", chunks)
+    route = bm25("워크숍 환불 접수 절차", chunks)
+    # Give each subquestion an equal turn, retaining the first occurrence of each hit.
+    alternating = zip_longest(deadline[:3], route[:3])
+    split = list(dict.fromkeys(key for pair in alternating for key in pair if key is not None))
+    print(f"{query.id}: {query.text}")
+    print(f"deadline branch: {' '.join(deadline[:3])}; route branch: {' '.join(route[:3])}")
+    variants = {"original": bm25(query.text, chunks), "rewrite": rewrite, "split": split}
+    expected = len(query.evidence)
+    for name, ranking in variants.items():
+        candidates = ranking[:3]
+        context, used = pack(candidates, chunks, budget)
+        context_ids = [chunk.id for chunk in context]
+        candidate_hits = len(query.evidence.intersection(candidates))
+        context_hits = len(query.evidence.intersection(context_ids))
+        print(f"{name:8} top3=[{' '.join(candidates)}] context=[{' '.join(context_ids)}] "
+              f"chars={used} evidence={candidate_hits}/{expected} -> {context_hits}/{expected}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dense", action="store_true", help="also run multilingual E5 and RRF")
@@ -225,11 +248,19 @@ def main():
     parser.add_argument("--depth", type=int, default=5, help="candidate cutoff per retriever")
     parser.add_argument("--budget", type=int, default=220, help="evidence character budget")
     parser.add_argument("--query-id", choices=[query.id for query in QUERIES])
+    parser.add_argument("--split-example", action="store_true",
+                        help="compare three fixed BM25 query forms on Q03 at top-3")
     args = parser.parse_args()
     if not 1 <= args.k <= args.depth or args.budget < 0:
         parser.error("require 1 <= k <= depth and a nonnegative budget")
     if (args.model_path or args.local_only) and not args.dense:
         parser.error("--model-path and --local-only require --dense")
+    if args.split_example:
+        if args.dense or args.k != 3 or args.query_id not in (None, "Q03"):
+            parser.error("--split-example uses BM25 top-3 on Q03")
+        query = next(query for query in QUERIES if query.id == "Q03")
+        compare_query_forms(query, args.budget)
+        return
     try:
         dense_scores = embeddings(args.model_path, args.local_only) if args.dense else None
     except ImportError as error:

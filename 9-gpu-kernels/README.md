@@ -4,9 +4,9 @@
 
 LLM의 한 스텝을 이루는 커널의 일을 살피고 GPU에서 병목을 찾습니다. CUDA 실행·메모리 계층과 GEMM의 산술 강도를 계산한 뒤, 퓨전·FlashAttention과 prefill·decode에 적용합니다. 후반부에서는 Nsight Systems 타임라인을 읽고 Nsight Compute의 메모리·연산 카운터로 가설을 검증하는 절차를 다룹니다.
 
-- 0~3장 · 요청과 모델 스텝, 스레드·워프·SM, 메모리 이동, Roofline 계산기
+- 0~3장 · 요청과 모델 스텝, 스레드·워프·SM, 워프당 메모리 섹터 계산, Roofline 계산기
 - 4~5장 · 퓨전, online softmax, FlashAttention, KV를 읽는 decode 커널
-- 6~7장 · 통신과 연산의 겹침, Nsight Systems와 Compute 실습
+- 6~7장 · 통신과 연산의 겹침, Nsight 실습, L2와 DRAM 병목을 구분하는 계산 예제
 - 8~9장 · Apple M4 직접 측정, A100·H100·B200 공개 사례, 수정 전후 재측정
 
 ## PyTorch 실습

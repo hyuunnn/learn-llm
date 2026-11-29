@@ -45,7 +45,7 @@ FP8·MXFP4·NVFP4 포맷, QAT·BitNet 1.58비트, 커널·서빙 실전(Marlin·
 SFT·DPO·검증 가능한 보상(RLVR)부터 GRPO 계산, DeepSeek-R1의 후학습과 증류,
 요청마다 더 생성하거나 검증하는 test-time compute까지 다룹니다.
 심화편에는 정책 경사 유도, 롤아웃 확률 보정, 검증기의 오류, 추론 평가 설계를 담았습니다.
-인터랙티브 3종과 GPU 없이 실행하는 채점·통계 예제를 포함합니다.
+인터랙티브 4종과 GPU 없이 실행하는 채점·통계 예제를 포함합니다.
 자세한 소개: [6-reasoning-models/README.md](6-reasoning-models/README.md)
 
 ### 시리즈 7권 · [분산 추론](7-distributed-inference/distributed-inference-book.html)
@@ -75,6 +75,15 @@ OpenCode·Codex·Claude Code·DeepSeek Harness·Pi를 사례로 실행 루프, �
 격리된 미니 저장소의 오프라인 실습은 한 줄 버그를 고치며 인자 오류, 타임아웃, 동시 수정과 검증 실패를 재현합니다.
 비교편은 공개 소스와 문서를 따라가며 직접 에이전트를 만들 때 참고할 부분을 짚습니다.
 자세한 소개: [11-agents/README.md](11-agents/README.md)
+
+### 심화 예제 바로 읽기
+
+- **6권** · [GRPO와 DAPO의 길이별 가중치](6-reasoning-models/reasoning-book.html#grpo-token-weight), [클리핑 데모](6-reasoning-models/reasoning-book.html#clip-demo)
+- **7권** · [두 노드의 TP·PP 통신 계산](7-distributed-inference/distributed-inference-book.html#two-node-topology), [랭크 간 대기 진단](7-distributed-inference/distributed-inference-book.html#collective-arrival-skew)
+- **8권** · [FSDP2의 랭크당 메모리와 가중치 수명](8-pretraining/pretraining-book.html#fsdp-memory-ledger)
+- **9권** · [워프가 요청하는 메모리 섹터](9-gpu-kernels/gpu-kernels-book.html#warp-sector-math), [계층별 Roofline으로 L2 병목 찾기](9-gpu-kernels/gpu-kernels-book.html#hierarchical-roofline-example)
+- **10권** · [한국어 질문 재작성·분할 검색 실습](10-rag/rag-book.html#query-split-lab)
+- **11권** · [프로세스가 종료된 뒤에도 중복 쓰기를 막는 SQLite 실습](11-agents/agents-book.html#durable-tool-retry)
 
 ---
 

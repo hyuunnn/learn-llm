@@ -229,6 +229,30 @@ figure.fig{break-inside:avoid}
 .tbl-wrap caption{text-align:left;padding:10px 13px;font-weight:700}
 .tbl-wrap th.num,.tbl-wrap td.num{text-align:right;font-variant-numeric:tabular-nums}
 @media print{.tbl-wrap table.token-grid{min-width:0}}
+
+/* Worked examples keep their labels in the document flow at narrow widths. */
+.depth-figure{container-type:inline-size;font-family:var(--sans);overflow-wrap:anywhere}
+.depth-figure figcaption{font-family:var(--serif)}
+.depth-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.depth-panel{min-width:0;padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--paper);font-size:13px;line-height:1.55;color:var(--ink)}
+.depth-panel strong{display:block;margin-bottom:6px;color:var(--target-deep);font-size:14px}
+.depth-panel small{display:block;color:var(--soft);font-size:12px;line-height:1.5}
+.depth-panel code{white-space:normal}
+.depth-focus{background:var(--target-soft)}
+.depth-figure .step-flow{margin:0}
+@media(max-width:600px){
+  .depth-grid{grid-template-columns:1fr}
+  .depth-panel{padding:10px 12px}
+}
+@container(max-width:470px){
+  .depth-grid{grid-template-columns:1fr}
+  .depth-figure .step-flow{grid-template-columns:1fr;gap:17px}
+  .depth-figure .step-flow li:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-17px;transform:none;line-height:16px}
+}
+.depth-share{display:flex;height:14px;margin:8px 0;border-radius:4px;overflow:hidden;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.depth-share i{flex:0 0 var(--share);background:var(--target)}
+.depth-share .alternate{background:#c8811d}
+.depth-share .exchange{background:#7354a1}
 </style>
 </head>
 <body id="page-start">
@@ -262,7 +286,7 @@ figure.fig{break-inside:avoid}
   <h1 class="cover-title">LLM 사전학습</h1>
   <p class="cover-sub">원문에서 베이스 모델까지</p>
   <p class="cover-desc">문서가 토큰으로 바뀌고, 다음 토큰의 확률에서 오차를 계산하고, 그 오차로 가중치를 업데이트합니다. 이 책은 한 번의 업데이트를 따라간 뒤 데이터 규모와 분산 학습을 다룹니다. 마지막에는 CPU에서 토크나이저와 작은 디코더를 처음부터 학습시킵니다.</p>
-  <p class="cover-meta">버전 1.0 · 2026년 11월 · 그림 3종 · 인터랙티브 2종 · 참고자료 28건<br>
+  <p class="cover-meta">버전 1.1 · 2026년 11월 · 그림 5종 · 인터랙티브 2종 · 참고자료 29건<br>
     <a href="../index.html">시리즈 전체</a> · <a href="../2-transformer-a-z/transformer-a2z.html#ch1">2권 · 디코더 구조</a> · <a href="../6-reasoning-models/reasoning-book.html#ch1">6권 · 후학습</a>
   </p>
   <div class="cover-start"><a href="#ch0">읽기 시작 →</a><a class="secondary" href="#ch7">CPU 실습 바로 보기 →</a></div>
@@ -419,6 +443,27 @@ figure.fig{break-inside:avoid}
   <h3>5.3 손실을 계산할 때 메모리가 드는 곳</h3>
   <p>가중치 외에 경사, 옵티마이저 상태, 역전파를 위한 활성값이 필요합니다. 단순화한 FP32 AdamW에서는 파라미터당 가중치 4, 경사 4, 모멘트 2개 8바이트로 <strong>16바이트</strong>이며 여기에 활성값과 임시 버퍼가 붙습니다. 혼합 정밀도에서는 어느 텐서가 어떤 dtype인지, FP32 마스터 가중치를 따로 유지하는지에 따라 달라집니다.</p>
   <p>활성값 체크포인팅은 일부 활성값을 저장하고 나머지를 역전파 전에 다시 계산합니다. ZeRO는 옵티마이저 상태, 경사, 가중치 같은 지속 상태를 단계에 따라 나눕니다. 이 접근들은 서로 다른 항을 줄이며 계산·통신을 추가할 수 있습니다. <a href="../7-distributed-inference/distributed-inference-book.html#ch0">7권의 분산 추론</a>에서 본 TP·PP도 학습에 쓰이지만, 학습에서는 역전파와 경사·상태의 통신까지 들어갑니다. <a class="cite" href="#ref-20">[20]</a><a class="cite" href="#ref-21">[21]</a><a class="cite" href="#ref-28">[28]</a></p>
+  <h3 id="fsdp-memory-ledger">5.4 FSDP의 메모리 장부를 작성한다</h3>
+  <p>8B 파라미터 모델을 8랭크에서 학습한다고 합시다. FP32 가중치 4 B, FP32 경사 4 B, FP32 AdamW 모멘트 두 개 8 B, 총 16 B를 파라미터당 잡습니다. BF16은 순·역전파의 연산용 가중치를 모을 때 쓴다고 가정합니다. 소수점 단위 GB(10<sup>9</sup> B)로 계산하면, 경사와 옵티마이저 상태가 모두 있는 시점에 DDP는 <strong>GPU당 128 GB</strong>를 복제하고 균등한 완전 샤딩은 <strong>GPU당 16 GB</strong>를 보관합니다. 활성값, 입력, 통신·옵티마이저 임시 버퍼, 정렬과 할당기의 여유분은 이 항에 따로 더합니다. <a class="cite" href="#ref-19">[19]</a><a class="cite" href="#ref-20">[20]</a><a class="cite" href="#ref-29">[29]</a></p>
+  <figure class="fig depth-figure" id="fig-fsdp-storage">
+    <div class="depth-grid">
+      <div class="depth-panel"><strong>DDP · GPU 한 장이 전체 보관</strong><div class="depth-share" aria-hidden="true"><i style="--share:25%"></i><i class="alternate" style="--share:25%"></i><i class="exchange" style="--share:50%"></i></div><small>가중치 32 + 경사 32 + 모멘트 64 = <b>128 GB</b></small></div>
+      <div class="depth-panel depth-focus"><strong>완전 샤딩 · GPU 한 장당 1/8</strong><div class="depth-share" aria-hidden="true"><i style="--share:3.125%"></i><i class="alternate" style="--share:3.125%"></i><i class="exchange" style="--share:6.25%"></i></div><small>가중치 4 + 경사 4 + 모멘트 8 = <b>16 GB</b></small></div>
+    </div>
+    <figcaption><b>그림 5-2.</b> 128 GB를 최대 눈금으로 놓고 비교한 랭크당 학습 상태. 왼쪽부터 가중치, 경사, 모멘트의 세 항입니다.</figcaption>
+  </figure>
+  <h3 id="fsdp-weight-lifetime">5.5 모은 가중치가 언제 사라지는지 추적한다</h3>
+  <p>FSDP2에서 통신 단위는 <code>fully_shard</code>를 적용한 모듈 그룹입니다. 예를 들어 블록마다 적용하고 어떤 블록에 5억 파라미터가 있다면, 랭크마다 그 블록의 가중치 조각을 모아 <strong>BF16 1 GB</strong>짜리 가중치를 만듭니다. 다음 블록도 같은 크기이고 미리 가져오면 잠시 두 블록분, 약 2 GB의 모인 가중치가 같이 존재할 수 있습니다. 통신용 버퍼와 캐스팅 때문에 실제 피크는 이 예제보다 높을 수 있습니다. <a class="cite" href="#ref-29">[29]</a></p>
+  <figure class="fig depth-figure" id="fig-fsdp-lifetime">
+    <ol class="step-flow" aria-label="한 FSDP2 블록의 가중치와 경사가 머무는 순서">
+      <li><strong>순전파 직전</strong>AllGather로 가중치 조각을 모읍니다.</li>
+      <li><strong>순전파 직후</strong>모은 가중치를 해제하고 원래 조각을 유지합니다.</li>
+      <li><strong>역전파 직전</strong>같은 블록의 가중치를 다시 모아 경사를 계산합니다.</li>
+      <li><strong>역전파 직후</strong>모은 가중치는 해제하고, ReduceScatter로 경사를 합치며 나눕니다.</li>
+    </ol>
+    <figcaption><b>그림 5-3.</b> <code>reshard_after_forward=True</code>인 블록의 수명. <code>False</code>면 순전파 뒤 모은 가중치를 유지해 역전파의 AllGather를 줄이고, 그동안 더 많은 메모리를 사용합니다. <a class="cite" href="#ref-29">[29]</a></figcaption>
+  </figure>
+  <p>피크 메모리가 예상보다 높으면 평상시 조각 크기와 <strong>피크 시점에 공존한 모인 블록</strong>을 각각 확인합니다. 전체 모델을 큰 그룹 하나로 묶으면 전체 가중치를 한 번에 모을 수 있습니다. 그룹을 잘게 나누면 동시에 모이는 양을 줄일 수 있지만 작은 집단 연산이 자주 생깁니다. 긴 시퀀스에서 남는 피크가 활성값 때문이라면, 그룹을 더 쪼개는 실험과 활성값 체크포인팅 실험의 효과를 따로 비교합니다. <a class="cite" href="#ref-21">[21]</a><a class="cite" href="#ref-29">[29]</a></p>
   <div class="footnav">
     <a href="#ch4"><span class="dir">← 이전</span>교차 엔트로피와 검증 손실</a>
     <a class="next" href="#ch6"><span class="dir">다음 →</span>계산 예산과 스케일링</a>
@@ -573,6 +618,7 @@ python tiny_pretrain.py --steps 40 --resume part.pt --checkpoint resumed.pt</cod
     <div class="ref" id="ref-26"><span class="rid">[26]</span><span><span class="t">Reproducibility</span><br><span class="a">PyTorch 공식 문서 · 난수, 결정적 연산, 장치와 버전에 따른 재현 한계.</span><br><a class="u" href="https://docs.pytorch.org/docs/stable/notes/randomness.html">원문 보기</a></span></div>
     <div class="ref" id="ref-27"><span class="rid">[27]</span><span><span class="t">Saving and Loading Models</span><br><span class="a">PyTorch 공식 튜토리얼 · 가중치와 옵티마이저를 포함하는 체크포인트.</span><br><a class="u" href="https://docs.pytorch.org/tutorials/beginner/saving_loading_models.html">원문 보기</a></span></div>
     <div class="ref" id="ref-28"><span class="rid">[28]</span><span><span class="t">Efficient Large-Scale Language Model Training on GPU Clusters Using Megatron-LM</span><br><span class="a">Narayanan et al. · 2021 · 텐서·파이프라인·데이터 병렬을 결합한 학습.</span><br><a class="u" href="https://arxiv.org/abs/2104.04473">원문 보기</a></span></div>
+    <div class="ref" id="ref-29"><span class="rid">[29]</span><span><span class="t">PyTorch FSDP2 · fully_shard</span><br><span class="a">PyTorch 공식 문서 · 모듈별 집단 통신과 가중치 수명, 혼합 정밀도.</span><br><a class="u" href="https://docs.pytorch.org/docs/stable/distributed.fsdp.fully_shard.html">원문 보기</a></span></div>
   </div>
   <div class="footnav">
     <a href="#app-a"><span class="dir">← 이전</span>용어집</a>

@@ -244,6 +244,25 @@ figure.fig{break-inside:avoid}
   .w-readout{gap:8px}
   .w-readout .kpi{padding:8px 10px}
 }
+
+/* Worked examples keep their labels in the document flow at narrow widths. */
+.depth-figure{container-type:inline-size;font-family:var(--sans);overflow-wrap:anywhere}
+.depth-figure figcaption{font-family:var(--serif)}
+.depth-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.depth-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.depth-panel{min-width:0;padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--paper);font-size:13px;line-height:1.55;color:var(--ink)}
+.depth-panel strong{display:block;margin-bottom:6px;color:var(--target-deep);font-size:14px}
+.depth-panel small{display:block;color:var(--soft);font-size:12px;line-height:1.5}
+.depth-panel code{white-space:normal}
+.depth-focus{background:var(--target-soft)}
+.depth-note{display:block;font:600 13px/1.55 var(--sans);color:var(--target-deep);margin:12px 0 0}
+@media(max-width:600px){
+  .depth-grid,.depth-grid.three{grid-template-columns:1fr}
+  .depth-panel{padding:10px 12px}
+}
+@container(max-width:470px){
+  .depth-grid,.depth-grid.three{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body id="page-start">
@@ -278,7 +297,7 @@ figure.fig{break-inside:avoid}
   <h1 class="cover-title">LLM은 어떻게<br>문서를 찾아 답하나</h1>
   <p class="cover-sub">RAG · 검색에서 검증 가능한 답변까지</p>
   <p class="cover-desc">“워크숍 환불은 언제까지 어디에 신청하나요?” 한 질문에 필요한 문서가 두 곳에 흩어져 있습니다. 원문을 검색할 수 있게 만들고, 두 근거를 제한된 컨텍스트에 담고, 답변의 각 주장을 원문과 대조합니다.</p>
-  <p class="cover-meta">버전 1.0 · 2026년 11월 · 그림 3종 · 인터랙티브 3종 · 참고자료 34건<br>
+  <p class="cover-meta">버전 1.1 · 2026년 11월 · 그림 5종 · 인터랙티브 3종 · 참고자료 34건<br>
     <a href="../index.html">시리즈 전체</a> · <a href="../5-serving/serving-book.html">5권 · 서빙 시스템</a> · <a href="../9-gpu-kernels/gpu-kernels-book.html">9권 · GPU 프로파일링</a>
   </p>
   <div class="cover-start"><a href="#ch0">읽기 시작 →</a><a class="secondary" href="#ch8">한국어 실측 바로 보기 →</a></div>
@@ -508,6 +527,28 @@ python3 rag_lab.py --dense --local-only --budget 85</code></pre>
     <li><strong>순위만 개선된 경우.</strong> 참가 양도를 묻는 Q10은 BM25에서 2위, E5와 RRF에서 1위였습니다. 이미 상위 3개 안에 있었으므로 Recall@3은 동일하고 역순위가 0.5에서 1로 바뀌었습니다.</li>
   </ul>
   <div class="co intuition"><div class="co-title">같은 질문을 두 번 비교해 본다</div><p><code>--query-id Q16 --budget 220</code>과 <code>--query-id Q16 --budget 85</code>의 후보 ID와 인용 원문을 비교합니다. 이어서 <code>Q13</code>과 <code>Q14</code>를 대조해 질문이 같아도 권한에 따라 허용 근거가 달라지는지 봅니다. 수치는 의도적으로 작게 만든 교육용 문항 세트의 결과입니다. 모델을 선택할 때는 MIRACL 같은 공개 세트와 실제 질문의 별도 검증 세트를 사용합니다. <a class="cite" href="#ref-9">[9]</a><a class="cite" href="#ref-15">[15]</a></p></div>
+  <h3 id="query-split-lab">8.3 한 문장 재작성과 하위 질문 검색을 비교한다</h3>
+  <p>Q03은 기한과 접수 절차를 한꺼번에 묻습니다. 같은 허용 문서, 같은 기준일, 같은 BM25에서 원문 검색, 용어만 바꾼 검색, 하위 질문 두 개를 쓰는 검색을 비교합니다. 재작성에는 <em>워크숍 결제 환불 기한과 환불 접수 절차</em>를 넣습니다. 아래 두 하위 질문도 사람이 정했습니다. 정답에 나오는 7일이나 포털 이름은 검색어에 주지 않았습니다.</p>
+  <figure class="fig depth-figure" id="fig-query-split">
+    <div class="depth-grid">
+      <div class="depth-panel"><strong>기한 · 워크숍 결제 후 환불 신청 기한</strong>1위 <code>refund</code> · 2위 <code>refund-route</code><small>3위 <code>lunch</code></small></div>
+      <div class="depth-panel"><strong>절차 · 워크숍 환불 접수 절차</strong>1위 <code>refund-route</code> · 2위 <code>refund</code><small>3위 <code>cancel-event</code></small></div>
+    </div>
+    <p class="depth-note">같은 순위에서 기한과 절차를 번갈아 넣고 중복을 제거합니다.<br>최종 상위 3개 · <code>refund</code> → <code>refund-route</code> → <code>lunch</code></p>
+    <figcaption><b>그림 8-1.</b> 두 검색의 순위를 교대로 합칩니다. 정답 ID는 합치는 과정에 사용하지 않고, 결과에 근거가 몇 개 있는지 채점할 때 사용합니다.</figcaption>
+  </figure>
+  <pre tabindex="0" aria-label="Q03 검색 방식 비교 실행"><code>python3 rag_lab.py --split-example --budget 220
+python3 rag_lab.py --split-example --budget 85</code></pre>
+  <figure class="fig depth-figure" id="fig-query-evidence-coverage">
+    <div class="depth-grid three">
+      <div class="depth-panel"><strong>원 질문 · 검색 1회</strong>상위 3개에 <b>0/2</b><small>입력 220자 · 0/2<br>입력 85자 · 0/2</small></div>
+      <div class="depth-panel depth-focus"><strong>한 문장 재작성 · 검색 1회</strong>상위 3개에 <b>2/2</b><small>입력 220자 · 2/2<br>입력 85자 · 1/2</small></div>
+      <div class="depth-panel"><strong>하위 질문 · 검색 2회</strong>상위 3개에 <b>2/2</b><small>입력 220자 · 2/2<br>입력 85자 · 1/2</small></div>
+    </div>
+    <figcaption><b>그림 8-2.</b> 실행한 결과에서 각 값은 필요한 근거 두 개 중 남은 수입니다. 첫 줄은 검색 결과, 아래 두 줄은 예산별 입력입니다.</figcaption>
+  </figure>
+  <p>이 질문에서는 한 문장 재작성만으로도 두 근거를 찾았습니다. 85자에서 두 방법이 모두 하나를 놓치는 이유는 다음 단계에 있습니다. 출처 표기를 포함한 기한 조각 55자와 절차 조각 71자에 구분자 1자를 더하면 <strong>127자</strong>입니다. 절차 조각 없이 답한다면 기한은 원문으로 뒷받침할 수 있지만 접수처는 보류해야 합니다. 여기서는 검색과 근거 선택까지만 실행했습니다.</p>
+  <p>평가 세트를 확장할 때는 재작성 전후의 문서 버전·제품명·부정 표현을 점검하고, 방식별 완전 근거 충족률과 검색 횟수를 같이 잽니다. 위 질문은 두 근거를 독립적으로 찾을 수 있습니다. 첫 근거에서 기관명 같은 중간 답을 얻어야 다음 검색어를 만들 수 있는 질문은, 앞선 결과에 따라 검색을 이어가는 IRCoT 같은 방식과 별도로 비교합니다. <a class="cite" href="#ref-28">[28]</a></p>
   <div class="footnav">
     <a href="#ch7"><span class="dir">← 이전</span>권한·버전·운영</a>
     <a class="next" href="#ch9"><span class="dir">다음 →</span>긴 컨텍스트와 고급 RAG</a>

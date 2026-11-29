@@ -18,7 +18,10 @@ python3 agent_lab.py --all
 python3 agent_lab.py --scenario timeout_after
 python3 agent_lab.py --scenario weak_tests
 python3 agent_lab.py --verify-order
+python3 agent_lab.py --durable
 ```
+
+`--durable`은 별도 프로세스를 SQLite 커밋 전후에 실제로 종료하고, 새 연결에서 잔액과 영수증을 조회한 뒤 같은 키로 재시도합니다. [12.7절](agents-book.html#durable-tool-retry)
 
 같은 과제를 실제 코딩 에이전트에서 시험할 때는 새 디렉터리에 시작 파일을 만듭니다. 생성된 과제 설명은 `TASK.md`에 있습니다.
 

@@ -15,7 +15,11 @@ Python 3.9 이상에서 이 디렉터리로 이동한 뒤 실행합니다. 기�
 ```sh
 python3 rag_lab.py
 python3 rag_lab.py --query-id Q16 --budget 85
+python3 rag_lab.py --split-example --budget 220
+python3 rag_lab.py --split-example --budget 85
 ```
+
+마지막 두 명령은 같은 질문에서 원문, 한 문장 재작성, 두 하위 질문을 비교합니다. 검색 후보와 컨텍스트에 남은 근거를 각각 출력합니다. [8.3절](rag-book.html#query-split-lab)
 
 E5와 RRF를 비교하려면 PyTorch와 Transformers를 설치합니다. 검증한 버전은 PyTorch 2.8.0과 Transformers 4.57.6입니다. 최초 실행에서 공개 E5 가중치 약 449 MiB를 내려받고, 이후에는 로컬 캐시를 사용할 수 있습니다.
 
