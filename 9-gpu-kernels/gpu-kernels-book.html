@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="LLM의 GPU 커널에서 GEMM, 메모리 이동, FlashAttention, Roofline, Nsight 프로파일링을 배우고 PyTorch로 측정합니다.">
+<title>LLM은 GPU에서 왜 느린가 — GPU 커널과 프로파일링</title>
+<style>
+:root{
+  --paper:#f7f4ed; --paper-deep:#ede6da; --card:#fffefa;
+  --ink:#22262a; --soft:#565c63; --faint:#87909a;
+  --line:#e2dfe9; --line-soft:#e9ede8;
+  --target:#0c655d; --target-deep:#104a46; --target-soft:#e7f3ed;
+  --draft:#d97706; --draft-deep:#92400e; --draft-soft:#fdf3e0;
+  --ok:#059669; --ok-soft:#e6f4ee;
+  --bad:#dc2626; --bad-soft:#fdeaea;
+  --code-bg:#2a2733; --code-ink:#e6e8e2;
+  --serif:'Noto Serif KR','Noto Serif CJK KR','Apple SD Gothic Neo','Malgun Gothic',serif;
+  --sans:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  --mono:'SF Mono','Menlo','Consolas','Noto Sans Mono KR',monospace;
+  --sidebar-w:306px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:var(--serif); font-size:16.5px; line-height:1.9;
+  word-break:keep-all; overflow-wrap:break-word;
+}
+::selection{background:#c9ece7}
+
+#progress{position:fixed;top:0;left:0;height:3px;width:0;background:linear-gradient(90deg,var(--draft),var(--target));z-index:99;transition:width .1s linear}
+
+#sidebar{
+  position:fixed;top:0;left:0;bottom:0;width:var(--sidebar-w);
+  background:#fcfaf6;border-right:1px solid var(--line);
+  overflow-y:auto;z-index:50;padding:26px 20px 40px;
+}
+#sidebar .brand{font-family:var(--sans);font-weight:800;font-size:16.5px;line-height:1.4;margin-bottom:2px;color:var(--ink)}
+#sidebar .brand-sub{font-family:var(--sans);font-size:12px;color:var(--faint);margin-bottom:20px}
+#sidebar nav a{
+  display:flex;gap:9px;align-items:baseline;text-decoration:none;color:var(--soft);
+  font-family:var(--sans);font-size:13px;padding:5px 9px;border-radius:8px;line-height:1.45;
+  transition:background .15s,color .15s;
+}
+#sidebar nav a:hover{background:var(--target-soft);color:var(--target-deep)}
+#sidebar nav a.active{background:var(--target);color:#fff}
+#sidebar nav a .n{flex:none;width:30px;text-align:center;font-weight:700;font-size:12px;color:var(--faint)}
+#sidebar nav a.active .n{color:#fff}
+.reading-controls{display:contents}
+#menu-btn{display:none;font-family:var(--sans);font-size:13px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
+
+main{margin-left:var(--sidebar-w);padding:0 40px 80px}
+.page{max-width:860px;margin:0 auto}
+section.chapter{padding-top:88px}
+.ch-head{border-bottom:3px double var(--line);padding-bottom:26px;margin-bottom:38px}
+.kicker{font-family:var(--sans);font-weight:800;color:var(--target);font-size:14px;letter-spacing:.14em;margin-bottom:6px}
+.ch-title{font-family:var(--sans);font-weight:900;font-size:32px;line-height:1.35;margin:0 0 14px;letter-spacing:-.01em}
+.ch-lead{font-size:17px;color:var(--soft);line-height:1.95}
+h2{font-family:var(--sans);font-weight:800;font-size:23px;margin:52px 0 16px;letter-spacing:-.01em}
+h2 .secno{color:var(--target);margin-right:10px}
+h3{font-family:var(--sans);font-weight:700;font-size:18.5px;margin:34px 0 12px}
+p{margin:0 0 16px}
+strong{font-weight:700;color:var(--ink)}
+em{font-style:normal;background:linear-gradient(transparent 62%,#c9e8e1 62%);padding:0 1px}
+a{color:var(--target)}
+a:hover{text-decoration:none}
+ul,ol{margin:0 0 16px;padding-left:24px}
+li{margin:5px 0}
+
+.co{border-radius:12px;padding:17px 21px;margin:25px 0;border:1px solid;position:relative}
+.co .co-title{font-family:var(--sans);font-weight:800;font-size:14.5px;margin-bottom:8px;display:flex;align-items:center;gap:7px}
+.co p:last-child{margin-bottom:0}
+.co.intuition{background:#f0fbf8;border-color:#bfe3db}.co.intuition .co-title{color:var(--target-deep)}
+.co.math{background:var(--target-soft);border-color:#b8ddd7}.co.math .co-title{color:var(--target-deep)}
+.co.warn{background:var(--bad-soft);border-color:#f3caca}.co.warn .co-title{color:#991b1b}
+
+.formula{
+  font-family:Georgia,'Times New Roman',serif;
+  background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:16px 20px;margin:22px 0;text-align:center;font-size:17.5px;
+  overflow-x:auto;line-height:1.75;
+}
+.formula .note{display:block;font-family:var(--sans);font-size:12.5px;color:var(--faint);margin-top:8px;line-height:1.6}
+sup,sub{font-size:.72em}
+
+.cite{font-family:var(--sans);font-size:11.5px;font-weight:600;color:var(--target);background:var(--target-soft);border-radius:6px;padding:1px 6px;text-decoration:none;white-space:nowrap;margin:0 1px}
+.cite:hover{background:var(--target);color:#fff}
+
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:20px 22px;overflow-x:auto;font-family:var(--mono);font-size:13.5px;line-height:1.75;margin:22px 0}
+code{font-family:var(--mono);font-size:.88em;background:#e5ebe4;border-radius:5px;padding:1.5px 6px}
+pre code{background:none;padding:0;font-size:1em}
+
+.tbl-wrap{margin:24px 0;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:13.5px;line-height:1.6}
+th{background:var(--paper-deep);text-align:left;padding:10px 13px;font-weight:700;border-bottom:2px solid var(--line);vertical-align:bottom}
+td{padding:9px 13px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+tr:last-child td{border-bottom:none}
+
+figure.fig{margin:30px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px 18px 12px}
+figcaption{font-family:var(--sans);font-size:13px;color:var(--soft);padding:12px 6px 4px;border-top:1px dashed var(--line);margin-top:14px;line-height:1.7}
+figcaption b{color:var(--ink)}
+
+.widget{margin:32px 0;background:linear-gradient(180deg,#fbfdfa,#edf5ef);border:1.5px solid #c9ddd4;border-radius:16px;overflow:hidden;box-shadow:0 2px 14px rgba(40,90,60,.07)}
+.w-head{font-family:var(--sans);font-weight:800;font-size:15px;padding:14px 22px;background:#e1ede5;border-bottom:1px solid #c9ddd4;display:flex;align-items:center;gap:9px}
+.w-body{padding:20px 22px 24px}
+.w-controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:16px;font-family:var(--sans);font-size:13px}
+.w-controls label{display:grid;gap:4px;flex:1 1 150px}
+.w-controls input{width:100%;margin:0;accent-color:var(--target)}
+.w-readout{font-family:var(--sans);font-size:14px;display:flex;flex-wrap:wrap;gap:10px 24px;margin:12px 0}
+.w-readout .kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 16px;min-width:130px}
+.w-readout .kpi .v{font-size:21px;font-weight:800;color:var(--target);font-variant-numeric:tabular-nums}
+.w-readout .kpi .l{font-size:12px;color:var(--faint)}
+.w-note{font-family:var(--sans);font-size:13px;color:var(--soft);background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 16px;margin-top:12px;line-height:1.75}
+
+
+#cover{min-height:85vh;display:flex;flex-direction:column;justify-content:center;padding-top:60px}
+.cover-kicker{font-family:var(--sans);font-weight:700;color:var(--target);letter-spacing:.3em;font-size:14px;margin-bottom:18px}
+.cover-title{font-family:var(--sans);font-weight:900;font-size:52px;line-height:1.25;letter-spacing:-.02em;margin:0 0 8px}
+.cover-sub{font-size:20px;color:var(--soft);margin:14px 0 34px;line-height:1.9}
+.cover-start{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px;font-family:var(--sans)}
+.cover-start a{display:inline-block;padding:8px 15px;border-radius:8px;background:var(--target);color:#fff;text-decoration:none}
+.cover-start a:hover{background:var(--target-deep)}
+.cover-start a.secondary{color:var(--target-deep);background:var(--target-soft);border:1px solid var(--line)}
+.cover-start a.secondary:hover{border-color:var(--target)}
+.cover-meta{font-family:var(--sans);font-size:13.5px;color:var(--faint);line-height:2}
+
+.footnav{display:flex;justify-content:space-between;gap:14px;margin:70px 0 20px;font-family:var(--sans)}
+.footnav a{flex:1;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:14px 18px;background:var(--card);color:var(--soft);font-size:13px;line-height:1.5}
+.footnav a:hover{border-color:var(--target);color:var(--target-deep)}
+.footnav .dir{display:block;font-size:11px;letter-spacing:.15em;color:var(--faint);margin-bottom:3px}
+.footnav .next{text-align:right}
+
+.refs{font-family:var(--sans);font-size:14px}
+.refs .ref{display:flex;gap:14px;padding:13px 4px;border-bottom:1px solid var(--line-soft);line-height:1.7}
+.refs .ref .rid{flex:none;font-weight:800;color:var(--target);min-width:44px}
+.refs .ref > span:last-child{min-width:0;overflow-wrap:anywhere}
+.refs .ref .t{font-weight:700}
+.refs .ref .a{color:var(--soft);font-size:13px}
+.refs .ref .u{color:var(--target);font-size:12.5px;word-break:break-all}
+
+.glossary dt{font-family:var(--sans);font-weight:800;margin-top:18px;color:var(--target-deep)}
+.glossary dd{margin:6px 0 0;padding-left:16px;border-left:3px solid var(--line)}
+.toc-back{position:fixed;right:22px;bottom:22px;z-index:60;font-family:var(--sans);font-size:13px;background:#fff;border:1px solid var(--line);border-radius:99px;padding:9px 16px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.toc-back:hover{border-color:var(--target);color:var(--target)}
+
+@media(max-width:1080px){
+  html{scroll-padding-top:58px}
+  .reading-controls{display:flex;position:sticky;top:0;z-index:60;align-items:center;justify-content:space-between;padding:9px 14px;background:var(--paper);border-bottom:1px solid var(--line)}
+  .reading-controls .toc-back{position:static;padding:4px 10px;box-shadow:none;text-decoration:none}
+  #sidebar{visibility:hidden;transform:translateX(-100%);transition:transform .25s;box-shadow:0 0 40px rgba(0,0,0,.15)}
+  #sidebar.open{visibility:visible;transform:none;padding-top:64px}
+  #menu-btn{display:block}
+  main{margin-left:0;padding:0 20px 60px}
+  .cover-title{font-size:36px}
+}
+@media print{
+  #sidebar,#progress,.reading-controls,.footnav,.w-controls{display:none!important}
+  main{margin:0;padding:0}
+  section.chapter{page-break-before:always;padding-top:20px}
+  body{font-size:12px}
+}
+/* Wide figures and tables keep readable proportions on narrow screens. */
+.tbl-wrap{overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;scrollbar-color:var(--faint) var(--card)}
+.tbl-wrap:focus-visible{outline:2px solid var(--target);outline-offset:2px}
+.tbl-wrap table:where(:has(thead th:nth-child(3))){min-width:21rem}
+.tbl-wrap table:where(:has(thead th:nth-child(4))){min-width:29rem}
+.tbl-wrap th,.tbl-wrap td{overflow-wrap:anywhere}
+.tbl-wrap[data-scrollable]{margin-bottom:0}
+.scroll-hint{font:600 12px/1.5 var(--sans);color:var(--soft);margin:8px 0 0}
+.tbl-wrap + .scroll-hint{margin:8px 4px 24px}
+@media(max-width:600px){
+  figure.fig{padding:12px 10px 8px}
+  .tbl-wrap th,.tbl-wrap td{padding:8px 10px}
+}
+@media print{
+  .tbl-wrap{overflow:visible}
+  .tbl-wrap table{min-width:0}
+  .scroll-hint{display:none}
+}
+:focus-visible{outline:2px solid var(--target);outline-offset:3px}
+.cover-desc{max-width:680px}
+.cover-meta{color:var(--soft)}
+#sidebar .brand a{color:inherit;text-decoration:none}
+#sidebar nav a{padding:7px 9px}
+.formula{overflow-wrap:anywhere}
+.formula .note{color:var(--soft)}
+figure.fig{break-inside:avoid}
+.step-flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));list-style:none;padding:0;margin:0;gap:22px;font:500 13px/1.6 var(--sans);counter-reset:flow}
+.step-flow li{position:relative;margin:0;padding:14px 12px;border:1px solid var(--line);border-radius:10px;background:var(--target-soft);counter-increment:flow}
+.step-flow li::before{content:counter(flow);display:block;color:var(--target-deep);font-weight:800;margin-bottom:2px}
+.step-flow li:not(:last-child)::after{content:"→";position:absolute;right:-19px;top:50%;transform:translateY(-50%);color:var(--target-deep);font-weight:800}
+.step-flow strong{display:block;margin-bottom:4px;line-height:1.35}
+.widget .w-head{margin:0;letter-spacing:normal;line-height:1.5}
+.widget .w-body{container-type:inline-size}
+.widget output{font-variant-numeric:tabular-nums}
+.w-controls input{min-width:0}
+.w-controls output{color:var(--target-deep);font-weight:800}
+.w-readout .kpi .l{color:var(--soft)}
+@media(max-width:620px){
+  .step-flow{grid-template-columns:1fr;gap:17px}
+  .step-flow li:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-17px;transform:none;line-height:16px}
+  .w-body{padding:16px}
+  .w-head{padding:12px 16px}
+}
+@container(max-width:320px){
+  .w-readout .kpi{min-width:0;flex:1 1 95px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.w-controls select{width:100%;min-width:0;font:inherit;color:var(--ink);background:var(--card);padding:7px;border:1px solid var(--line);border-radius:7px}
+.w-controls input[type=checkbox]{width:1em;height:1em}
+.w-controls .check{display:flex;align-items:center}
+.w-readout .kpi{flex:1 1 115px}
+.w-readout .kpi .v{font-size:19px}
+.roof-chart{display:block;width:100%;height:220px;background:#fff;border:1px solid var(--line);border-radius:9px}
+.figure-key{display:flex;flex-wrap:wrap;gap:6px 16px;font:600 12px/1.5 var(--sans);margin-top:12px}
+.chip{display:inline-block;border-radius:6px;padding:2px 7px;background:var(--target-soft);color:var(--target-deep)}
+.chip.secondary{background:#fff0d8;color:#85400d}
+.layout-demo{display:grid;grid-template-columns:1fr 1fr;gap:12px;font:500 12px/1.5 var(--sans)}
+.layout-demo > div{border:1px solid var(--line);border-radius:9px;padding:12px;min-width:0}
+.layout-demo strong{display:block;margin-bottom:8px}
+.cells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.cells span{padding:4px 1px;border-radius:4px;background:var(--paper);text-align:center;font-variant-numeric:tabular-nums}
+.cells .near{background:#d0e9df;color:#104a46;font-weight:700}
+.cells .far{background:#fce5c6;color:#85400d;font-weight:700}
+.timeline{display:grid;grid-template-columns:4.6rem minmax(0,1fr);row-gap:7px;align-items:center;font:600 12px/1.4 var(--sans)}
+.track{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));align-items:stretch;min-height:28px;gap:1px;background:#eeeae2;border-radius:6px;overflow:hidden}
+.bar{display:grid;place-items:center;grid-row:1;min-width:0;line-height:1.2;text-align:center;padding:4px 1px;background:#cde7dc;color:#164e43}
+.bar.copy{background:#fce7c7;color:#7b3d12}
+.bar.wait{background:#e6e4f3;color:#403a68}
+.lane-review{margin-top:14px}
+.lane-review > div:first-child{margin-bottom:5px}
+.lane-review .track{display:flex;border-radius:6px;gap:0;background:#eae6df;min-height:22px}
+.lane-review .bar{display:block;padding:0}
+@media(max-width:620px){
+  .timeline{grid-template-columns:3.1rem minmax(0,1fr)}
+  .track{min-height:30px}
+  .layout-demo{gap:7px}
+  .layout-demo > div{padding:7px}
+}
+@media(max-width:365px){
+  .cover-title{font-size:32px}
+  .w-readout{gap:8px}
+  .w-readout .kpi{padding:8px 11px}
+}
+</style>
+</head>
+<body id="page-start">
+<div id="progress" aria-hidden="true"></div>
+<div class="reading-controls">
+  <button id="menu-btn" type="button" aria-controls="sidebar" aria-expanded="false">☰ 목차</button>
+  <a class="toc-back" id="top-btn" href="#page-start" hidden>맨 위로 ↑</a>
+</div>
+<aside id="sidebar">
+  <div class="brand"><a href="../index.html">LLM 학습 시리즈</a></div>
+  <div class="brand-sub">9권 · GPU 커널과 프로파일링</div>
+  <nav id="toc" aria-label="9권 목차">
+    <a href="#cover"><span class="n">—</span>표지</a>
+    <a href="#ch0"><span class="n">0</span>요청에서 커널까지</a>
+    <a href="#ch1"><span class="n">1</span>스레드·워프·SM</a>
+    <a href="#ch2"><span class="n">2</span>메모리 접근과 타일링</a>
+    <a href="#ch3"><span class="n">3</span>Roofline으로 병목 추정</a>
+    <a href="#ch4"><span class="n">4</span>퓨전과 FlashAttention</a>
+    <a href="#ch5"><span class="n">5</span>Prefill과 decode의 다른 병목</a>
+    <a href="#ch6"><span class="n">6</span>타임라인 읽기</a>
+    <a href="#ch7"><span class="n">7</span>커널 카운터 읽기</a>
+    <a href="#ch8"><span class="n">8</span>CPU·Apple GPU·CUDA 실습</a>
+    <a href="#ch9"><span class="n">9</span>공개 GPU 실측과 재측정</a>
+    <a href="#app-a"><span class="n">A</span>용어집</a>
+    <a href="#app-b"><span class="n">B</span>참고자료</a>
+  </nav>
+</aside>
+<main>
+<div class="page">
+<section class="chapter" id="cover" tabindex="-1">
+  <div class="cover-kicker">LLM 학습 시리즈 · 9권</div>
+  <h1 class="cover-title">LLM은 GPU에서<br>왜 느린가</h1>
+  <p class="cover-sub">GPU 커널과 프로파일링</p>
+  <p class="cover-desc">토큰 하나가 늦게 나올 때 어디서 시간을 썼을까요? 모델의 한 스텝을 GPU 타임라인에서 찾고, 오래 걸린 커널의 연산·메모리 사용량을 읽습니다. 브라우저에서 먼저 병목을 예측하고, PyTorch 실습과 공개 GPU 측정으로 예측을 확인합니다.</p>
+  <p class="cover-meta">버전 1.0 · 2026년 11월 · 그림 3종 · 인터랙티브 2종 · 참고자료 29건<br>
+    <a href="../index.html">시리즈 전체</a> · <a href="../5-serving/serving-book.html">5권 · 서빙 스케줄링</a> · <a href="../7-distributed-inference/distributed-inference-book.html#ch7">7권 · 분산 측정</a>
+  </p>
+  <div class="cover-start"><a href="#ch0">읽기 시작 →</a><a class="secondary" href="#ch8">측정 실습 바로 보기 →</a></div>
+</section>
+
+<section class="chapter" id="ch0" tabindex="-1">
+  <div class="ch-head"><div class="kicker">제0장 · 분석 범위</div><h2 class="ch-title">버튼을 누르고 첫 토큰을 받기까지</h2>
+    <p class="ch-lead">GPU 커널은 GPU에서 병렬로 실행할 함수와 그 함수의 실행 단위입니다. 한 줄의 PyTorch 코드가 커널 하나를 띄울 수도, 여러 개를 띄울 수도 있습니다. 먼저 느린 시간이 어느 층에 속하는지 확인합니다.</p>
+  </div>
+  <figure class="fig">
+    <ol class="step-flow" aria-label="한 요청이 GPU 작업으로 바뀌는 네 단계">
+      <li><strong>요청</strong>엔진이 요청을 받고 큐에서 배치를 꾸립니다.</li>
+      <li><strong>모델 스텝</strong>prefill 또는 decode에 쓸 토큰이 정해집니다.</li>
+      <li><strong>텐서 연산</strong>정규화, QKV 투영, 어텐션과 FFN 등을 호출합니다.</li>
+      <li><strong>GPU 실행</strong>커널, 복사, 통신과 동기화가 시간축에 나타납니다.</li>
+    </ol>
+    <figcaption><b>그림 0-1.</b> 요청 지연과 커널 시간을 같은 기준으로 비교하려면, 어느 요청의 어느 스텝을 측정했는지 추적해야 합니다. <a class="cite" href="#ref-4">[4]</a><a class="cite" href="#ref-18">[18]</a></figcaption>
+  </figure>
+  <p>첫 토큰 지연(TTFT)은 요청 처리, 스케줄러 대기, prompt 계산과 첫 토큰 생성까지 걸린 시간을 반영합니다. 이후 토큰 사이 간격(ITL)은 decode 스텝과 다음 결과를 받을 때까지의 대기를 반영합니다. 서버 내부와 클라이언트 스트림에서는 기준점이 다를 수 있습니다. 예를 들어 커널 시간이 비슷한데 TTFT의 상위 백분위만 늘었다면 큐와 배정 기록부터 맞춰 봅니다. <a href="../5-serving/serving-book.html">5권</a>에서 다룬 스케줄러 지표는 이때 시스템 쪽 증거가 됩니다. <a class="cite" href="#ref-27">[27]</a></p>
+  <p>이 책은 <a href="../2-transformer-a-z/transformer-a2z.html#ch1">2권의 디코더 블록</a>에서 출발합니다. CUDA 프로그래밍은 Hwu·Kirk·El Hajj의 교재, 하드웨어 계층은 Hennessy·Patterson·Kozyrakis의 교재, 모델 연산과 GPU 실습의 연결은 Stanford CS336의 시스템 강의를 함께 읽으면 좋습니다. 이후 장은 이 개념을 LLM의 GEMM과 어텐션에 적용합니다. <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-2">[2]</a><a class="cite" href="#ref-3">[3]</a></p>
+  <div class="footnav">
+    <a href="#cover"><span class="dir">← 이전</span>표지</a>
+    <a class="next" href="#ch1"><span class="dir">다음 →</span>스레드·워프·SM</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch1" tabindex="-1">
+  <div class="ch-head"><div class="kicker">제1장 · 실행 계층</div><h2 class="ch-title">스레드가 많아도 GPU가 비는 이유</h2>
+    <p class="ch-lead">CUDA에서는 커널을 그리드로 띄웁니다. 그리드는 블록, 블록은 스레드로 구성됩니다. 하드웨어가 그중 어느 일을 동시에 실행할 수 있는지가 성능을 좌우합니다.</p>
+  </div>
+  <div class="tbl-wrap"><table aria-label="CUDA 실행 단위"><thead><tr><th scope="col">단위</th><th scope="col">담당하는 일</th><th scope="col">프로파일에서 물어볼 것</th></tr></thead><tbody>
+    <tr><td>스레드</td><td>자기 인덱스로 데이터를 읽고 계산합니다.</td><td>인접 스레드의 주소가 연속적인가?</td></tr>
+    <tr><td>워프</td><td>NVIDIA에서 스레드 32개를 묶어 명령을 발행하는 단위입니다.</td><td>분기가 갈리거나 경계 마스크 때문에 일부 레인만 동작하는가?</td></tr>
+    <tr><td>블록(CTA)</td><td>한 SM에 배치됩니다. 블록 내부 스레드는 공유 메모리와 블록 장벽으로 협력할 수 있습니다.</td><td>블록마다 필요한 자원이 커서 동시에 올릴 수 있는 블록 수가 줄었는가?</td></tr>
+    <tr><td>SM</td><td>블록을 받아 여러 워프의 명령을 실행합니다. 칩에 여러 SM이 있습니다.</td><td>그리드의 블록 수나 마지막 작업 묶음이 칩을 충분히 채우는가?</td></tr>
+  </tbody></table></div>
+  <p>워프 안에서 어떤 스레드는 분기의 왼쪽, 어떤 스레드는 오른쪽으로 가면 경로별로 켜지는 레인이 달라집니다. 경계 처리를 위해 몇 레인을 끄는 비용은 작을 수 있지만, 입력별 분기가 반복되면 처리량에 영향을 줍니다. 큰 배열을 한 번에 잘게 나누는 것만으로 해결되지 않는 이유입니다. <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-4">[4]</a></p>
+  <p><strong>Occupancy</strong>는 SM에 올라와 있는 워프 수를 하드웨어 최대와 비교한 비율입니다. 레지스터를 더 써서 한 워프의 계산이 빨라지는 경우에도 동시에 올라가는 워프는 줄 수 있습니다. 상주 워프가 많아도 모두 같은 데이터나 장벽을 기다리면 발행할 명령이 부족합니다. 블록 수로 칩을 채웠는지, 상주 워프가 충분한지, 그중 발행할 수 있는 워프가 있는지를 따로 봅니다. <a class="cite" href="#ref-5">[5]</a><a class="cite" href="#ref-21">[21]</a></p>
+  <p>Tensor Core는 작은 행렬 조각의 곱과 누적(MMA)에 특화한 실행 자원입니다. 정밀도, 정렬, 입력 모양과 라이브러리 선택이 경로에 영향을 줍니다. 같은 어텐션 커널 안에서도 QK 곱은 행렬 유닛이, 최댓값·지수·정규화는 다른 실행 자원이 처리할 수 있습니다. 행렬 곱의 이론 처리량만 보고 어텐션 전체를 예측하기 어려운 이유입니다. <a class="cite" href="#ref-2">[2]</a><a class="cite" href="#ref-7">[7]</a><a class="cite" href="#ref-15">[15]</a></p>
+  <div class="footnav">
+    <a href="#ch0"><span class="dir">← 이전</span>요청에서 커널까지</a>
+    <a class="next" href="#ch2"><span class="dir">다음 →</span>메모리 접근과 타일링</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch2" tabindex="-1">
+  <div class="ch-head"><div class="kicker">제2장 · 메모리 이동</div><h2 class="ch-title">같은 연산도 주소와 재사용에 따라 달라진다</h2>
+    <p class="ch-lead">행렬의 원소를 한 번 읽어 여러 연산에 쓰면 메모리 트래픽을 줄일 수 있습니다. 주소가 효율적으로 모이는 것과 읽은 데이터를 다시 쓰는 것은 서로 다른 최적화입니다.</p>
+  </div>
+  <h3>2.1 인접 스레드의 주소를 모은다</h3>
+  <p>CUDA 전역 메모리의 접근은 워프가 요청한 주소와 정렬에 따라 필요한 메모리 트랜잭션으로 묶입니다. 연속한 FP32 원소를 인접 레인에 배치하면 흩어진 주소를 읽을 때보다 낭비된 전송 구간을 줄이기 쉽습니다. 텐서의 shape가 같아도 <code>stride()</code>가 다르면 같은 인덱싱 커널의 접근 패턴이 바뀝니다. 공유 메모리는 또 다른 병목인 뱅크 충돌이 생길 수 있어 레이아웃을 별도로 검토합니다. <a class="cite" href="#ref-5">[5]</a><a class="cite" href="#ref-6">[6]</a></p>
+  <figure class="fig">
+    <div class="layout-demo" aria-label="행 우선 배열에서 네 레인이 가로 또는 세로로 읽는 비교">
+      <div><strong>같은 행 · 주소 0, 1, 2, 3</strong><div class="cells" aria-hidden="true"><span class="near">0</span><span class="near">1</span><span class="near">2</span><span class="near">3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span></div></div>
+      <div><strong>같은 열 · 주소 0, 4, 8, 12</strong><div class="cells" aria-hidden="true"><span class="far">0</span><span>1</span><span>2</span><span>3</span><span class="far">4</span><span>5</span><span>6</span><span>7</span><span class="far">8</span><span>9</span><span>10</span><span>11</span><span class="far">12</span><span>13</span><span>14</span><span>15</span></div></div>
+    </div>
+    <figcaption><b>그림 2-1.</b> 워프의 일부를 흉내 낸 원소 주소 예시입니다. 주소 간격을 보여 주며, 실제 트랜잭션 개수는 장치·정렬·접근 폭에 따라 달라집니다.</figcaption>
+  </figure>
+  <h3>2.2 타일 안에서 여러 번 쓴다</h3>
+  <p><code>A[M,K] × W[K,N]</code>의 출력 타일 하나를 블록에 배정합니다. 블록은 K축을 작은 구간으로 나누어 A와 W의 조각을 불러오고, 그 조각으로 여러 출력 원소를 누적한 뒤 다음 K 구간으로 넘어갑니다. 가령 64×64 출력 타일의 K를 32만큼 진행하면 A와 W에서 각각 2,048개 원소를 가져옵니다. 가져온 A 원소 하나는 출력 열 64개에, W 원소 하나는 출력 행 64개에 쓰입니다. 이 재사용은 한 블록 안에서의 계산이며 다른 블록 사이의 공유까지 보장하지는 않습니다. <a class="cite" href="#ref-7">[7]</a></p>
+  <p>HBM을 쓰는 GPU에서는 가중치와 활성값이 장치 DRAM에 놓이고, L2가 그중 일부를 캐시합니다. 커널은 공유 메모리와 레지스터의 더 작은 공간에 타일을 두고, 구현과 아키텍처에 따라 다음 타일의 복사와 현재 타일의 계산을 겹칩니다. 타일이 너무 크면 경계가 남거나 SM당 블록 수가 줄 수 있습니다. CUTLASS는 타일링을 블록·워프·명령 단계로 나누고, Triton 튜토리얼은 프로그램 ID와 포인터 오프셋으로 같은 문제를 보여 줍니다. <a class="cite" href="#ref-5">[5]</a><a class="cite" href="#ref-7">[7]</a><a class="cite" href="#ref-8">[8]</a></p>
+  <div class="co intuition"><div class="co-title">읽는 양을 셀 때 경계를 적어 둔다</div><p>L2가 주소 요청을 흡수하는 만큼 DRAM으로 가는 트래픽이 줄어듭니다. 재사용을 기대한 가중치가 캐시에서 밀려나면 DRAM에서 다시 읽어야 합니다. 3장에서는 비교를 위한 모델을 만들고, 7장에서는 실제 계층별 카운터에 연결합니다.</p></div>
+  <div class="footnav">
+    <a href="#ch1"><span class="dir">← 이전</span>스레드·워프·SM</a>
+    <a class="next" href="#ch3"><span class="dir">다음 →</span>Roofline으로 병목 추정</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch3" tabindex="-1">
+  <div class="ch-head"><div class="kicker">제3장 · 성능 모델</div><h2 class="ch-title">Roofline으로 병목 가설을 세운다</h2>
+    <p class="ch-lead">같은 가중치를 여러 활성 토큰이 공유하면 읽은 바이트당 계산량이 늘어납니다. Roofline은 이 변화가 메모리와 연산 중 어느 자원에 가까워지는지 보여 줍니다.</p>
+  </div>
+  <h3>3.1 FLOP과 바이트의 장부</h3>
+  <p>투영을 <code>Y = A × W</code>로 쓰고 A의 행을 활성 토큰 M개, 입력·출력 차원을 K와 N으로 둡니다. 곱셈과 덧셈을 각각 1 FLOP으로 셉니다. A·W·Y가 원소당 b바이트이고, 바깥 메모리에서 A·W를 각각 한 번 읽고 Y를 한 번 쓴다고 가정합니다. 출력을 읽어 더하는 항, 바이어스, 패딩과 커널 사이 중간 텐서는 계산에서 뺐습니다. 이 장부는 그 경계에서 입력이 이미 캐시에 남아 있는지까지 가정해야 실제 바이트와 비교할 수 있습니다. <a class="cite" href="#ref-7">[7]</a><a class="cite" href="#ref-9">[9]</a></p>
+  <div class="formula" aria-label="연산량과 이상적 메모리 트래픽">F = 2MNK FLOP &nbsp; · &nbsp; Q = b(MK + KN + MN) B<br>I = F / Q
+    <span class="note">M은 이번 투영에 들어가는 토큰 행 수입니다. Q는 가정한 경계에서의 바이트입니다.</span>
+  </div>
+  <p>K=N=2,048인 FP32 투영에서 W는 16 MiB입니다. W를 호출마다 한 번 읽는 모델의 산술 강도는 M=1일 때 약 0.50, 64에서 30.12, 256에서 102.40 FLOP/B입니다. 작은 배치에서 W 읽기가 지배적이면 M을 두 배로 늘려도 Q는 거의 그대로이고 F는 두 배가 됩니다. 실제 구현에서는 캐시, 타일 재사용, 입력 모양에 따른 커널 선택도 함께 바뀔 수 있습니다.</p>
+  <h3>3.2 기울기와 천장</h3>
+  <p>같은 정밀도와 연산 경로에서 가능한 최대 연산률이 C FLOP/s, 선택한 메모리 계층의 최대 대역폭이 B B/s라면, 가능한 처리량은 C와 B×I 가운데 작은 쪽에 제한됩니다. 두 선이 만나는 산술 강도 C/B를 분기점으로 씁니다. 계산과 메모리의 이상적 겹침을 허용해도 <code>max(F/C, Q/B)</code>보다 빨리 끝낼 수 없다는 계산입니다. 실제 시간에는 실행 발행, 동기화, 타일의 빈 부분과 하드웨어 사용률도 영향을 줍니다. <a class="cite" href="#ref-9">[9]</a><a class="cite" href="#ref-21">[21]</a></p>
+  <section class="widget" aria-labelledby="roof-title">
+    <h3 class="w-head" id="roof-title">실험 ① · 활성 토큰을 늘려 Roofline 건너기</h3>
+    <div class="w-body">
+      <div class="w-controls">
+        <label><span>활성 토큰 M <output id="roof-m-value" for="roof-m">64</output></span><input id="roof-m" type="range" min="1" max="512" value="64"></label>
+        <label><span>원소 크기 b</span><select id="roof-bytes"><option value="4">4 B · FP32</option><option value="2">2 B · FP16/BF16</option><option value="1">1 B · 8비트 가정</option></select></label>
+        <label><span>연산 천장 C <output id="roof-c-value" for="roof-c">100 TFLOP/s</output></span><input id="roof-c" type="range" min="25" max="300" step="25" value="100"></label>
+        <label><span>대역폭 B <output id="roof-b-value" for="roof-b">1.0 TB/s</output></span><input id="roof-b" type="range" min="0.5" max="4" step="0.25" value="1"></label>
+      </div>
+      <div class="w-readout">
+        <div class="kpi"><div class="l">산술 강도</div><div class="v" id="roof-intensity">30.12</div><div class="l">FLOP/B</div></div>
+        <div class="kpi"><div class="l">분기점 C/B</div><div class="v" id="roof-ridge">100.00</div><div class="l">FLOP/B</div></div>
+        <div class="kpi"><div class="l">처리량 상한</div><div class="v" id="roof-peak">30.12</div><div class="l">TFLOP/s</div></div>
+        <div class="kpi"><div class="l">시간 하한</div><div class="v" id="roof-time">17.83</div><div class="l">µs</div></div>
+      </div>
+      <canvas id="roof-chart" class="roof-chart" aria-hidden="true"></canvas>
+      <div class="figure-key" aria-hidden="true"><span class="chip">녹색 선 · 가능한 처리량의 상한</span><span class="chip secondary">주황 점 · 이번 투영</span></div>
+      <p class="w-note" id="roof-limit" role="status">메모리 천장이 먼저 닿습니다.</p>
+      <p class="w-note">K=N=2,048입니다. C와 B는 가상의 값이며 TB와 TFLOP은 10¹²을 기준으로 합니다. 실제 장치에서 dtype을 바꾸면 연산 천장도 달라질 수 있습니다. 8비트 옵션은 압축 메타데이터와 역양자화 비용을 제외한 계산입니다.</p>
+    </div>
+  </section>
+  <p>실험에서 C=100, B=1, FP32를 유지하고 M을 256으로 올리면 I=102.40으로 경계가 바뀝니다. FP16/BF16으로 바꾸면 같은 M에서 바이트 가정이 절반이므로 I가 두 배입니다. 장치의 실제 정밀도별 천장이나 계층별 트래픽이 궁금하다면 <a href="#ch7">7장의 카운터</a>와 맞춥니다.</p>
+  <div class="footnav">
+    <a href="#ch2"><span class="dir">← 이전</span>메모리 접근과 타일링</a>
+    <a class="next" href="#ch4"><span class="dir">다음 →</span>퓨전과 FlashAttention</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch4" tabindex="-1">
+  <div class="ch-head"><div class="kicker">제4장 · 커널 설계</div><h2 class="ch-title">중간 텐서를 덜 쓰는 방법</h2>
+    <p class="ch-lead">퓨전은 여러 연산을 묶어 중간 결과를 커널 밖에 기록하는 횟수를 줄입니다. 어텐션에서는 softmax의 계산 순서를 바꿔 점수 행렬 전체를 전역 메모리에 쓰지 않을 수 있습니다.</p>
+  </div>
+  <h3>4.1 두 번 쓰던 결과를 한 번만 쓴다</h3>
+  <p><code>y = relu(x + r)</code>를 두 커널로 구현하면, 원소 기준으로 x·r을 읽고 임시 합을 쓴 뒤 그 합을 다시 읽어 y를 씁니다. 한 커널이면 이 장부가 5번의 논리적 접근에서 3번으로 줄어듭니다. DRAM에서 읽는 횟수는 캐시 상태에 따라 달라집니다. 규칙적인 행 연산에는 <code>torch.compile</code>이 퓨전을 할 수 있고, Triton으로 직접 타일과 메모리 접근을 지정할 수도 있습니다. 너무 많은 중간값을 레지스터에 유지하면 spill이 늘거나 블록을 동시에 올리기 어려워져 이득이 줄 수 있습니다. <a class="cite" href="#ref-10">[10]</a><a class="cite" href="#ref-21">[21]</a><a class="cite" href="#ref-29">[29]</a></p>
+  <h3>4.2 Online softmax로 점수 타일을 넘긴다</h3>
+  <p>쿼리 한 행의 점수 s와 값 V를 생각합니다. 일부 키를 처리한 상태로 최댓값 <var>m</var>, 최댓값을 뺀 지수합 <var>ℓ</var>, 같은 가중치로 더한 값 벡터 <var>u</var>를 저장합니다. 두 타일 a, b를 합칠 때 새로운 최댓값을 기준으로 두 상태를 다시 스케일합니다. <a class="cite" href="#ref-11">[11]</a><a class="cite" href="#ref-12">[12]</a></p>
+  <div class="formula" aria-label="두 softmax 타일을 합치는 공식">
+    m = max(m<sub>a</sub>, m<sub>b</sub>)<br>
+    ℓ = exp(m<sub>a</sub>−m) ℓ<sub>a</sub> + exp(m<sub>b</sub>−m) ℓ<sub>b</sub><br>
+    u = exp(m<sub>a</sub>−m) u<sub>a</sub> + exp(m<sub>b</sub>−m) u<sub>b</sub><br>
+    output = u / ℓ
+    <span class="note">마스크로 비어 있는 타일은 건너뜁니다. exp(−∞−(−∞))가 생기지 않도록 빈 상태를 따로 다룹니다.</span>
+  </div>
+  <p>예를 들어 두 타일이 각각 점수 0, 1과 스칼라 값 2, 8을 하나씩 갖는다면, 각 지수합은 1이고 합친 결과는 <code>(2/e + 8) / (1/e + 1) ≈ 6.386</code>입니다. 분모만 스케일하고 분자를 그대로 더하면 다른 값이 됩니다. 이 병합은 <a href="../7-distributed-inference/distributed-inference-book.html#ch6">7권에서 KV를 여러 GPU에 나눴을 때</a>도 등장합니다.</p>
+  <h3>4.3 FlashAttention이 줄이는 것</h3>
+  <p>FlashAttention은 Q·K·V 타일을 옮겨 QK 점수, softmax와 V 가중합을 이어 계산합니다. 큰 점수 행렬과 정규화 행렬을 전역 메모리에 물질화하는 경로를 없애면서, 조밀 어텐션에서 비교하는 토큰 쌍의 수는 여전히 길이에 대해 이차적으로 증가합니다. 수학적으로 같은 조밀 어텐션을 계산하지만, 누적 순서와 정밀도에 따라 부동소수점 반올림 차이가 납니다. 학습 역전파에서는 중간 결과를 일부 재계산해 저장량을 줄입니다. <a class="cite" href="#ref-12">[12]</a></p>
+  <p>FlashAttention-2는 비행렬 연산을 줄이고 Q축 블록·워프의 분담을 손봤습니다. 3은 Hopper에서 비동기 행렬 연산과 데이터 이동을 겹쳤고, 4는 Blackwell에서 행렬 유닛과 다른 유닛의 향상 폭이 다르다는 점을 반영해 softmax 재스케일과 파이프라인까지 재설계했습니다. 버전별 측정 조건과 범위는 <a href="#ch9">9장</a>에 나옵니다. <a class="cite" href="#ref-13">[13]</a><a class="cite" href="#ref-14">[14]</a><a class="cite" href="#ref-15">[15]</a></p>
+  <div class="footnav">
+    <a href="#ch3"><span class="dir">← 이전</span>Roofline으로 병목 추정</a>
+    <a class="next" href="#ch5"><span class="dir">다음 →</span>Prefill과 decode의 다른 병목</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch5" tabindex="-1">
+  <div class="ch-head"><div class="kicker">제5장 · LLM의 입력 모양</div><h2 class="ch-title">Prefill과 decode는 어떤 축이 다를까</h2>
+    <p class="ch-lead">Prefill은 많은 쿼리와 FFN 입력 행을 한 번에 처리합니다. Decode에서는 요청마다 새 쿼리가 주로 한 개뿐이어서 같은 가중치와 길어진 KV를 읽는 양이 더 중요해질 수 있습니다.</p>
+  </div>
+  <div class="tbl-wrap"><table aria-label="Prefill과 decode의 입력 모양 비교"><thead><tr><th scope="col">관찰 대상</th><th scope="col">Prefill</th><th scope="col">Decode</th></tr></thead><tbody>
+    <tr><td>투영·FFN의 M</td><td>이번 배치에 들어온 프롬프트 토큰 행 수. Chunked prefill이면 잘린 구간의 개수.</td><td>일반 생성에서는 활성 요청당 주로 1행. 투기적 검증에서는 여러 후보 행을 함께 처리할 수 있음.</td></tr>
+    <tr><td>어텐션 모양</td><td>쿼리 행과 키 행이 많고 인과 마스크가 들어감.</td><td>새 쿼리 행은 적고 K/V의 길이는 기존 문맥에 따라 커짐.</td></tr>
+    <tr><td>살펴볼 가설</td><td>행렬 처리량, softmax·타일 이동, 짧은 꼬리 타일.</td><td>가중치와 KV 읽기, 적은 블록 수, 작은 커널의 발행 대기.</td></tr>
+  </tbody></table></div>
+  <p>배치 1, 한 층에서 KV 헤드가 <var>H<sub>kv</sub></var>개, 길이 L, 헤드 차원 d, 원소당 b바이트이면 전체 KV의 논리적 크기는 <strong>2H<sub>kv</sub>Ldb</strong>입니다. 예를 들어 H<sub>kv</sub>=8, L=8,192, d=128, FP16이면 32 MiB입니다. 모든 캐시 위치를 읽는 조밀 어텐션의 입력 규모를 보는 장부입니다. GQA에서 쿼리 헤드가 KV를 공유하며, 실제 DRAM 트래픽은 재사용과 레이아웃, 캐시에 따라 달라집니다. <a href="../3-kv-cache-optimization/kv-cache-book.html">3권 · KV 캐시 구조</a>와 <a href="../4-quantization/quantization-book.html">4권 · 가중치 양자화</a>를 함께 보면 두 읽기 비용을 분리할 수 있습니다. <a class="cite" href="#ref-16">[16]</a><a class="cite" href="#ref-28">[28]</a></p>
+  <p>길어진 KV에서 Q축만 나누면 작은 배치는 블록을 적게 띄울 수 있습니다. Flash-Decoding은 K/V를 길이 축으로 나눠 부분 결과를 병렬로 계산한 뒤 4장의 online softmax 방식으로 병합합니다. 병렬성이 늘지만 부분값과 병합 비용을 지불합니다. 문맥이 짧거나 이미 배치가 GPU를 잘 채우면 추가 단계의 이득이 작을 수 있습니다. PagedAttention의 페이지 배치와 이 병렬 처리 방식도 서로 다른 설계 축입니다. <a class="cite" href="#ref-16">[16]</a></p>
+  <div class="co warn"><div class="co-title">캐시가 있는 비정방형 마스크</div><p>쿼리 1개가 길이 4,096의 이미 유효한 KV 전체를 봐야 한다면, 실습처럼 <code>is_causal=False</code>를 쓰고 미래·패딩 키를 입력에서 제외할 수 있습니다. PyTorch SDPA의 비정방형 <code>is_causal=True</code>는 좌상단 정렬을 사용하므로 이 모양의 첫 쿼리 행에서 첫 키만 보게 됩니다. 여러 쿼리나 패딩이 있으면 실제 위치에 맞춘 마스크 또는 그에 맞는 바이어스를 씁니다. <a class="cite" href="#ref-17">[17]</a></p></div>
+  <div class="footnav">
+    <a href="#ch4"><span class="dir">← 이전</span>퓨전과 FlashAttention</a>
+    <a class="next" href="#ch6"><span class="dir">다음 →</span>타임라인 읽기</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch6" tabindex="-1">
+  <div class="ch-head"><div class="kicker">제6장 · 시스템 타임라인</div><h2 class="ch-title">어느 구간이 다음 작업을 막는가</h2>
+    <p class="ch-lead">Nsight Systems는 CPU 실행, CUDA API 호출, GPU 스트림의 커널과 데이터 이동을 한 시간축에서 보여 줍니다. 작업이 끝나야 다음 작업을 시작하는 경계부터 찾습니다.</p>
+  </div>
+  <h3>6.1 CPU가 일을 제출한 시각과 GPU가 일을 마친 시각</h3>
+  <p>GPU 연산의 제출은 일반적으로 비동기입니다. <code>perf_counter()</code>로 <code>torch.matmul()</code> 호출 앞뒤만 감싸면 GPU가 끝나기 전에 측정이 멈출 수 있습니다. 같은 CUDA 스트림에서는 작업 순서가 보장되고, 서로 다른 스트림은 자원과 의존성이 허용할 때 겹칠 수 있습니다. CUDA 이벤트로 같은 스트림의 두 지점 간 시간을 잴 수 있습니다. 여러 스트림이나 Python 쪽까지 포함하려면 측정 경계와 기다릴 작업을 명시해야 합니다. <a class="cite" href="#ref-18">[18]</a><a class="cite" href="#ref-19">[19]</a><a class="cite" href="#ref-23">[23]</a></p>
+  <figure class="fig">
+    <div class="timeline" role="img" aria-label="예시 타임라인. CPU는 0에서 2까지 준비하고 2에서 9까지 기다립니다. 연산 A는 2에서 7, 통신은 5에서 9까지 진행됩니다. 둘 다 끝나면 B가 9에서 12까지 실행됩니다. 단위는 마이크로초입니다.">
+      <span aria-hidden="true">CPU</span><div class="track" aria-hidden="true"><span class="bar" style="grid-column:1/3">준비</span><span class="bar wait" style="grid-column:3/10">대기</span></div>
+      <span aria-hidden="true">GPU 연산</span><div class="track" aria-hidden="true"><span class="bar" style="grid-column:3/8">연산 A</span><span class="bar" style="grid-column:10/13">B</span></div>
+      <span aria-hidden="true">통신</span><div class="track" aria-hidden="true"><span class="bar copy" style="grid-column:6/10">통신</span></div>
+    </div>
+    <figcaption><b>그림 6-1.</b> 시간은 왼쪽에서 오른쪽으로 흐릅니다. 예시에서 B는 연산 A와 통신 양쪽의 결과가 준비되기를 기다립니다. A와 통신은 2 µs 겹칩니다.</figcaption>
+  </figure>
+  <section class="widget" aria-labelledby="timeline-title">
+    <h3 class="w-head" id="timeline-title">실험 ② · 통신을 겹치면 얼마나 남을까</h3>
+    <div class="w-body">
+      <div class="w-controls">
+        <label><span>통신 시간 <output id="time-comm-value" for="time-comm">4 µs</output></span><input id="time-comm" type="range" min="1" max="8" value="4"></label>
+        <label class="check"><input id="time-overlap" type="checkbox" checked> 통신을 연산 A와 겹치기</label>
+      </div>
+      <div class="timeline lane-review" aria-hidden="true">
+        <span>CPU 준비</span><div class="track"><span id="lane-host" class="bar wait"></span></div>
+        <span>GPU 연산</span><div class="track"><span id="lane-first-gap"></span><span id="lane-first" class="bar"></span><span id="lane-next-gap"></span><span id="lane-next" class="bar"></span></div>
+        <span>통신</span><div class="track"><span id="lane-comm-gap"></span><span id="lane-comm" class="bar copy"></span></div>
+      </div>
+      <div class="w-readout">
+        <div class="kpi"><div class="l">A와 통신의 겹침</div><div class="v" id="time-hidden">2 µs</div></div>
+        <div class="kpi"><div class="l">B 앞의 통신 대기</div><div class="v" id="time-wait">2 µs</div></div>
+        <div class="kpi"><div class="l">전체 경과 시간</div><div class="v" id="time-wall">12 µs</div></div>
+        <div class="kpi"><div class="l">GPU 작업 시간 합</div><div class="v" id="time-sum">12 µs</div></div>
+      </div>
+      <p class="w-note" id="time-detail" role="status">A는 2~7 µs, 통신은 5~9 µs, B는 9~12 µs에 실행됩니다.</p>
+      <p class="w-note">CPU 준비는 2 µs, A는 5 µs, B는 3 µs입니다. 겹치기를 켜면 A 실행 3 µs 뒤에 통신을 시작합니다. 각 막대의 시간은 겹쳐도 그대로라는 교육용 가정입니다.</p>
+    </div>
+  </section>
+  <p>실험에서 통신을 4 µs로 유지하고 겹치기를 꺼 보면 GPU 작업 시간 합은 12 µs 그대로지만 전체가 14 µs로 늘어납니다. 실제 집단 통신과 계산은 메모리·SM 등 자원을 공유해서 겹칠 때 각자 길어질 수도 있습니다. 캡처에서 보이는 막대는 의존성과 자원 경합을 확인하는 출발점입니다. <a href="../7-distributed-inference/distributed-inference-book.html#ch7">7권의 분산 측정</a>에선 이 관계를 랭크별로 비교합니다. <a class="cite" href="#ref-18">[18]</a></p>
+  <h3>6.2 GPU가 비는 동안 누가 시간을 쓰는가</h3>
+  <ol>
+    <li>요청 또는 스텝 하나를 고르고 CPU 스레드, CUDA API, GPU 스트림을 같은 구간에 확대합니다. 앱이 표시하는 NVTX 범위가 있다면 prefill·decode와 연결합니다.</li>
+    <li>GPU 공백 직전에 CPU가 아직 제출 중인지, 복사나 다른 스트림 작업이 남아 있는지 확인합니다. 반복되는 <code>cudaStreamSynchronize</code> 앞에 무엇을 기다렸는지 봅니다.</li>
+    <li>짧은 커널 사이의 공백과 CPU 제출이 반복되면 CUDA Graphs로 여러 작업을 한꺼번에 재생할 수 있는지 확인합니다. 캡처·재생 규칙에 맞는 입력·메모리 주소와 의존성을 유지해야 합니다. Graphs를 쓴 뒤에는 지연과 메모리 사용을 함께 다시 잽니다.</li>
+    <li>GPU에 길게 남는 커널이 반복되면 커널 이름과 입력 모양을 적고 다음 장으로 넘어갑니다. vLLM 같은 서버에 적용할 때는 부하와 캡처 시작·끝을 조절합니다. <a class="cite" href="#ref-18">[18]</a><a class="cite" href="#ref-20">[20]</a><a class="cite" href="#ref-27">[27]</a></li>
+  </ol>
+  <div class="footnav">
+    <a href="#ch5"><span class="dir">← 이전</span>Prefill과 decode의 다른 병목</a>
+    <a class="next" href="#ch7"><span class="dir">다음 →</span>커널 카운터 읽기</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch7" tabindex="-1">
+  <div class="ch-head"><div class="kicker">제7장 · 커널 프로파일</div><h2 class="ch-title">Nsight Compute로 남은 시간을 설명한다</h2>
+    <p class="ch-lead">타임라인으로 오래 걸리는 커널을 고른 뒤, Nsight Compute에서 그 커널의 메모리 계층과 실행 자원을 봅니다. 같은 증상에도 여러 원인이 있으므로 둘 이상의 측정값을 대조합니다.</p>
+  </div>
+  <div class="tbl-wrap"><table aria-label="커널 프로파일에서 병목을 찾는 지표"><thead><tr><th scope="col">관찰</th><th scope="col">추가로 열어 볼 항목</th><th scope="col">다음 실험</th></tr></thead><tbody>
+    <tr><td>DRAM 사용률이 높고 연산률이 낮다</td><td>Memory Workload Analysis의 읽기·쓰기 바이트, L2 트래픽, 접근 효율</td><td>중간 텐서 퓨전, 레이아웃, 배치 재사용 중 하나를 바꾸고 같은 처리량으로 비교합니다.</td></tr>
+    <tr><td>연산 파이프라인이 바쁘고 연산 상한에 가깝다</td><td>Speed of Light, 정밀도와 실제 명령 경로, 텐서 파이프 사용률</td><td>행렬 조각 정렬과 타일 설정을 비교합니다. 정확도 여유가 있으면 정밀도도 별도로 실험합니다.</td></tr>
+    <tr><td>DRAM·연산률이 모두 낮다</td><td>Launch Statistics의 그리드 크기, Scheduler Statistics의 eligible warps, 의존성·장벽</td><td>연산이 작아 SM을 충분히 채우는지 확인하고 M이나 분할 수를 바꿔 봅니다.</td></tr>
+    <tr><td>타일을 키웠더니 커널이 느려졌다</td><td>레지스터 수, 공유 메모리, 병렬 블록 제한, local load/store와 컴파일러 spill 보고</td><td>타일 크기와 동시 상주 블록 수를 대조합니다. 로컬 메모리 접근 자체는 spill 외 원인도 가질 수 있습니다.</td></tr>
+  </tbody></table></div>
+  <p>메모리·연산의 사용률은 각각의 피크에 대한 정의가 있으며, 한 열을 전체 커널 시간으로 해석하면 안 됩니다. DRAM이 한가해도 L2나 공유 메모리가 바쁠 수 있습니다. 워프 stall 항목이 커 보여도 실행 스케줄러가 다른 워프를 꾸준히 발행한다면 전체 지연에 미치는 영향은 작을 수 있습니다. 그래서 <strong>장치의 실행 시간 → 실제 바이트와 처리량 → 발행할 수 있는 워프</strong> 순서로 연결합니다. <a class="cite" href="#ref-5">[5]</a><a class="cite" href="#ref-21">[21]</a></p>
+  <h3>7.1 CUDA 장치에서 두 도구 이어 쓰기</h3>
+  <p>아래 명령은 스크립트가 있는 디렉터리에서 실행합니다. NVIDIA CUDA 환경에서는 Nsight Systems로 먼저 커널을 찾아 이름과 호출 순서를 저장합니다. dtype, 장치, 라이브러리 버전에 따라 디스패치가 달라집니다. <a class="cite" href="#ref-17">[17]</a><a class="cite" href="#ref-18">[18]</a></p>
+  <pre><code>nsys profile --trace=cuda,nvtx --sample=none -o decode-timeline \
+  python3 kernel_lab.py --device cuda --case decode --dtype float16 \
+  --warmup 3 --repeats 2 --calls 4</code></pre>
+  <p>GUI에서 <code>decode-timeline.nsys-rep</code>를 열고 decode를 반복할 때 나타나는 GPU 커널을 확인합니다. 아래 <code>YOUR_KERNEL_FRAGMENT</code>는 그 커널의 demangled 이름 중 고유한 부분으로 바꿉니다. 일치하는 초기 호출을 하나 건너뛰고 이후 한 호출만 수집하는 예입니다. 준비·정확도 검사에도 같은 커널이 나타나면 <code>--launch-skip</code>를 타임라인의 호출 순서에 맞게 조정합니다. 리포트의 Roofline은 정밀도와 연산 경로에 맞는 패널을 선택합니다. <a class="cite" href="#ref-21">[21]</a><a class="cite" href="#ref-22">[22]</a></p>
+  <pre><code>ncu --kernel-name-base demangled --kernel-name 'regex:YOUR_KERNEL_FRAGMENT' \
+  --launch-skip 1 --launch-count 1 --section SpeedOfLight_RooflineChart \
+  --section MemoryWorkloadAnalysis -o decode-kernel \
+  python3 kernel_lab.py --device cuda --case decode --dtype float16 \
+  --warmup 3 --repeats 2 --calls 4</code></pre>
+  <div class="co warn"><div class="co-title">계측과 시간 확인을 다른 실행에 둔다</div><p>카운터 수집에는 여러 패스와 재실행이 필요할 수 있고, 도구 설정에 따라 캐시 상태도 달라집니다. <code>ncu</code> 아래에서 스크립트가 출력한 시간으로 가속 배수를 계산하지 않습니다. 프로파일은 병목을 설명하는 데 쓰고, 수정 전후 시간은 같은 조건에서 프로파일러 없이 다시 측정합니다. <a class="cite" href="#ref-21">[21]</a><a class="cite" href="#ref-23">[23]</a></p></div>
+  <div class="footnav">
+    <a href="#ch6"><span class="dir">← 이전</span>타임라인 읽기</a>
+    <a class="next" href="#ch8"><span class="dir">다음 →</span>CPU·Apple GPU·CUDA 실습</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch8" tabindex="-1">
+  <div class="ch-head"><div class="kicker">제8장 · 재현 실습</div><h2 class="ch-title">같은 연산을 CPU와 GPU에서 재 본다</h2>
+    <p class="ch-lead">이 실습은 가중치가 같은 세 가지 행렬 곱과, 같은 Q·K·V에 대한 두 가지 어텐션 구현을 측정합니다. 모델 가중치나 데이터셋을 내려받을 필요 없이 재현할 수 있습니다.</p>
+  </div>
+  <h3>8.1 실행과 결과 검증</h3>
+  <p>PyTorch가 설치된 Python 환경에서 <a href="kernel_lab.py" download>kernel_lab.py 다운로드</a> 후 실행합니다. 기본 정밀도는 FP32입니다. <code>--device auto</code>는 CUDA, MPS, CPU 순으로 사용 가능한 장치를 찾습니다. 장치나 빌드가 지원하면 <code>--dtype float16</code> 또는 <code>--dtype bfloat16</code>도 시험할 수 있습니다. <a class="cite" href="#ref-17">[17]</a><a class="cite" href="#ref-25">[25]</a></p>
+  <pre><code>python3 kernel_lab.py --device cpu --case decode --trace decode-cpu.json
+python3 kernel_lab.py --device mps
+python3 kernel_lab.py --device cuda --case prefill --dtype float16</code></pre>
+  <p>Prefill은 배치 1, 4헤드, 헤드 차원 64, Q=KV=1,024와 인과 마스크를 씁니다. Decode는 같은 배치와 헤드에서 Q=1, 이미 유효한 KV=4,096을 전체 볼 수 있게 둡니다. 두 구현을 입력값의 FP32 명시 연산 기준과 허용 오차 안에서 비교합니다. 출력의 <code>max_abs</code>는 SDPA와 그 기준 사이의 최대 절대 차이입니다. 입력 할당과 복사, 마스크 준비, 정확도 검사는 시간에서 제외합니다.</p>
+  <p>각 연산을 여덟 번 예열하고 12회 호출하는 구간을 아홉 번 측정합니다. 각 구간의 앞뒤에서 GPU를 동기화하고, 경과 시간을 12로 나눕니다. 중간값과 최소·최대를 출력하고 회차마다 연산 순서를 뒤집습니다. Python 제출과 출력 할당, 마지막 동기화는 구간에 들어갑니다. 호출 하나가 끝날 때까지의 경과 시간을 보고 싶으면 <code>--calls 1</code>로 바꾸어 별도로 기록합니다. <a class="cite" href="#ref-23">[23]</a><a class="cite" href="#ref-25">[25]</a></p>
+  <h3>8.2 Apple M4에서 두 회차 측정</h3>
+  <p>Apple M4 · arm64 · macOS 27.2.1 · PyTorch 2.8.0 · MPS · FP32 · CPU 스레드 설정 2. 표는 두 차례 독립 실행에서 얻은 호출당 평균 구간의 중간값과 최소–최대입니다. 단위는 모두 µs입니다.</p>
+  <div class="tbl-wrap"><table aria-label="Apple M4 FP32 실험의 두 회차 측정값"><thead><tr><th scope="col">연산</th><th scope="col">1회차 중간값</th><th scope="col">1회차 범위</th><th scope="col">2회차 중간값</th><th scope="col">2회차 범위</th></tr></thead><tbody>
+    <tr><td>Matmul M=1</td><td>235.74</td><td>207.77–264.10</td><td>215.97</td><td>202.34–245.60</td></tr>
+    <tr><td>Matmul M=64</td><td>283.66</td><td>271.84–313.55</td><td>276.34</td><td>271.07–308.02</td></tr>
+    <tr><td>Matmul M=256</td><td>804.26</td><td>779.88–840.50</td><td>811.72</td><td>771.03–827.65</td></tr>
+    <tr><td>Prefill · 명시 구현</td><td>1,471.90</td><td>1,417.73–1,524.40</td><td>1,467.54</td><td>1,423.30–1,492.60</td></tr>
+    <tr><td>Prefill · SDPA</td><td>1,357.93</td><td>1,273.61–1,419.26</td><td>1,338.40</td><td>1,320.79–1,404.83</td></tr>
+    <tr><td>Decode · 명시 구현</td><td>182.81</td><td>170.88–245.97</td><td>174.84</td><td>165.43–194.52</td></tr>
+    <tr><td>Decode · SDPA</td><td>105.15</td><td>98.60–141.00</td><td>98.95</td><td>96.83–124.06</td></tr>
+  </tbody></table></div>
+  <p>행렬 곱은 M=1에서 64로 늘리면 계산량이 64배지만 두 회차의 시간은 약 1.20~1.28배가 됐습니다. 같은 가중치 재사용과 작은 작업의 고정 비용을 함께 의심할 수 있습니다. 어느 쪽의 영향이 컸는지 판단하려면 실제 데이터 이동이나 실행 타임라인이 더 필요합니다. SDPA의 중간값 기준 가속은 prefill 1.08~1.10배, decode 1.74~1.77배였습니다. 두 회차에서 SDPA의 최대 절대 차이는 prefill 0, decode 약 2.24×10⁻⁸이었습니다. 이 수치는 특정 입력의 PyTorch 연산 시간이며, 엔진의 토큰 생성 속도나 MPS 내부의 개별 커널 이름은 이 실험으로 확정할 수 없습니다.</p>
+  <h3>8.3 트레이스로 연산의 범위를 확인한다</h3>
+  <p><code>--trace</code>를 쓰면 시간 표를 뽑은 뒤 <code>torch.profiler</code>로 한 번 더 실행하여 Chrome 트레이스 JSON을 내보냅니다. 트레이스 뷰어에서 <code>decode explicit</code>와 <code>decode sdpa</code> 범위를 찾아 하위 연산을 살펴봅니다. CPU에서 두 범위와 <code>aten::scaled_dot_product_attention</code>가 기록되는 것을 확인했습니다. CUDA는 CPU와 CUDA 이벤트를 요청합니다. CPU·MPS에서 이 옵션이 내보내는 것은 CPU 쪽 이벤트입니다. Metal 쪽까지 추적할 때는 PyTorch의 MPS signpost API와 Instruments를 함께 사용합니다. <a class="cite" href="#ref-24">[24]</a><a class="cite" href="#ref-26">[26]</a></p>
+  <div class="co intuition"><div class="co-title">직접 바꿔 볼 한 가지</div><p>Decode의 <code>cache_length</code>를 4,096에서 16,384로 바꾸고 같은 장치와 dtype으로 두 번 더 잽니다. K와 V 원소 수는 네 배가 됩니다. 시간도 정확히 네 배가 되는지, 긴 문맥에서 어느 경로의 변화가 큰지 비교합니다. 최솟값과 최댓값 차이가 크면 보고할 결론을 중간값 하나로 좁히지 않습니다.</p></div>
+  <div class="footnav">
+    <a href="#ch7"><span class="dir">← 이전</span>커널 카운터 읽기</a>
+    <a class="next" href="#ch9"><span class="dir">다음 →</span>공개 GPU 실측과 재측정</a>
+  </div>
+</section>
+
+<section class="chapter" id="ch9" tabindex="-1">
+  <div class="ch-head"><div class="kicker">제9장 · 공개 측정 읽기</div><h2 class="ch-title">GPU별 가속이 나온 이유를 찾아 읽는다</h2>
+    <p class="ch-lead">같은 이름의 어텐션도 측정 단위, GPU와 입력에 따라 이야기가 달라집니다. 각 논문의 커널 결과와 모델 전체 결과를 따로 읽으면 개선이 어디까지 이어지는지 확인할 수 있습니다.</p>
+  </div>
+  <div class="tbl-wrap"><table aria-label="FlashAttention과 Flash-Decoding의 외부 공개 측정"><thead><tr><th scope="col">자료</th><th scope="col">실험 조건</th><th scope="col">보고된 결과</th></tr></thead><tbody>
+    <tr><td>FlashAttention-2 <a class="cite" href="#ref-13">[13]</a></td><td>A100 · 여러 어텐션 크기와 GPT형 학습</td><td>원본 FlashAttention 대비 커널 약 2배. 별도의 GPT형 모델 학습에서 A100 한 장당 최대 225 TFLOP/s.</td></tr>
+    <tr><td>FlashAttention-3 <a class="cite" href="#ref-14">[14]</a></td><td>H100 80GB SXM5 · BF16 어텐션 순전파</td><td>FlashAttention-2 대비 약 1.5~2.0배, 최대 840 TFLOP/s. 출판본 §4.1과 Fig. 5.</td></tr>
+    <tr><td>FlashAttention-4 <a class="cite" href="#ref-15">[15]</a></td><td>B200 · BF16 어텐션</td><td>논문 보고 기준 최대 1,613 TFLOP/s. cuDNN 9.13 대비 최대 1.3배, Triton 비교 구현 대비 최대 2.7배.</td></tr>
+    <tr><td>Flash-Decoding <a class="cite" href="#ref-16">[16]</a></td><td>A100 · FP16 어텐션 · 배치 1 · KV 길이 65,536 · Q 헤드 16, KV 헤드 2</td><td>FlashAttention 2.0.9의 2,300.6 µs와 Flash-Decoding의 64.4 µs, 약 35.7배. 별도의 CodeLlama-34B 모델 측정에서는 긴 문맥에서 최대 약 8배.</td></tr>
+  </tbody></table></div>
+  <p>FlashAttention-3 논문의 제거 실험은 어떤 설계가 시간을 줄였는지 따로 봅니다. H100에서 비인과 FP16, 배치 4, 길이 8,448, 헤드 16개와 차원 128을 고정했을 때 원형이 3.538 ms였습니다. 행렬 연산과 softmax를 겹치는 파이프라인을 빼면 4.021 ms, 워프 역할 분담을 빼면 4.105 ms였습니다. 두 설계가 있는 상태와 각 설계 하나를 뺀 상태를 비교한 수치이므로 절감량의 합을 계산하려면 추가 실험이 필요합니다. <a class="cite" href="#ref-14">[14]</a></p>
+  <p>Flash-Decoding의 35.7배는 한 입력 모양에서 어텐션만 비교한 값입니다. 모델 안에는 투영·FFN·샘플링과 층 사이의 대기도 있습니다. 스텝의 임계 경로에서 어텐션이 나머지 구간과 겹치지 않고 기존 시간의 20%를 차지한다고 가정하면, 어텐션만 2배 빨라졌을 때 스텝 전체 가속은 <code>1 / (0.8 + 0.2 / 2) ≈ 1.11</code>배입니다. 실제 서비스의 개선 폭은 요청 패턴에서도 다시 확인합니다. <a class="cite" href="#ref-16">[16]</a><a class="cite" href="#ref-27">[27]</a></p>
+  <h3>9.1 수정 전후를 같은 기준으로 비교하기</h3>
+  <ol>
+    <li><strong>같은 일을 고릅니다.</strong> 모델·장치, 배치와 입력·출력 토큰 길이, dtype, 마스크, KV 위치와 캐시 상태를 기록합니다. 정확도나 허용 오차를 먼저 확인합니다.</li>
+    <li><strong>느린 부분을 지목합니다.</strong> 요청 지연이나 step time 기준을 정하고 타임라인에서 임계 경로를 찾습니다. GPU가 이미 바쁜지, 제출을 기다리는지 구분합니다.</li>
+    <li><strong>원인 하나를 바꿉니다.</strong> DRAM/L2의 바이트, 연산률, 블록 수처럼 바뀔 것으로 예상한 지표를 하나 정하고, 레이아웃·퓨전·배치·그래프 중 해당 가설을 검증할 조치를 고릅니다.</li>
+    <li><strong>프로파일러를 끄고 다시 잽니다.</strong> 예열, 반복과 동기화 범위를 맞추고 중간값과 측정값이 흩어진 범위를 기록합니다. 서버 변경이라면 같은 부하에서 TTFT·ITL과 목표 지연을 지킨 처리량도 다시 봅니다. <a class="cite" href="#ref-23">[23]</a><a class="cite" href="#ref-27">[27]</a></li>
+  </ol>
+  <div class="co intuition"><div class="co-title">타임라인에 대입해 보기</div><p>짧은 decode가 느리고 시간축에서 3 µs짜리 연산 사이에 8 µs 공백이 매번 보인다면, 공백의 원인부터 확인합니다. 긴 문맥에서 공백은 거의 없고 어텐션이 스텝 대부분을 차지하는 경우에는, KV 길이를 바꾸며 그 커널의 DRAM 읽기량과 시간을 비교합니다.</p></div>
+  <div class="footnav">
+    <a href="#ch8"><span class="dir">← 이전</span>CPU·Apple GPU·CUDA 실습</a>
+    <a class="next" href="#app-a"><span class="dir">다음 →</span>용어집</a>
+  </div>
+</section>
+
+<section class="chapter" id="app-a" tabindex="-1">
+  <div class="ch-head"><div class="kicker">부록 A</div><h2 class="ch-title">용어집</h2></div>
+  <dl class="glossary">
+    <dt>커널 발행(launch)</dt><dd>CPU나 런타임이 GPU에 커널 실행을 제출하는 동작입니다. 제출과 GPU 완료는 서로 다른 시점입니다.</dd>
+    <dt>SIMT · 워프</dt><dd>여러 스레드가 명령 흐름을 공유하며 실행하는 모델입니다. NVIDIA CUDA의 워프는 스레드 32개입니다.</dd>
+    <dt>SM · CTA</dt><dd>SM은 워프가 실행되는 하드웨어 단위입니다. CTA는 협력하는 스레드 블록을 가리킵니다.</dd>
+    <dt>GEMM · GEMV · MMA</dt><dd>행렬 곱, 행렬과 벡터의 곱, 행렬 조각의 곱과 누적을 뜻합니다. 투영의 M이 작으면 벡터 곱에 가까워집니다.</dd>
+    <dt>Coalescing · 타일링</dt><dd>워프의 여러 메모리 요청을 효율적으로 묶는 것과, 작은 데이터 조각을 가져와 여러 계산에서 재사용하는 것입니다.</dd>
+    <dt>산술 강도 · Roofline</dt><dd>한 메모리 계층에서 오간 바이트당 FLOP과, 그것으로 해석하는 처리량 상한 모델입니다.</dd>
+    <dt>Occupancy · eligible warp</dt><dd>상주 워프가 최대에 대해 차지하는 비율과, 지금 다음 명령을 발행할 수 있는 워프를 뜻합니다.</dd>
+    <dt>SDPA</dt><dd>Scaled dot-product attention입니다. 같은 API에서도 장치, 입력과 정밀도에 따라 내부 구현이 선택됩니다.</dd>
+    <dt>CUDA 스트림 · 이벤트</dt><dd>스트림은 순서 있게 제출된 작업의 열입니다. 이벤트는 스트림의 특정 위치를 표시해 의존성과 시간 측정을 구성하는 데 씁니다.</dd>
+    <dt>임계 경로</dt><dd>작업의 의존성을 따라 전체 종료 시점을 결정하는 가장 긴 경로입니다. 겹쳐 실행된 작업의 시간 합과 구별합니다.</dd>
+    <dt>Replay</dt><dd>한 번에 수집할 수 없는 하드웨어 카운터를 얻기 위해 도구가 동일 커널이나 구간을 다시 실행하는 동작입니다.</dd>
+    <dt>MPS</dt><dd>8장에서는 Apple Metal Performance Shaders를 뜻합니다. NVIDIA 도구 문서에서 같은 약어는 Multi-Process Service를 뜻하기도 합니다.</dd>
+  </dl>
+  <div class="footnav">
+    <a href="#ch9"><span class="dir">← 이전</span>공개 GPU 실측과 재측정</a>
+    <a class="next" href="#app-b"><span class="dir">다음 →</span>참고자료</a>
+  </div>
+</section>
+
+<section class="chapter" id="app-b" tabindex="-1">
+  <div class="ch-head"><div class="kicker">부록 B</div><h2 class="ch-title">참고자료</h2>
+    <p class="ch-lead">교재·강의에서 실행 모델을 살피고, 공식 도구 문서와 원 논문으로 프로파일과 수치를 확인할 수 있습니다.</p>
+  </div>
+  <div class="refs">
+    <div class="ref" id="ref-1"><span class="rid">[1]</span><span><span class="t">Programming Massively Parallel Processors: A Hands-on Approach</span><br><span class="a">Hwu, Kirk, El Hajj · Morgan Kaufmann 4판 · 실행 모델, 메모리와 타일링의 교재.</span><br><a class="u" href="https://www.educate.elsevier.com/book/details/9780323912310">원문 보기</a></span></div>
+    <div class="ref" id="ref-2"><span class="rid">[2]</span><span><span class="t">Computer Architecture: A Quantitative Approach</span><br><span class="a">Hennessy, Patterson, Kozyrakis · Morgan Kaufmann 7판 · 메모리 계층과 GPU의 데이터 수준 병렬성.</span><br><a class="u" href="https://www.inspectioncopy.elsevier.com/book/details/9780443154065">원문 보기</a></span></div>
+    <div class="ref" id="ref-3"><span class="rid">[3]</span><span><span class="t">Stanford CS336: Language Modeling from Scratch</span><br><span class="a">Stanford 2026 봄 · 2강 연산량, 5강 GPU·TPU, 6강 커널·Triton, Assignment 2 시스템 최적화.</span><br><a class="u" href="https://cs336.stanford.edu/">원문 보기</a></span></div>
+    <div class="ref" id="ref-4"><span class="rid">[4]</span><span><span class="t">CUDA Programming Guide · Programming Model</span><br><span class="a">NVIDIA · 그리드·블록·워프와 SIMT.</span><br><a class="u" href="https://docs.nvidia.com/cuda/cuda-programming-guide/01-introduction/programming-model.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-5"><span class="rid">[5]</span><span><span class="t">CUDA C++ Best Practices Guide</span><br><span class="a">NVIDIA · 대역폭, coalesced 접근, 메모리 계층과 occupancy.</span><br><a class="u" href="https://docs.nvidia.com/cuda/cuda-c-best-practices-guide/index.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-6"><span class="rid">[6]</span><span><span class="t">GPU Gems 3 · Parallel Prefix Sum (Scan) with CUDA</span><br><span class="a">Harris, Sengupta, Owens · GPU Gems 3 제39장 · 공유 메모리 뱅크 충돌과 스캔 예제.</span><br><a class="u" href="https://developer.nvidia.com/gpugems/gpugems3/part-vi-gpu-computing/chapter-39-parallel-prefix-sum-scan-cuda">원문 보기</a></span></div>
+    <div class="ref" id="ref-7"><span class="rid">[7]</span><span><span class="t">Efficient GEMM in CUDA</span><br><span class="a">NVIDIA CUTLASS · GEMM의 계층별 타일링, 파이프라이닝과 epilogue.</span><br><a class="u" href="https://docs.nvidia.com/cutlass/latest/media/docs/cpp/efficient_gemm.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-8"><span class="rid">[8]</span><span><span class="t">Triton Tutorial · Matrix Multiplication</span><br><span class="a">Triton · 타일과 포인터, L2 재사용을 위한 프로그램 순서와 튜닝.</span><br><a class="u" href="https://triton-lang.org/main/getting-started/tutorials/03-matrix-multiplication.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-9"><span class="rid">[9]</span><span><span class="t">Roofline performance model</span><br><span class="a">Williams, Waterman, Patterson · UC Berkeley 기술 보고서 · 산술 강도와 성능 상한.</span><br><a class="u" href="https://www2.eecs.berkeley.edu/Pubs/TechRpts/2008/EECS-2008-134.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-10"><span class="rid">[10]</span><span><span class="t">Triton Tutorial · Fused Softmax</span><br><span class="a">Triton · 행 단위 softmax를 합쳐 메모리 접근을 줄이는 예제.</span><br><a class="u" href="https://triton-lang.org/main/getting-started/tutorials/02-fused-softmax.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-11"><span class="rid">[11]</span><span><span class="t">Online normalizer calculation for softmax</span><br><span class="a">Milakov, Gimelshein · 정규화 분모와 최댓값을 한 번에 갱신하는 방법.</span><br><a class="u" href="https://arxiv.org/abs/1805.02867">원문 보기</a></span></div>
+    <div class="ref" id="ref-12"><span class="rid">[12]</span><span><span class="t">FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness</span><br><span class="a">Dao 외 · NeurIPS 2022 · 입출력 관점의 타일 어텐션과 역전파 재계산.</span><br><a class="u" href="https://arxiv.org/abs/2205.14135">원문 보기</a></span></div>
+    <div class="ref" id="ref-13"><span class="rid">[13]</span><span><span class="t">FlashAttention-2: Faster Attention with Better Parallelism and Work Partitioning</span><br><span class="a">Dao · ICLR 2024 · 블록·워프 분담과 A100 측정.</span><br><a class="u" href="https://proceedings.iclr.cc/paper_files/paper/2024/file/98ed250b203d1ac6b24bbcf263e3d4a7-Paper-Conference.pdf">원문 보기</a></span></div>
+    <div class="ref" id="ref-14"><span class="rid">[14]</span><span><span class="t">FlashAttention-3: Fast and Accurate Attention with Asynchrony and Low-precision</span><br><span class="a">Shah, Bikshandi 외 · NeurIPS 2024 출판본 · H100 비교 및 파이프라인 제거 실험.</span><br><a class="u" href="https://proceedings.neurips.cc/paper_files/paper/2024/file/7ede97c3e082c6df10a8d6103a2eebd2-Paper-Conference.pdf">원문 보기</a></span></div>
+    <div class="ref" id="ref-15"><span class="rid">[15]</span><span><span class="t">FlashAttention-4: Algorithm and Kernel Pipelining Co-Design for Asymmetric Hardware Scaling</span><br><span class="a">Zadouri 외 · MLSys 2026 · Blackwell용 설계와 B200 측정.</span><br><a class="u" href="https://proceedings.mlsys.org/paper_files/paper/2026/hash/ae8b0b5838ba510daff1198474e7b984-Abstract-Conference.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-16"><span class="rid">[16]</span><span><span class="t">Flash-Decoding for long-context inference</span><br><span class="a">Dao, Haziza, Massa, Sizov · PyTorch · KV 분할, A100 어텐션 측정과 CodeLlama-34B 결과.</span><br><a class="u" href="https://pytorch.org/blog/flash-decoding/">원문 보기</a></span></div>
+    <div class="ref" id="ref-17"><span class="rid">[17]</span><span><span class="t">torch.nn.functional.scaled_dot_product_attention</span><br><span class="a">PyTorch 2.8 · 마스크 정렬, 디스패치 조건과 수치 차이.</span><br><a class="u" href="https://docs.pytorch.org/docs/2.8/generated/torch.nn.functional.scaled_dot_product_attention.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-18"><span class="rid">[18]</span><span><span class="t">Nsight Systems User Guide</span><br><span class="a">NVIDIA · CPU, CUDA API, GPU 스트림, 복사·통신의 동시 타임라인.</span><br><a class="u" href="https://docs.nvidia.com/nsight-systems/UserGuide/index.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-19"><span class="rid">[19]</span><span><span class="t">CUDA Programming Guide · Asynchronous Execution</span><br><span class="a">NVIDIA · 비동기 실행, 스트림·이벤트·동기화 범위.</span><br><a class="u" href="https://docs.nvidia.com/cuda/cuda-programming-guide/02-basics/asynchronous-execution.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-20"><span class="rid">[20]</span><span><span class="t">CUDA Programming Guide · CUDA Graphs</span><br><span class="a">NVIDIA · 작업 캡처, 인스턴스화, 업데이트와 재실행.</span><br><a class="u" href="https://docs.nvidia.com/cuda/cuda-programming-guide/04-special-topics/cuda-graphs.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-21"><span class="rid">[21]</span><span><span class="t">Nsight Compute Profiling Guide</span><br><span class="a">NVIDIA · 카운터·재실행, 워프 발행과 Roofline 패널.</span><br><a class="u" href="https://docs.nvidia.com/nsight-compute/ProfilingGuide/index.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-22"><span class="rid">[22]</span><span><span class="t">Nsight Compute CLI</span><br><span class="a">NVIDIA · 커널 이름 필터, 호출 선택, 섹션과 리포트 출력.</span><br><a class="u" href="https://docs.nvidia.com/nsight-compute/NsightComputeCli/index.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-23"><span class="rid">[23]</span><span><span class="t">torch.utils.benchmark</span><br><span class="a">PyTorch 2.8 · 예열, 비동기 가속기 동기화, 반복 측정 방법.</span><br><a class="u" href="https://docs.pytorch.org/docs/2.8/benchmark_utils.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-24"><span class="rid">[24]</span><span><span class="t">torch.profiler</span><br><span class="a">PyTorch 2.8 · 장치 활동 선택, 연산 범위와 Chrome 트레이스 내보내기.</span><br><a class="u" href="https://docs.pytorch.org/docs/2.8/profiler.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-25"><span class="rid">[25]</span><span><span class="t">torch.mps.synchronize</span><br><span class="a">PyTorch 2.8 · MPS 장치 작업이 완료될 때까지 대기.</span><br><a class="u" href="https://docs.pytorch.org/docs/2.8/generated/torch.mps.synchronize.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-26"><span class="rid">[26]</span><span><span class="t">torch.mps.profiler.profile</span><br><span class="a">PyTorch 2.8 · Instruments에서 볼 수 있는 MPS signpost.</span><br><a class="u" href="https://docs.pytorch.org/docs/2.8/generated/torch.mps.profiler.profile.html">원문 보기</a></span></div>
+    <div class="ref" id="ref-27"><span class="rid">[27]</span><span><span class="t">Profiling vLLM</span><br><span class="a">vLLM 개발 문서 · 추론 엔진의 PyTorch 및 Nsight Systems 프로파일링.</span><br><a class="u" href="https://docs.vllm.ai/en/stable/contributing/profiling/">원문 보기</a></span></div>
+    <div class="ref" id="ref-28"><span class="rid">[28]</span><span><span class="t">MARLIN: Mixed-Precision Auto-Regressive Parallel Inference on Large Language Models</span><br><span class="a">Frantar 외 · 역양자화·행렬 곱 파이프라인과 배치별 커널·서빙 측정.</span><br><a class="u" href="https://arxiv.org/abs/2408.11743">원문 보기</a></span></div>
+    <div class="ref" id="ref-29"><span class="rid">[29]</span><span><span class="t">Introduction to torch.compile</span><br><span class="a">PyTorch 튜토리얼 · 컴파일과 최적화 경로, 예열 비용과 측정.</span><br><a class="u" href="https://pytorch.org/tutorials/intermediate/torch_compile_tutorial.html">원문 보기</a></span></div>
+  </div>
+  <div class="footnav">
+    <a href="#app-a"><span class="dir">← 이전</span>용어집</a>
+    <a class="next" href="../index.html"><span class="dir">시리즈</span>전체 목록 →</a>
+  </div>
+</section>
+</div>
+</main>
+<script>
+const roofRows = document.getElementById("roof-m");
+const roofBytes = document.getElementById("roof-bytes");
+const roofCompute = document.getElementById("roof-c");
+const roofBandwidth = document.getElementById("roof-b");
+const roofChart = document.getElementById("roof-chart");
+
+function drawRoofline(intensity, ridge, compute, bandwidth) {
+  const width = roofChart.clientWidth;
+  const height = roofChart.clientHeight;
+  if (!width || !height) return;
+  const scale = window.devicePixelRatio || 1;
+  roofChart.width = Math.round(width * scale);
+  roofChart.height = Math.round(height * scale);
+  const ctx = roofChart.getContext("2d");
+  ctx.scale(scale, scale);
+  const plot = {left: 43, top: 23, right: width - 15, bottom: height - 45};
+  const xAxis = value => plot.left + (Math.log10(value) + 1) / 4 * (plot.right - plot.left);
+  const yAxis = value => plot.bottom - (Math.log10(value) + 2) / 5 * (plot.bottom - plot.top);
+  function line(points, color, weight = 1) {
+    ctx.beginPath();
+    points.forEach(([x, y], index) => {
+      if (index === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.lineWidth = weight;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  }
+  ctx.font = "11px system-ui,sans-serif";
+  ctx.fillStyle = "#565c63";
+  ctx.textAlign = "right";
+  [0.01, 0.1, 1, 10, 100, 1000].forEach(tick => {
+    const y = yAxis(tick);
+    line([[plot.left, y], [plot.right, y]], "#e1e6e1");
+    ctx.fillText(tick, plot.left - 6, y + 3);
+  });
+  ctx.textAlign = "center";
+  [0.1, 1, 10, 100, 1000].forEach(tick => {
+    const x = xAxis(tick);
+    line([[x, plot.top], [x, plot.bottom]], "#e1e6e1");
+    ctx.fillText(tick, Math.min(x, plot.right - 3), plot.bottom + 15);
+  });
+  ctx.textAlign = "left";
+  ctx.fillText("TFLOP/s", plot.left, 13);
+  ctx.textAlign = "center";
+  ctx.fillText("FLOP/B", (plot.left + plot.right) / 2, height - 6);
+  line([[xAxis(0.1), yAxis(0.1 * bandwidth)], [xAxis(ridge), yAxis(compute)],
+        [xAxis(1000), yAxis(compute)]], "#0c655d", 2.5);
+  const dot = [xAxis(intensity), yAxis(Math.min(compute, bandwidth * intensity))];
+  ctx.setLineDash([3, 4]);
+  line([[dot[0], plot.bottom], dot], "#9d571a");
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.arc(...dot, 5, 0, 2 * Math.PI);
+  ctx.fillStyle = "#a44813";
+  ctx.fill();
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+function updateRoofline() {
+  const m = roofRows.valueAsNumber;
+  const b = Number(roofBytes.value);
+  const compute = roofCompute.valueAsNumber;
+  const bandwidth = roofBandwidth.valueAsNumber;
+  const size = 2048;
+  const flops = 2 * m * size * size;
+  const traffic = b * (2 * m * size + size * size);
+  const intensity = flops / traffic;
+  const ridge = compute / bandwidth;
+  const peak = Math.min(compute, bandwidth * intensity);
+  const micros = Math.max(flops / compute, traffic / bandwidth) / 1e6;
+  document.getElementById("roof-m-value").value = m;
+  document.getElementById("roof-c-value").value = compute + " TFLOP/s";
+  document.getElementById("roof-b-value").value = bandwidth.toFixed(2).replace(/0$/, "") + " TB/s";
+  document.getElementById("roof-intensity").textContent = intensity.toFixed(2);
+  document.getElementById("roof-ridge").textContent = ridge.toFixed(2);
+  document.getElementById("roof-peak").textContent = peak.toFixed(2);
+  document.getElementById("roof-time").textContent = micros.toFixed(2);
+  const limit = Math.abs(intensity - ridge) < 1e-8 ? "연산과 메모리 천장이 만나는 지점입니다."
+    : intensity < ridge ? "메모리 천장이 먼저 닿습니다." : "연산 천장이 먼저 닿습니다.";
+  document.getElementById("roof-limit").textContent = limit;
+  drawRoofline(intensity, ridge, compute, bandwidth);
+}
+[roofRows, roofBytes, roofCompute, roofBandwidth].forEach(input => input.addEventListener("input", updateRoofline));
+new ResizeObserver(updateRoofline).observe(roofChart);
+updateRoofline();
+
+const commTime = document.getElementById("time-comm");
+const commOverlap = document.getElementById("time-overlap");
+
+function updateTimeline() {
+  const hostEnd = 2;
+  const firstEnd = hostEnd + 5;
+  const comm = commTime.valueAsNumber;
+  const commStart = commOverlap.checked ? hostEnd + 3 : firstEnd;
+  const commEnd = commStart + comm;
+  const nextStart = Math.max(firstEnd, commEnd);
+  const wall = nextStart + 3;
+  const displayTime = micros => micros + " µs";
+  const durations = {
+    "lane-host": hostEnd, "lane-first-gap": hostEnd, "lane-first": firstEnd - hostEnd,
+    "lane-next-gap": nextStart - firstEnd, "lane-next": wall - nextStart,
+    "lane-comm-gap": commStart, "lane-comm": comm
+  };
+  Object.entries(durations).forEach(([id, duration]) => {
+    document.getElementById(id).style.width = duration / wall * 100 + "%";
+  });
+  document.getElementById("time-comm-value").value = displayTime(comm);
+  document.getElementById("time-hidden").textContent = displayTime(Math.max(0, Math.min(firstEnd, commEnd) - commStart));
+  document.getElementById("time-wait").textContent = displayTime(nextStart - firstEnd);
+  document.getElementById("time-wall").textContent = displayTime(wall);
+  document.getElementById("time-sum").textContent = displayTime(5 + comm + 3);
+  document.getElementById("time-detail").textContent =
+    `A는 ${hostEnd}~${firstEnd} µs, 통신은 ${commStart}~${commEnd} µs, B는 ${nextStart}~${wall} µs에 실행됩니다.`;
+}
+commTime.addEventListener("input", updateTimeline);
+commOverlap.addEventListener("change", updateTimeline);
+updateTimeline();
+
+const sidebar = document.getElementById("sidebar");
+const menuButton = document.getElementById("menu-btn");
+const progress = document.getElementById("progress");
+const topLink = document.getElementById("top-btn");
+const navLinks = [...document.querySelectorAll("#toc a")];
+const chapters = navLinks.map(link => document.querySelector(link.getAttribute("href")));
+function showMenu(open) {
+  sidebar.classList.toggle("open", open);
+  menuButton.setAttribute("aria-expanded", String(open));
+}
+menuButton.addEventListener("click", () => showMenu(!sidebar.classList.contains("open")));
+navLinks.forEach(link => link.addEventListener("click", () => {
+  showMenu(false);
+  if (menuButton.getClientRects().length > 0) {
+    document.querySelector(link.getAttribute("href")).focus({preventScroll: true});
+  }
+}));
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && sidebar.classList.contains("open")) {
+    showMenu(false);
+    menuButton.focus();
+  }
+});
+
+function updateReadingPosition() {
+  const distance = document.documentElement.scrollHeight - window.innerHeight;
+  progress.style.width = (distance > 0 ? window.scrollY / distance * 100 : 0) + "%";
+  topLink.hidden = window.scrollY < window.innerHeight;
+  let current = 0;
+  chapters.forEach((chapter, index) => {
+    if (chapter.getBoundingClientRect().top <= 140) current = index;
+  });
+  navLinks.forEach((link, index) => {
+    const active = index === current;
+    link.classList.toggle("active", active);
+    if (active) link.setAttribute("aria-current", "location");
+    else link.removeAttribute("aria-current");
+  });
+}
+window.addEventListener("scroll", updateReadingPosition, {passive: true});
+window.addEventListener("resize", updateReadingPosition);
+updateReadingPosition();
+
+document.querySelectorAll('.tbl-wrap').forEach(area => {
+  const hint = document.createElement('p');
+  hint.className = 'scroll-hint';
+  hint.setAttribute('aria-hidden', 'true');
+  hint.textContent = '← 좌우로 스크롤해 전체 표 보기 →';
+  area.after(hint);
+
+  function updateScrollArea() {
+    const overflows = area.scrollWidth > area.clientWidth + 1;
+    hint.hidden = !overflows;
+    area.toggleAttribute('data-scrollable', overflows);
+    if (overflows) {
+      area.tabIndex = 0;
+      area.setAttribute('role', 'group');
+      area.setAttribute('aria-label', '가로로 스크롤할 수 있는 표');
+    } else {
+      area.removeAttribute('tabindex');
+      area.removeAttribute('role');
+      area.removeAttribute('aria-label');
+    }
+  }
+
+  updateScrollArea();
+  const observer = new ResizeObserver(updateScrollArea);
+  observer.observe(area);
+  observer.observe(area.firstElementChild);
+});
+</script>
+</body>
+</html>

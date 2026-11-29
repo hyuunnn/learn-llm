@@ -511,6 +511,7 @@ print("전체 어텐션과 조각 병합이 일치합니다.")</code></pre>
   <p>호스트에서 <code>nvidia-smi topo -m</code>으로 GPU 간 연결을 확인합니다. NCCL과 CUDA에 맞춰 빌드한 <code>nccl-tests</code>가 있는 단일 노드라면, 아래는 네 GPU로 메시지 크기를 바꿔 가며 AllReduce를 재는 예입니다. 여러 노드의 통신은 해당 랭크 배치에 맞춰 별도로 측정합니다. <a class="cite" href="#ref-14">[14]</a><a class="cite" href="#ref-19">[19]</a></p>
   <pre tabindex="0" aria-label="NCCL AllReduce 통신 측정 예제"><code id="sample-nccl">CUDA_VISIBLE_DEVICES=0,1,2,3 ./build/all_reduce_perf -b 16K -e 16M -f 2 -g 4</code></pre>
   <p>엔진 타임라인에서 자주 보이는 메시지 크기와 같은 구간의 <strong>시간</strong>을 우선 봅니다. 대형 메시지에서 얻은 최고 대역폭을 작은 디코드 집단 연산에 그대로 적용하면 반복 동기화 비용이 빠집니다. Nsight Systems에서 CUDA 커널, NCCL 통신과 대기 구간을 같은 시간축에 놓으면, 연산과 통신이 겹치는지 또는 뒤의 작업을 막는지 구분할 수 있습니다. <a class="cite" href="#ref-6">[6]</a><a class="cite" href="#ref-15">[15]</a></p>
+  <p><a href="../9-gpu-kernels/gpu-kernels-book.html#ch6">9권 6~7장</a>에서는 타임라인에서 다음 작업을 막는 구간을 고른 뒤, Nsight Compute로 오래 걸린 커널의 바이트와 연산률을 읽습니다.</p>
   <h3>7.2 같은 요청률과 실제 길이에서 비교하기</h3>
   <p>아래는 vLLM에서 이미 적재한 모델의 이름을 <code>MODEL</code>에 넣어 요청률 8건/초를 목표로 짧은 부하를 보내는 예입니다. 엔진과 토크나이저 버전, 워밍업, 입력·출력 길이, EOS 처리와 요청률을 실험마다 기록합니다. 출력 길이를 고정하는 합성 부하로 분산 구성을 먼저 비교하고, 실제 길이와 도착 간격을 재현한 부하에서 다시 확인합니다. <a class="cite" href="#ref-13">[13]</a></p>
   <pre tabindex="0" aria-label="vLLM 합성 부하 측정 예제"><code id="sample-bench">vllm bench serve --backend vllm --base-url http://127.0.0.1:8000 \
